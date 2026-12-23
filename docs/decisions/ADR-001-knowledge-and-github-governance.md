@@ -31,7 +31,7 @@ Adotar a **Alternativa 2**, com as seguintes regras estruturais detalhadas em [`
 1. **Roteamento determinístico:** [`docs/INDEX.md`](../INDEX.md) atua como ponto único de entrada documental. Pastas são criadas apenas sob demanda.
 2. **Metadados no próprio arquivo:** Uso obrigatório de *YAML Frontmatter* (`doc_id`, `title`, `status`, `normative`, `owner_scope`, `depends_on`, `last_updated`) nos documentos oficiais, eliminando catálogos externos mantidos manualmente.
 3. **IDs planos estáveis e DRY documental:** Unidades normativas recebem IDs planos com prefixo semântico em Inglês (`REQ-*`, `BR-*`, `UX-*`, `DS-*`, `ADR-*`, `CTR-*`, etc.). Cada regra é definida em um único local canônico e apenas referenciada pelos demais.
-4. **Convenção de idioma:** Caminhos, nomes de arquivos, chaves de metadados e prefixos de IDs em **Inglês**; conteúdo textual em **Português**.
+4. **Convenção de idioma:** Caminhos, nomes de arquivos, chaves de metadados e prefixos de IDs em **Inglês**; conteúdo textual, **mensagens de commit**, Pull Requests e Issues **sempre em Português**.
 5. **Isolamento de material não-normativo:** Diagnósticos (como auditoria do legado) recebem `normative: false` e não podem ser usados como especificação de implementação.
 6. **Governança Git:** *Trunk-Based Development* com `main` restrita a artefatos/códigos aprovados pelo decisor humano, branches curtas por tarefa/agente, separação entre especificações vivas (estado atual) e ADRs imutáveis criados seletivamente para decisões de alto impacto.
 

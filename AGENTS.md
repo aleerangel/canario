@@ -6,7 +6,7 @@ Este arquivo define as regras universais e inegociáveis para qualquer agente de
 
 1. **O repositório Git (`main`) é a única fonte oficial da verdade.** Histórico de conversas não constitui especificação nem aprovação.
 2. **Navegação por divulgação progressiva:** Ao iniciar qualquer tarefa, consulte primeiro [`docs/INDEX.md`](./docs/INDEX.md) ou os ponteiros explícitos do seu *Context Package*. **Não** carregue toda a árvore de documentos na janela de contexto.
-3. **Convenção de idioma:** Caminhos, nomes de arquivos, chaves de metadados e prefixos de IDs usam **Inglês**; o conteúdo textual da documentação usa **Português**.
+3. **Convenção de idioma:** Caminhos, nomes de arquivos, chaves de metadados e prefixos de IDs usam **Inglês**; o conteúdo textual da documentação, **mensagens de commit**, Pull Requests e Issues usam **sempre Português**.
 
 ## 2. Validade Normativa e Status de Artefatos
 

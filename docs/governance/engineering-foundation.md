@@ -46,7 +46,7 @@ A implementação do produto só pode ser iniciada quando **todos** os seis crit
 
 Conforme justificado em [`ADR-001`](../decisions/ADR-001-knowledge-and-github-governance.md):
 
-* **`GOV-DOC-001` (Idioma):** Caminhos, nomes de arquivos, chaves YAML e prefixos de IDs são escritos em **Inglês**; o conteúdo dos documentos é escrito em **Português**.
+* **`GOV-DOC-001` (Idioma):** Caminhos, nomes de arquivos, chaves YAML e prefixos de IDs são escritos em **Inglês**; o conteúdo dos documentos, **mensagens de commit**, Pull Requests e Issues são escritos **sempre em Português**.
 * **`GOV-DOC-002` (Cabeçalho Obrigatório — *YAML Frontmatter*):** Todo documento oficial dentro de `docs/` deve iniciar com:
   ```yaml
   ---
