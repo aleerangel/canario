@@ -86,9 +86,9 @@ Conforme justificado em [`ADR-001`](../decisions/ADR-001-knowledge-and-github-go
 
 Conforme justificado em [`ADR-002`](../decisions/ADR-002-progressive-multi-agent-model.md):
 
-### `GOV-AGT-001` — Definição Progressiva em 3 Ondas (*Just-in-Time*)
+### `GOV-AGT-001` — Camada de Governança e Definição Progressiva em 3 Ondas (*Just-in-Time*)
 
-Nenhum agente é criado antes que seu escopo real e suas fronteiras de entrada/saída estejam definidos:
+A coordenação transversal do repositório opera com dois papéis permanentes de governança — `AGT-GOV-000` (`engineering-governance-lead`, condução dos blocos e *Exit Gates*, permitindo rotação limpa de conversas de governança sem perda de método) e `AGT-GOV-001` (`doc-guardian`, integridade documental). Os demais agentes especialistas são criados apenas quando seu escopo real e suas fronteiras de entrada/saída estão definidos:
 
 1. **Onda 1 — Diagnóstico do Legado (Bloco 2):** Agentes estritamente somente-leitura sobre o sistema legado local, gerando relatórios `normative: false` sem contaminar o contexto do Canário 1.0.
 2. **Onda 2 — Concepção, Design e Arquitetura (Blocos 2 a 4):** Poucos papéis especialistas coesos (Requisitos/Domínio, Identidade Visual + UX/Design System, Arquitetura/Dados) alinhados via artefatos em `main`.
