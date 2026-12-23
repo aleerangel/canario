@@ -1,7 +1,7 @@
 ---
 doc_id: AUD-003
 title: Diagnóstico do Legado — Arquitetura, Banco de Dados e Desempenho
-status: draft
+status: approved
 normative: false
 owner_scope: legacy-audit
 depends_on:

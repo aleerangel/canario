@@ -1,7 +1,7 @@
 ---
 doc_id: AUD-001
 title: Diagnóstico do Legado — Produto, Funcionalidades e Regras de Domínio
-status: draft
+status: approved
 normative: false
 owner_scope: legacy-audit
 depends_on:

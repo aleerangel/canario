@@ -1,7 +1,7 @@
 ---
 doc_id: AUD-004
 title: Síntese Executiva do Diagnóstico do Legado e Matriz de Triagem
-status: draft
+status: approved
 normative: false
 owner_scope: legacy-audit
 depends_on:

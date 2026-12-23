@@ -1,7 +1,7 @@
 ---
 doc_id: AUD-002
 title: Diagnóstico do Legado — Experiência de Uso (UX) e Interface (UI)
-status: draft
+status: approved
 normative: false
 owner_scope: legacy-audit
 depends_on:
