@@ -20,6 +20,7 @@ Ponto único de roteamento para humanos e agentes. Carregue **apenas** os docume
 | `IDX-001` | [`docs/INDEX.md`](./INDEX.md) | `approved` | `true` | `governance` | Tabela global de roteamento documental e registro de prefixos de IDs. |
 | `GOV-001` | [`docs/governance/engineering-foundation.md`](./governance/engineering-foundation.md) | `approved` | `true` | `governance` | Roteiro dos 6 blocos, *Readiness Gate*, padrão documental, governança Git e protocolo de agentes. |
 | `GOV-002` | [`docs/governance/legacy-audit-protocol.md`](./governance/legacy-audit-protocol.md) | `approved` | `true` | `governance` | Protocolo somente-leitura de diagnóstico do legado e contratos/pacotes da Onda 1 (`AGT-AUD-001` a `003`). |
+| `GOV-003` | [`docs/governance/requirements-engineering-protocol.md`](./governance/requirements-engineering-protocol.md) | `approved` | `true` | `governance` | Protocolo de Descoberta de Produto (triagem, benchmark, *storytelling*) e Engenharia de Requisitos (`AGT-REQ-001`). |
 | `ADR-001` | [`docs/decisions/ADR-001-knowledge-and-github-governance.md`](./decisions/ADR-001-knowledge-and-github-governance.md) | `approved` | `true` | `governance` | Decisão sobre arquitetura documental, *Frontmatter*, IDs planos e *Trunk-Based* no GitHub. |
 | `ADR-002` | [`docs/decisions/ADR-002-progressive-multi-agent-model.md`](./decisions/ADR-002-progressive-multi-agent-model.md) | `approved` | `true` | `governance` | Decisão sobre governança declarativa de agentes no Git e definição progressiva em 3 ondas. |
 | `AUD-001` | [`docs/legacy-audit/01-product-and-domain.md`](./legacy-audit/01-product-and-domain.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: inventário funcional, entidades e regras de domínio (`AUD-DOM-*`). |
@@ -39,6 +40,7 @@ Os IDs abaixo são planos (não posicionais) e permanecem estáveis mesmo que se
 | `GOV-*` | Regras e artefatos de governança e processo | `GOV-001`, `GOV-DOC-001` | Normativo |
 | `ADR-*` | Registros de decisões arquiteturais e de engenharia | `ADR-001` | Normativo (imutável após aprovação) |
 | `AUD-*` | Evidências e relatórios de diagnóstico do sistema legado | `AUD-DB-001` | **Não-normativo** (`normative: false`) |
+| `PRD-*` | Documentos canônicos de visão, domínio e especificação de produto | `PRD-001` | Normativo |
 | `REQ-*` | Requisitos funcionais do Canário 1.0 | `REQ-001` | Normativo |
 | `BR-*` | Regras de negócio (*Business Rules*) do domínio | `BR-001` | Normativo |
 | `NFR-*` | Requisitos não funcionais e metas mensuráveis | `NFR-PERF-001` | Normativo |
