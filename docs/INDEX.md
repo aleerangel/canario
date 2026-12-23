@@ -1,0 +1,46 @@
+---
+doc_id: IDX-001
+title: Índice Mestre de Conhecimento — Canário 1.0
+status: approved
+normative: true
+owner_scope: governance
+depends_on:
+  - GOV-001
+last_updated: 2026-12-23
+---
+
+# Índice Mestre de Conhecimento (`IDX-001`)
+
+Ponto único de roteamento para humanos e agentes. Carregue **apenas** os documentos necessários para a tarefa atual ou localize unidades específicas buscando pelo seu ID plano estável.
+
+## 1. Catálogo de Documentos Canônicos
+
+| `doc_id` | Caminho | `status` | `normative` | `owner_scope` | Propósito |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `IDX-001` | [`docs/INDEX.md`](./INDEX.md) | `approved` | `true` | `governance` | Tabela global de roteamento documental e registro de prefixos de IDs. |
+| `GOV-001` | [`docs/governance/engineering-foundation.md`](./governance/engineering-foundation.md) | `approved` | `true` | `governance` | Roteiro dos 6 blocos, *Readiness Gate*, padrão documental, governança Git e protocolo de agentes. |
+| `ADR-001` | [`docs/decisions/ADR-001-knowledge-and-github-governance.md`](./decisions/ADR-001-knowledge-and-github-governance.md) | `approved` | `true` | `governance` | Decisão sobre arquitetura documental, *Frontmatter*, IDs planos e *Trunk-Based* no GitHub. |
+| `ADR-002` | [`docs/decisions/ADR-002-progressive-multi-agent-model.md`](./decisions/ADR-002-progressive-multi-agent-model.md) | `approved` | `true` | `governance` | Decisão sobre governança declarativa de agentes no Git e definição progressiva em 3 ondas. |
+
+*(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
+
+## 2. Registro Oficial de Prefixos de IDs Estáveis
+
+Os IDs abaixo são planos (não posicionais) e permanecem estáveis mesmo que seções ou arquivos sejam reorganizados:
+
+| Prefixo | Tipo de Unidade | Exemplo | Caráter Normativo Padrão |
+| :--- | :--- | :--- | :--- |
+| `IDX-*` | Índices de roteamento documental | `IDX-001` | Normativo |
+| `GOV-*` | Regras e artefatos de governança e processo | `GOV-001`, `GOV-DOC-001` | Normativo |
+| `ADR-*` | Registros de decisões arquiteturais e de engenharia | `ADR-001` | Normativo (imutável após aprovação) |
+| `AUD-*` | Evidências e relatórios de diagnóstico do sistema legado | `AUD-DB-001` | **Não-normativo** (`normative: false`) |
+| `REQ-*` | Requisitos funcionais do Canário 1.0 | `REQ-001` | Normativo |
+| `BR-*` | Regras de negócio (*Business Rules*) do domínio | `BR-001` | Normativo |
+| `NFR-*` | Requisitos não funcionais e metas mensuráveis | `NFR-PERF-001` | Normativo |
+| `UX-*` | Jornadas, fluxos de interação e arquitetura da informação | `UX-FLOW-001` | Normativo |
+| `DS-*` | Tokens de identidade visual, componentes e estados do Design System | `DS-TOK-001`, `DS-COMP-001` | Normativo |
+| `ARC-*` | Especificações estruturais da arquitetura de software | `ARC-001` | Normativo |
+| `MOD-*` | Fronteiras e especificações de módulos do sistema | `MOD-001` | Normativo |
+| `DB-*` | Modelagem de dados, índices e diretrizes de persistência | `DB-001` | Normativo |
+| `CTR-*` | Contratos públicos e interfaces entre módulos/camadas | `CTR-001` | Normativo |
+| `AGT-*` | Contratos de papéis de agentes especializados | `AGT-AUD-001` | Normativo |

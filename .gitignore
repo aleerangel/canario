@@ -1,0 +1,16 @@
+# Notas preliminares locais fora do controle de versao oficial
+canario_1_0_contexto_planejamento.txt
+
+# Segredos e variaveis de ambiente locais
+.env
+.env.*
+!.env.example
+
+# Arquivos temporarios de sistema operacional e editores
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.vscode/
+.idea/
