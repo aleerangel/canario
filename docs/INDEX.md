@@ -11,9 +11,20 @@ last_updated: 2026-12-23
 
 # Índice Mestre de Conhecimento (`IDX-001`)
 
-Ponto único de roteamento para humanos e agentes. Carregue **apenas** os documentos necessários para a tarefa atual ou localize unidades específicas buscando pelo seu ID plano estável.
+Ponto único de roteamento e de **estado vivo do planejamento** para humanos e agentes. Carregue **apenas** os documentos necessários para a tarefa atual ou localize unidades específicas buscando pelo seu ID plano estável.
 
-## 1. Catálogo de Documentos Canônicos
+## 1. Estado Vivo do Planejamento (`GOV-PLAN-001`)
+
+| Bloco | Escopo | Estado | Evidências / Próximo Passo |
+| :--- | :--- | :--- | :--- |
+| **Bloco 1** | Fundação de Conhecimento, GitHub e Modelo Base de Agentes | `completed` | `IDX-001`, `GOV-001`, `ADR-001`, `ADR-002` |
+| **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `in_progress` | Auditoria concluída (`AUD-001`–`004`); protocolo `GOV-003` aprovado; próximo: gerar `PRD-001`–`004` |
+| **Bloco 3** | Identidade Visual, UX e Design System | `pending` | Depende da conclusão de `PRD-001`–`004` |
+| **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `pending` | Depende dos Blocos 2 e 3 |
+| **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Depende dos Blocos 3 e 4 |
+| **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
+
+## 2. Catálogo de Documentos Canônicos
 
 | `doc_id` | Caminho | `status` | `normative` | `owner_scope` | Propósito |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -30,7 +41,7 @@ Ponto único de roteamento para humanos e agentes. Carregue **apenas** os docume
 
 *(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
 
-## 2. Registro Oficial de Prefixos de IDs Estáveis
+## 3. Registro Oficial de Prefixos de IDs Estáveis
 
 Os IDs abaixo são planos (não posicionais) e permanecem estáveis mesmo que seções ou arquivos sejam reorganizados:
 

@@ -19,6 +19,7 @@ Este arquivo define as regras universais e inegociáveis para qualquer agente de
 1. **Escopo restrito:** Respeite estritamente os caminhos permitidos em `read_scope` e `write_scope` definidos para o seu papel ou *Context Package*.
 2. **Proteção de decisões:** Nenhum agente tem autoridade para alterar unilateralmente ADRs aprovados (`ADR-*`), contratos fora de seu escopo ou realizar merge direto na branch `main` sem validação explícita do decisor humano.
 3. **Integridade de UX/UI:** Qualidade visual e usabilidade são prioridade nº 1 do produto. Nenhum agente de implementação pode criar estilos arbitrários, tokens paralelos ou componentes fora do Design System aprovado.
+4. **Integridade Documental:** Antes de encerrar qualquer entrega que crie ou altere documentação, atualize [`docs/INDEX.md`](./docs/INDEX.md), execute `python3 scripts/validate-docs.py` (usando `--strict-approved` ao preparar PR para `main`) e acione a revisão do papel `doc-guardian` (`AGT-GOV-001`).
 
 ## 4. Protocolo Obrigatório de Parada (*Escalation*)
 

@@ -65,6 +65,6 @@ O papel `AGT-REQ-001` opera na branch `docs/product-requirements` (**proibido** 
 
 ### *Exit Gate* do Bloco 2 (para liberação do Bloco 3 — Identidade Visual, UX e Design System)
 
-1. `PRD-001` a `PRD-004` revisados pelo decisor humano, sem contradições contábeis pendentes e registrados em `docs/INDEX.md`.
+1. `PRD-001` a `PRD-004` revisados e aprovados pelo decisor humano (`status: approved`), sem contradições contábeis pendentes, registrados em `docs/INDEX.md` (com atualização do estado do Bloco 2 para `completed`) e validados via `python3 scripts/validate-docs.py --strict-approved` + revisão do subagente `doc-guardian` (`AGT-GOV-001`).
 2. Todos os 14 módulos e conjuntos de dados reais identificados em `AUD-001` possuem destino funcional e regra de migração explícitos.
 3. Distinção clara entre o que entra no `1.0-core` e o que pertence ao `horizon-1.1+`.

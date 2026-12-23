@@ -1,0 +1,34 @@
+name: Governanca Documental
+
+on:
+  push:
+    branches:
+      - main
+      - "docs/**"
+      - "audit/**"
+      - "design/**"
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate-docs:
+    name: Validar indice, metadados, links e status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Executar validador estrito (PRs e pushes para main)
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        run: python3 scripts/validate-docs.py --strict-approved
+
+      - name: Executar validador de rascunho (branches de trabalho)
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: python3 scripts/validate-docs.py

@@ -62,6 +62,10 @@ Conforme justificado em [`ADR-001`](../decisions/ADR-001-knowledge-and-github-go
   ADRs incluem adicionalmente o campo `superseded_by: null | ADR-NNN`.
 * **`GOV-DOC-003` (DRY Documental e Modularidade):** Cada regra, requisito, decisão ou componente possui **um único local canônico de definição** sob um ID plano estável. Outros documentos devem referenciar esse ID em vez de copiar a explicação. Documentos devem ser mantidos enxutos e modulares (faixa-alvo de ~200–300 linhas por arquivo temático), criando pastas somente sob demanda e registrando todo novo documento em [`docs/INDEX.md`](../INDEX.md).
 * **`GOV-DOC-004` (Isolamento Não-Normativo):** Artefatos diagnósticos ou históricos (ex.: auditoria do legado) devem declarar `normative: false`. Agentes de concepção/implementação do Canário 1.0 não podem tratá-los como requisitos aprovados.
+* **`GOV-DOC-005` (Defesa Documental em 3 Camadas e Papel `AGT-GOV-001`):**
+  1. *Fonte única de estado vivo:* O progresso corrente dos blocos mora exclusivamente na seção `Estado Vivo do Planejamento` de [`docs/INDEX.md`](../INDEX.md); `README.md` permanece perene.
+  2. *Validação determinística (Local e CI):* O script `scripts/validate-docs.py` (executado automaticamente em `.github/workflows/docs-governance.yml`) valida cabeçalhos YAML, paridade 1:1 com `docs/INDEX.md`, unicidade de IDs, grafo `depends_on`, links relativos e bloqueio de `status: draft` em PRs/merges para `main` (`--strict-approved`).
+  3. *Guardião Semântico (`AGT-GOV-001` / skill `doc-guardian`):* Subagente dedicado exclusivamente à integridade documental, acionado antes do fechamento de entregas/PRs para verificar coerência semântica, violações de DRY, modularidade e impacto sobre dependentes (`--impact <DOC_ID>`).
 
 ---
 
@@ -69,8 +73,8 @@ Conforme justificado em [`ADR-001`](../decisions/ADR-001-knowledge-and-github-go
 
 * **`GOV-GIT-001` (*Trunk-Based* com `main` Protegida):** A branch `main` representa exclusivamente o estado revisado e aprovado pelo decisor humano. Trabalhos de agentes especialistas e unidades de implementação ocorrem em branches curtas isoladas (ex.: `audit/...`, `docs/...`, `design/...`, `feat/...`) submetidas a revisão de *diff* / Pull Request antes de integração em `main`.
 * **`GOV-GIT-002` (Ciclo de Estados):**
-  * `draft`: proposta em construção/revisão em branch de trabalho; não vinculante.
-  * `approved`: verdade vigente aprovada pelo decisor humano em `main`.
+  * `draft`: proposta em construção/revisão em branch de trabalho; não vinculante e bloqueada pelo CI em merges para `main`.
+  * `approved`: verdade vigente validada pelo decisor humano (promovida no commit final do PR após aprovação humana, antes do merge em `main`).
   * `superseded`: artefato substituído por versão/decisão posterior; mantido apenas para histórico quando aplicável (como em ADRs).
 * **`GOV-GIT-003` (Specs Vivas vs. ADRs Seletivos):**
   * *Especificações vivas* (requisitos, Design System, arquitetura, contratos) refletem apenas o estado atual aprovado, sem acumular histórico obsoleto no corpo do texto.

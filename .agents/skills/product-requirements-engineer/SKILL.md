@@ -29,4 +29,4 @@ Siga rigorosamente [`AGENTS.md`](../../../AGENTS.md), [`GOV-001`](../../../docs/
 2. **Persistência incremental na branch (zero dependência de memória longa de chat):**
    - Crie/ative logo no início a branch `docs/product-requirements` a partir de `main`.
    - À medida que cada movimento for validado com o usuário, grave/atualize os documentos `PRD-001` a `PRD-004` (inicialmente com `status: draft` e `normative: true`) para materializar o progresso no Git.
-   - Ao final, revise a consistência cruzada entre `PRD-001`..`PRD-004`, atualize `docs/INDEX.md` e realize o commit em **Português** na branch `docs/product-requirements` para revisão e Pull Request do usuário.
+   - Ao final, após o usuário validar os 4 documentos, promova `status: approved`, atualize `docs/INDEX.md` (catálogo + estado vivo do Bloco 2), despache o subagente `doc-guardian` (`AGT-GOV-001`) + execute `python3 scripts/validate-docs.py --strict-approved` e realize o commit final em **Português** na branch `docs/product-requirements` para Pull Request.

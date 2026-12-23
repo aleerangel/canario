@@ -12,11 +12,10 @@ Repositório oficial e **fonte única da verdade** da engenharia e do desenvolvi
 
 | Público / Uso | Arquivo | Propósito |
 | :--- | :--- | :--- |
-| **Humanos e Agentes (Roteamento)** | [`docs/INDEX.md`](./docs/INDEX.md) | Índice Mestre de documentação, status e prefixos de IDs estáveis. |
+| **Humanos e Agentes (Roteamento e Estado)** | [`docs/INDEX.md`](./docs/INDEX.md) | Índice Mestre de documentação, **estado vivo dos blocos**, status e prefixos de IDs estáveis. |
 | **Agentes de IA (Regras Globais)** | [`AGENTS.md`](./AGENTS.md) | Constituição operacional obrigatória carregada em toda sessão. |
 | **Governança e Planejamento** | [`docs/governance/engineering-foundation.md`](./docs/governance/engineering-foundation.md) | Roteiro aprovado dos 6 blocos, *Readiness Gate*, padrão documental e protocolo de agentes. |
 
-## Estado Atual do Projeto
+## Integridade Documental
 
-* **Fase:** Planejamento de Engenharia (Pré-Implementação).
-* **Bloco atual:** Bloco 1 — Fundação de Conhecimento, GitHub e Modelo Base de Agentes.
+O estado corrente do ciclo de engenharia é mantido em **fonte única** em [`docs/INDEX.md`](./docs/INDEX.md) (evitando duplicação de estado). A consistência estrutural dos documentos é verificada automaticamente via `python3 scripts/validate-docs.py` e no CI (`.github/workflows/docs-governance.yml`), complementada pela revisão semântica do papel `AGT-GOV-001` (`doc-guardian`).
