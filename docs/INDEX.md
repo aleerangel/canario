@@ -19,7 +19,7 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | :--- | :--- | :--- | :--- |
 | **Bloco 1** | Fundação de Conhecimento, GitHub e Modelo Base de Agentes | `completed` | `IDX-001`, `GOV-001`, `ADR-001`, `ADR-002` |
 | **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `completed` | `AUD-001`–`004`, `GOV-003`, `PRD-001`–`004` aprovados |
-| **Bloco 3** | Identidade Visual, UX e Design System | `pending` | Próximo bloco (requisitos `PRD-001`–`004` aprovados) |
+| **Bloco 3** | Identidade Visual, UX e Design System | `in_progress` | `GOV-004` e `AGT-DES-001` prontos; especificar `DS-001`–`002` e `UX-001`–`002` |
 | **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `pending` | Depende dos Blocos 2 e 3 |
 | **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Depende dos Blocos 3 e 4 |
 | **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
@@ -32,6 +32,7 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `GOV-001` | [`docs/governance/engineering-foundation.md`](./governance/engineering-foundation.md) | `approved` | `true` | `governance` | Roteiro dos 6 blocos, *Readiness Gate*, padrão documental, governança Git e protocolo de agentes. |
 | `GOV-002` | [`docs/governance/legacy-audit-protocol.md`](./governance/legacy-audit-protocol.md) | `approved` | `true` | `governance` | Protocolo somente-leitura de diagnóstico do legado e contratos/pacotes da Onda 1 (`AGT-AUD-001` a `003`). |
 | `GOV-003` | [`docs/governance/requirements-engineering-protocol.md`](./governance/requirements-engineering-protocol.md) | `approved` | `true` | `governance` | Protocolo de Descoberta de Produto (triagem, benchmark, *storytelling*) e Engenharia de Requisitos (`AGT-REQ-001`). |
+| `GOV-004` | [`docs/governance/ux-and-design-system-protocol.md`](./governance/ux-and-design-system-protocol.md) | `approved` | `true` | `governance` | Protocolo de Identidade Visual (*dark-first*), UX, Laboratório Visual Empírico e Design System (`AGT-DES-001`). |
 | `ADR-001` | [`docs/decisions/ADR-001-knowledge-and-github-governance.md`](./decisions/ADR-001-knowledge-and-github-governance.md) | `approved` | `true` | `governance` | Decisão sobre arquitetura documental, *Frontmatter*, IDs planos e *Trunk-Based* no GitHub. |
 | `ADR-002` | [`docs/decisions/ADR-002-progressive-multi-agent-model.md`](./decisions/ADR-002-progressive-multi-agent-model.md) | `approved` | `true` | `governance` | Decisão sobre governança declarativa de agentes no Git e definição progressiva em 3 ondas. |
 | `AUD-001` | [`docs/legacy-audit/01-product-and-domain.md`](./legacy-audit/01-product-and-domain.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: inventário funcional, entidades e regras de domínio (`AUD-DOM-*`). |
