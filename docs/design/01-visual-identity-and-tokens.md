@@ -1,7 +1,7 @@
 ---
 doc_id: DS-001
 title: Identidade Visual Dark-First, Princípios de UX e Tokens Semânticos — Canário 1.0
-status: draft
+status: approved
 normative: true
 owner_scope: design
 depends_on:
@@ -16,7 +16,7 @@ last_updated: 2026-12-26
 
 # Identidade Visual *Dark-First*, Princípios de UX e Tokens Semânticos (`DS-001`)
 
-> **Estado do documento:** Rascunho normativo (`draft`) consolidando a validação empírica do **Movimento 1** de [`GOV-004`](../governance/ux-and-design-system-protocol.md). Todas as definições abaixo são **100% agnósticas de framework CSS, biblioteca de UI ou stack tecnológica**.
+> **Estado do documento:** Especificação normativa aprovada (`approved`) consolidando a validação empírica do **Bloco 3** ([`GOV-004`](../governance/ux-and-design-system-protocol.md)) após aprovação do decisor humano. Todas as definições abaixo são **100% agnósticas de framework CSS, biblioteca de UI ou stack tecnológica**.
 
 ---
 
@@ -82,7 +82,7 @@ Todos os tokens de texto superam com folga o mínimo **WCAG 2.1 AA (`4.5:1`)** m
 - **Tetos de Despesas (Padrão Uniforme + Sinal no %):**
   - `0%` a `79%`: barra em `semantic.neutral-bar` (`#949DB2`) e percentual em `text.secondary`;
   - `80%` a `99%`: barra permanece em `semantic.neutral-bar` (`#949DB2`) e **apenas o percentual** acende em `semantic.warning` (`#F5B027`);
-  - `≥ 100%`: barra (travada em 100% visual) e percentual acendem em `semantic.danger` (`#F46A7E` / `#FB7185`).
+  - `≥ 100%`: barra (travada em 100% visual) e percentual acendem em `semantic.danger` (`#FB7185`).
 - **Meta de Aporte / Caixinhas de Meta:** barra ou anel vetorial em `semantic.positive` (`#34D399`).
 
 ---

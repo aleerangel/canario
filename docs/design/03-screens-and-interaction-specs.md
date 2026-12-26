@@ -1,7 +1,7 @@
 ---
 doc_id: UX-002
 title: Especificação de Telas, Anatomia e Estados de Interação — Canário 1.0
-status: draft
+status: approved
 normative: true
 owner_scope: design
 depends_on:
@@ -18,7 +18,7 @@ last_updated: 2026-12-26
 
 # Especificação de Telas, Anatomia e Estados de Interação (`UX-002`)
 
-> **Estado do documento:** Rascunho normativo (`draft`) consolidando a validação empírica do **Movimento 3** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) após aprovação humana do protótipo clicável em `iPhone 390px` e `Desktop 1280px`. Especificação **100% agnóstica de stack tecnológica**.
+> **Estado do documento:** Especificação normativa aprovada (`approved`) consolidando a validação empírica do **Movimento 3** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) após aprovação final do decisor humano no protótipo clicável em `iPhone 390px` e `Desktop 1280px`. Especificação **100% agnóstica de stack tecnológica**.
 
 ---
 
@@ -78,6 +78,7 @@ Toda tela autenticada do Canário 1.0 implementa obrigatoriamente os 6 estados a
 ### `UX-SCR-006` — Retrospectiva Mensal *Wrapped* (`/retrospectiva`, `REQ-013`)
 - Experiência imersiva de cards sequenciais com barra de progresso superior e navegação `Anterior / Próximo` (toque ou teclado), apresentando os 8 indicadores canônicos de `REQ-013` em 4 slides enxutos, 100% consistentes com os painéis.
 
-### `UX-SCR-007` — Central de Notificações (`/notificacoes`) e Configurações (`/configuracoes`)
+### `UX-SCR-007` — Entrada (`/entrar`), Central de Notificações (`/notificacoes`) e Configurações (`/configuracoes`)
+- `/entrar` (`REQ-001`): Tela única *dark-first* centralizada com marca Canário e botão único de acesso via **Google OAuth** (com estados de carregamento e erro claro de autenticação; sem cadastro multi-usuário ou onboarding de 7 segmentos).
 - `/notificacoes` (`REQ-014`): Lista de alertas com marcação individual/global de lida e seção de preferências por tipo de alerta, antecedência em dias e ativação de **Web Push (iOS PWA / Desktop)**.
 - `/configuracoes` (`REQ-002`): Exclusivamente preferências pessoais, ativação do modo comercial, nome comercial opcional e encerramento de sessão Google OAuth (sem 7 segmentos, Pix ou templates WhatsApp).

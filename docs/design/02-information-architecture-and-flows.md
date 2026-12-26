@@ -1,7 +1,7 @@
 ---
 doc_id: UX-001
 title: Arquitetura da Informação, Navegação Única e Jornadas — Canário 1.0
-status: draft
+status: approved
 normative: true
 owner_scope: design
 depends_on:
@@ -18,7 +18,7 @@ last_updated: 2026-12-26
 
 # Arquitetura da Informação, Navegação Única e Jornadas (`UX-001`)
 
-> **Estado do documento:** Rascunho normativo (`draft`) consolidando o **Movimento 2** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) após aprovação humana das 3 pautas herdadas do Bloco 2 e da navegação mobile/desktop.
+> **Estado do documento:** Especificação normativa aprovada (`approved`) consolidando o **Movimento 2** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) após validação final do decisor humano sobre as 3 pautas herdadas do Bloco 2, o mapa único de URLs e as jornadas críticas.
 
 ---
 
@@ -40,6 +40,7 @@ Para eliminar 100% das divergências entre Mobile e Desktop observadas no legado
 | `/retrospectiva` | **Retrospectiva** | Pílula no Cabeçalho do Painel | Pílula no Cabeçalho / *Finanças* | `REQ-013` |
 | `/notificacoes` | **Notificações** | Ícone sino global no Cabeçalho | Ícone sino global no Cabeçalho | `REQ-014` |
 | `/configuracoes` | **Configurações** | Ícone/perfil no Cabeçalho | Rodapé da Sidebar (único local) | `REQ-001`, `REQ-002` |
+| `/entrar` | **Entrar** | Tela pública dedicada (Google OAuth) | Tela pública dedicada (Google OAuth) | `REQ-001` |
 
 ### Regras Estruturais de Navegação (`UX-IA-002`)
 1. **Barra Inferior Mobile (`390px`):** Fixa em 4 abas + botão central `+`: **`Painel` · `Extrato` · `[+]` · `Carteira` · `Planejar`**, com `env(safe-area-inset-bottom)` (`DS-TOK-007`).
