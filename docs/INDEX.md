@@ -6,7 +6,7 @@ normative: true
 owner_scope: governance
 depends_on:
   - GOV-001
-last_updated: 2026-12-23
+last_updated: 2026-12-26
 ---
 
 # Índice Mestre de Conhecimento (`IDX-001`)
@@ -18,8 +18,8 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | Bloco | Escopo | Estado | Evidências / Próximo Passo |
 | :--- | :--- | :--- | :--- |
 | **Bloco 1** | Fundação de Conhecimento, GitHub e Modelo Base de Agentes | `completed` | `IDX-001`, `GOV-001`, `ADR-001`, `ADR-002` |
-| **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `in_progress` | Auditoria concluída (`AUD-001`–`004`); protocolo `GOV-003` aprovado; próximo: gerar `PRD-001`–`004` |
-| **Bloco 3** | Identidade Visual, UX e Design System | `pending` | Depende da conclusão de `PRD-001`–`004` |
+| **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `completed` | `AUD-001`–`004`, `GOV-003`, `PRD-001`–`004` aprovados |
+| **Bloco 3** | Identidade Visual, UX e Design System | `pending` | Próximo bloco (requisitos `PRD-001`–`004` aprovados) |
 | **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `pending` | Depende dos Blocos 2 e 3 |
 | **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Depende dos Blocos 3 e 4 |
 | **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
@@ -38,6 +38,10 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `AUD-002` | [`docs/legacy-audit/02-ux-and-interface.md`](./legacy-audit/02-ux-and-interface.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: navegação, fricção de fluxos, estados, dívida visual e acessibilidade (`AUD-UX-*`). |
 | `AUD-003` | [`docs/legacy-audit/03-architecture-and-database.md`](./legacy-audit/03-architecture-and-database.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: stack, acoplamento, modelagem/RLS/índices e causa-raiz da lentidão (`AUD-TEC-*`, `AUD-DB-*`). |
 | `AUD-004` | [`docs/legacy-audit/04-audit-synthesis.md`](./legacy-audit/04-audit-synthesis.md) | `approved` | `false` | `legacy-audit` | Síntese executiva não-normativa da Onda 1: correlações transversais (`AUD-SYN-*`), riscos críticos e matriz de triagem humana. |
+| `PRD-001` | [`docs/product/01-vision-and-scope.md`](./product/01-vision-and-scope.md) | `approved` | `true` | `product` | Visão de produto, pilares de valor, narrativas-chave de uso e fronteira de escopo (`1.0-core`, `horizon-1.1+`, `discarded`). |
+| `PRD-002` | [`docs/product/02-domain-and-business-rules.md`](./product/02-domain-and-business-rules.md) | `approved` | `true` | `product` | Linguagem ubíqua, entidades conceituais e regras/fórmulas contábeis canônicas (`BR-001`–`013`). |
+| `PRD-003` | [`docs/product/03-functional-requirements.md`](./product/03-functional-requirements.md) | `approved` | `true` | `product` | Requisitos funcionais verificáveis com entradas/saídas e critérios objetivos de aceitação (`REQ-001`–`016`). |
+| `PRD-004` | [`docs/product/04-non-functional-and-migration.md`](./product/04-non-functional-and-migration.md) | `approved` | `true` | `product` | Metas mensuráveis de desempenho, PWA/offline, acessibilidade, confiabilidade e política de migração pós-MVP (`NFR-*`). |
 
 *(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
 
