@@ -43,6 +43,9 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `PRD-002` | [`docs/product/02-domain-and-business-rules.md`](./product/02-domain-and-business-rules.md) | `approved` | `true` | `product` | Linguagem ubíqua, entidades conceituais e regras/fórmulas contábeis canônicas (`BR-001`–`013`). |
 | `PRD-003` | [`docs/product/03-functional-requirements.md`](./product/03-functional-requirements.md) | `approved` | `true` | `product` | Requisitos funcionais verificáveis com entradas/saídas e critérios objetivos de aceitação (`REQ-001`–`016`). |
 | `PRD-004` | [`docs/product/04-non-functional-and-migration.md`](./product/04-non-functional-and-migration.md) | `approved` | `true` | `product` | Metas mensuráveis de desempenho, PWA/offline, acessibilidade, confiabilidade e política de migração pós-MVP (`NFR-*`). |
+| `DS-001` | [`docs/design/01-visual-identity-and-tokens.md`](./design/01-visual-identity-and-tokens.md) | `draft` | `true` | `design` | Identidade visual *dark-first*, 6 princípios inegociáveis de UX/UI, paleta semântica, tipografia (`tabular-nums`) e escala WCAG 2.1 AA (`DS-TOK-*`). |
+| `UX-001` | [`docs/design/02-information-architecture-and-flows.md`](./design/02-information-architecture-and-flows.md) | `draft` | `true` | `design` | Mapa único de rotas/URLs, navegação Mobile iOS PWA e Desktop, catálogo do `+`, escopo de filtros e jornadas críticas (`UX-IA-*`, `UX-FLOW-*`). |
+| `UX-002` | [`docs/design/03-screens-and-interaction-specs.md`](./design/03-screens-and-interaction-specs.md) | `draft` | `true` | `design` | Anatomia verificável e estados completos (carregamento, vazio, erro, offline, feedback `≤ 50 ms`) de todas as telas principais (`UX-SCR-*`). |
 
 *(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
 
