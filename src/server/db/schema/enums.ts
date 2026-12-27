@@ -8,6 +8,13 @@ import {
   TRANSACTION_SCOPES,
   TRANSACTION_STATUSES,
 } from '../../../domain/ledger';
+import {
+  BUDGET_KINDS,
+  BUDGET_MODES,
+  BUDGET_SCOPES,
+  RECURRENCE_FREQUENCIES,
+  RECURRENCE_KINDS,
+} from '../../../domain/planning';
 
 export const accountRoleEnum = pgEnum('account_role', ACCOUNT_ROLES);
 export const transactionKindEnum = pgEnum('transaction_kind', TRANSACTION_KINDS);
@@ -17,3 +24,8 @@ export const transactionStatusEnum = pgEnum('transaction_status', TRANSACTION_ST
 export const categoryTypeEnum = pgEnum('category_type', CATEGORY_TYPES);
 export const invoiceStatusEnum = pgEnum('invoice_status', INVOICE_STATUSES);
 export const invoicePaymentTypeEnum = pgEnum('invoice_payment_type', INVOICE_PAYMENT_TYPES);
+export const recurrenceKindEnum = pgEnum('recurrence_kind', RECURRENCE_KINDS);
+export const recurrenceFrequencyEnum = pgEnum('recurrence_frequency', RECURRENCE_FREQUENCIES);
+export const budgetKindEnum = pgEnum('budget_kind', BUDGET_KINDS);
+export const budgetScopeEnum = pgEnum('budget_scope', BUDGET_SCOPES);
+export const budgetModeEnum = pgEnum('budget_mode', BUDGET_MODES);

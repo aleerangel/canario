@@ -286,6 +286,8 @@ export function toTransactionDto(row: TransactionRow, reservedAmountCents = 0): 
     installmentGroupId: row.installmentGroupId,
     installmentNumber: row.installmentNumber,
     installmentTotal: row.installmentTotal,
+    recurrenceId: row.recurrenceId,
+    recurrenceOccurrenceDate: row.recurrenceOccurrenceDate,
     reservedAmountCents,
     coverageStatus,
     version: row.version,
