@@ -57,6 +57,8 @@ export const listTransactionsQuerySchema = z
     status: z.enum(['all', 'pending', 'paid']).default('all'),
     kind: transactionKindSchema.optional(),
     accountId: z.string().uuid().optional(),
+    creditCardId: z.string().uuid().optional(),
+    invoiceId: z.string().uuid().optional(),
     categoryId: z.string().uuid().optional(),
     q: z.string().trim().max(120).optional(),
     cursor: z.string().trim().min(1).optional(),
@@ -70,7 +72,7 @@ export const createTransactionSchema = z
   .object({
     kind: z.enum(['income', 'expense', 'refund']),
     scope: transactionScopeSchema,
-    status: transactionStatusSchema,
+    status: transactionStatusSchema.default('pending'),
     amountCents: positiveCentsSchema,
     description: z
       .string()
@@ -80,18 +82,76 @@ export const createTransactionSchema = z
     notes: z.string().trim().max(1000).nullable().optional(),
     dueDate: isoDateSchema,
     paidDate: isoDateSchema.optional(),
-    accountId: z.string().uuid('Conta obrigatoria.'),
+    accountId: z.string().uuid('Conta invalida.').optional(),
+    creditCardId: z.string().uuid('Cartao de credito invalido.').optional(),
     categoryId: z.string().uuid('Categoria invalida.').nullable().optional(),
-    installmentTotal: z.number().int().min(1).max(60).default(1),
+    installmentTotal: z.number().int().min(1).max(60).optional(),
+    installmentsCount: z.number().int().min(1).max(60).optional(),
   })
   .strict()
-  .refine(
-    (payload) => payload.installmentTotal === 1 || payload.status === 'pending',
-    {
-      path: ['status'],
-      message: 'Lancamentos parcelados devem ser criados como pendentes.',
-    },
-  );
+  .superRefine((payload, ctx) => {
+    const hasAccount = payload.accountId !== undefined;
+    const hasCard = payload.creditCardId !== undefined;
+
+    if (hasAccount === hasCard) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [hasCard ? 'creditCardId' : 'accountId'],
+        message: 'Informe exatamente uma conta ou um cartao de credito.',
+      });
+    }
+
+    if (
+      payload.installmentTotal !== undefined &&
+      payload.installmentsCount !== undefined &&
+      payload.installmentTotal !== payload.installmentsCount
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['installmentsCount'],
+        message: 'installmentsCount e installmentTotal devem coincidir.',
+      });
+    }
+
+    const totalInstallments = payload.installmentTotal ?? payload.installmentsCount ?? 1;
+
+    if (hasCard) {
+      if (payload.kind === 'income') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['kind'],
+          message: 'Cartao de credito aceita apenas despesa (expense) ou estorno (refund).',
+        });
+      }
+      if (payload.status === 'paid') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['status'],
+          message:
+            'Lancamentos no cartao entram como pendentes na fatura e sao quitados pelo pagamento da fatura.',
+        });
+      }
+      if (payload.kind === 'refund' && totalInstallments > 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['installmentTotal'],
+          message: 'Estorno no cartao nao pode ser parcelado.',
+        });
+      }
+    }
+
+    if (totalInstallments > 1 && payload.status !== 'pending') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['status'],
+        message: 'Lancamentos parcelados devem ser criados como pendentes.',
+      });
+    }
+  })
+  .transform(({ installmentsCount, installmentTotal, ...rest }) => ({
+    ...rest,
+    installmentTotal: installmentTotal ?? installmentsCount ?? 1,
+  }));
 
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 
@@ -184,6 +244,9 @@ export const transactionDtoSchema = z.object({
   paidAt: z.string().datetime().nullable(),
   effectiveDate: isoDateSchema,
   accountId: z.string().uuid().nullable(),
+  creditCardId: z.string().uuid().nullable().optional(),
+  invoiceId: z.string().uuid().nullable().optional(),
+  invoicePaymentId: z.string().uuid().nullable().optional(),
   categoryId: z.string().uuid().nullable(),
   transferGroupId: z.string().uuid().nullable(),
   installmentGroupId: z.string().uuid().nullable(),

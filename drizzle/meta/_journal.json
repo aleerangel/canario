@@ -15,6 +15,13 @@
       "when": 1798378904977,
       "tag": "0001_unique_speed_demon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798400118751,
+      "tag": "0002_spicy_strong_guy",
+      "breakpoints": true
     }
   ]
 }

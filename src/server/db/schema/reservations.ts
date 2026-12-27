@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts';
 import { users } from './auth';
+import { creditCardInvoices } from './cards';
 import { transactions } from './transactions';
 
 export const expenseReservations = pgTable(
@@ -26,7 +27,9 @@ export const expenseReservations = pgTable(
     transactionId: uuid('transaction_id').references(() => transactions.id, {
       onDelete: 'cascade',
     }),
-    invoiceId: uuid('invoice_id'),
+    invoiceId: uuid('invoice_id').references(() => creditCardInvoices.id, {
+      onDelete: 'cascade',
+    }),
     reservedAmountCents: bigint('reserved_amount_cents', { mode: 'number' }).notNull(),
     version: integer('version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -42,6 +45,9 @@ export const expenseReservations = pgTable(
     uniqueIndex('uq_res_pocket_tx').on(table.billsPocketAccountId, table.transactionId),
     uniqueIndex('uq_res_pocket_invoice').on(table.billsPocketAccountId, table.invoiceId),
     index('idx_res_pocket').on(table.userId, table.billsPocketAccountId),
+    index('idx_res_invoice')
+      .on(table.userId, table.invoiceId)
+      .where(sql`${table.invoiceId} IS NOT NULL`),
   ],
 );
 

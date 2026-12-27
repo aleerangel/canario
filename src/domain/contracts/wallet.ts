@@ -164,10 +164,19 @@ export type CreateTransferInput = z.infer<typeof createTransferSchema>;
 export const createReservationSchema = z
   .object({
     billsPocketAccountId: z.string().uuid('Caixinha de Contas invalida.'),
-    transactionId: z.string().uuid('Lancamento alvo invalido.'),
+    transactionId: z.string().uuid('Lancamento alvo invalido.').optional(),
+    invoiceId: z.string().uuid('Fatura alvo invalida.').optional(),
     reservedAmountCents: positiveCentsSchema,
   })
-  .strict();
+  .strict()
+  .refine(
+    (payload) =>
+      (payload.transactionId !== undefined) !== (payload.invoiceId !== undefined),
+    {
+      path: ['transactionId'],
+      message: 'Informe exatamente um lancamento (transactionId) ou uma fatura (invoiceId).',
+    },
+  );
 
 export type CreateReservationInput = z.infer<typeof createReservationSchema>;
 

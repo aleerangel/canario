@@ -1,4 +1,5 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
+import { INVOICE_PAYMENT_TYPES, INVOICE_STATUSES } from '../../../domain/cards';
 import {
   ACCOUNT_ROLES,
   CATEGORY_TYPES,
@@ -14,3 +15,5 @@ export const transactionDirectionEnum = pgEnum('transaction_direction', TRANSACT
 export const transactionScopeEnum = pgEnum('transaction_scope', TRANSACTION_SCOPES);
 export const transactionStatusEnum = pgEnum('transaction_status', TRANSACTION_STATUSES);
 export const categoryTypeEnum = pgEnum('category_type', CATEGORY_TYPES);
+export const invoiceStatusEnum = pgEnum('invoice_status', INVOICE_STATUSES);
+export const invoicePaymentTypeEnum = pgEnum('invoice_payment_type', INVOICE_PAYMENT_TYPES);

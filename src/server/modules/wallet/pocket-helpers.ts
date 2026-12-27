@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { TransactionDto } from '../../../domain/contracts/transactions';
 import { AppError } from '../../../domain/errors';
 import {
   assertPocketFreeBalanceAvailable,
   calculateCoverageStatus,
+  calculateRebalancedReservationCents,
 } from '../../../domain/ledger';
 import type { DbExecutor, DbTransaction } from '../../db/idempotency';
 import {
@@ -138,6 +139,101 @@ export async function getTransactionReservedTotalCents(
   return Number(rows[0]?.total ?? 0);
 }
 
+export async function getInvoiceReservedTotalCents(
+  executor: DbExecutor,
+  userId: string,
+  invoiceId: string,
+): Promise<number> {
+  const rows = await executor
+    .select({
+      total: sql<string>`COALESCE(SUM(${expenseReservations.reservedAmountCents}), 0)`,
+    })
+    .from(expenseReservations)
+    .where(
+      and(
+        eq(expenseReservations.userId, userId),
+        eq(expenseReservations.invoiceId, invoiceId),
+      ),
+    );
+
+  return Number(rows[0]?.total ?? 0);
+}
+
+/**
+ * Reequilibra automaticamente reservas de fatura quando o saldo em aberto (remainingCents)
+ * diminui abaixo do valor reservado (BR-004). Se remainingCents === 0, libera todas as reservas.
+ */
+export async function rebalanceReservationsForInvoice(
+  tx: DbTransaction,
+  userId: string,
+  invoiceId: string,
+  newRemainingCents: number,
+  now: Date,
+): Promise<{ totalReservedCents: number; releasedCents: number }> {
+  const existingReservations = await tx
+    .select()
+    .from(expenseReservations)
+    .where(
+      and(
+        eq(expenseReservations.userId, userId),
+        eq(expenseReservations.invoiceId, invoiceId),
+      ),
+    )
+    .orderBy(desc(expenseReservations.createdAt), desc(expenseReservations.id))
+    .for('update');
+
+  if (existingReservations.length === 0) {
+    return { totalReservedCents: 0, releasedCents: 0 };
+  }
+
+  const currentTotal = existingReservations.reduce((sum, r) => sum + r.reservedAmountCents, 0);
+
+  if (newRemainingCents <= 0) {
+    await tx
+      .delete(expenseReservations)
+      .where(
+        and(
+          eq(expenseReservations.userId, userId),
+          eq(expenseReservations.invoiceId, invoiceId),
+        ),
+      );
+    return { totalReservedCents: 0, releasedCents: currentTotal };
+  }
+
+  const { newReservedCents, releasedCents } = calculateRebalancedReservationCents(
+    newRemainingCents,
+    currentTotal,
+  );
+
+  if (releasedCents === 0) {
+    return { totalReservedCents: currentTotal, releasedCents: 0 };
+  }
+
+  let toReduce = releasedCents;
+  for (const res of existingReservations) {
+    if (toReduce <= 0) break;
+    if (res.reservedAmountCents <= toReduce) {
+      toReduce -= res.reservedAmountCents;
+      await tx
+        .delete(expenseReservations)
+        .where(and(eq(expenseReservations.id, res.id), eq(expenseReservations.userId, userId)));
+    } else {
+      const updatedAmount = res.reservedAmountCents - toReduce;
+      toReduce = 0;
+      await tx
+        .update(expenseReservations)
+        .set({
+          reservedAmountCents: updatedAmount,
+          version: res.version + 1,
+          updatedAt: now,
+        })
+        .where(and(eq(expenseReservations.id, res.id), eq(expenseReservations.userId, userId)));
+    }
+  }
+
+  return { totalReservedCents: newReservedCents, releasedCents };
+}
+
 export async function assertPocketCanCoverDebit(
   tx: DbTransaction,
   userId: string,
@@ -182,6 +278,9 @@ export function toTransactionDto(row: TransactionRow, reservedAmountCents = 0): 
     paidAt: row.paidAt ? row.paidAt.toISOString() : null,
     effectiveDate,
     accountId: row.accountId,
+    creditCardId: row.creditCardId,
+    invoiceId: row.invoiceId,
+    invoicePaymentId: row.invoicePaymentId,
     categoryId: row.categoryId,
     transferGroupId: row.transferGroupId,
     installmentGroupId: row.installmentGroupId,
