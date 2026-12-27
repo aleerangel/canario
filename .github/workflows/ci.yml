@@ -1,0 +1,145 @@
+name: CI Canario 1.0
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "ui/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  docs-and-static:
+    name: 1. Documentacao, Tipagem e Fronteiras
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validar governanca documental estrita
+        run: python3 scripts/validate-docs.py --strict-approved
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+
+      - name: Executar lint e regras de fronteira e UI
+        run: npm run lint
+
+  unit-and-components:
+    name: 2. Testes Unitarios e Componentes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Executar testes unitarios de dominio
+        run: npm run test:unit
+
+      - name: Executar testes de componentes e acessibilidade
+        run: npm run test:components
+
+  integration-postgres:
+    name: 3. Integracao PostgreSQL 16 ACID
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: canario
+          POSTGRES_PASSWORD: canario
+          POSTGRES_DB: canario_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U canario -d canario_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgres://canario:canario@localhost:5432/canario_test
+      APP_BASE_URL: http://localhost:5173
+      GOOGLE_CLIENT_ID: ci-test-google-client-id
+      GOOGLE_CLIENT_SECRET: ci-test-google-client-secret
+      ALLOWED_USER_EMAIL: titular@canario.test
+      SESSION_SECRET: ci-test-session-secret-with-at-least-32-bytes
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Aplicar migrations Drizzle do zero
+        run: npm run db:migrate
+
+      - name: Executar testes de integracao Postgres
+        run: npm run test:integration
+
+  build-and-e2e:
+    name: 4. Build PWA + Worker e E2E
+    runs-on: ubuntu-latest
+    needs:
+      - docs-and-static
+      - unit-and-components
+      - integration-postgres
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Validar build quando entrada web existir
+        run: |
+          if [ -f "index.html" ]; then
+            npm run build
+          else
+            echo "Entrada web ainda nao criada nesta etapa da Fatia 0 (aguardando AGT-UI-001/AGT-FE-001)."
+          fi
+
+      - name: Executar suite Playwright quando testes E2E existirem
+        run: |
+          if [ -d "tests/e2e" ] && [ -n "$(find tests/e2e -name '*.spec.ts' -print -quit)" ]; then
+            npx playwright install --with-deps chromium
+            npm run test:e2e
+          else
+            echo "Suite Playwright ainda nao criada nesta etapa da Fatia 0 (aguardando AGT-QA-001)."
+          fi

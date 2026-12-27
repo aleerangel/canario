@@ -1,0 +1,255 @@
+import { Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { ZodError } from 'zod';
+import { sanitizeReturnToPath } from '../domain/auth';
+import { updatePreferencesSchema } from '../domain/contracts/me';
+import { AppError, createErrorEnvelope, zodErrorToFieldErrors } from '../domain/errors';
+import {
+  createArcticGoogleOAuthProvider,
+  generateOAuthStateAndVerifier,
+  type GoogleOAuthProvider,
+} from './auth/google-oauth';
+import {
+  authenticateWithGoogleProfile,
+  OAUTH_RETURN_TO_COOKIE_NAME,
+  OAUTH_STATE_COOKIE_NAME,
+  OAUTH_VERIFIER_COOKIE_NAME,
+  revokeSessionByCookie,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+} from './auth/service';
+import { createDatabase, type Database } from './db/client';
+import { isSecureOrigin, resolveServerEnv, type ServerEnv } from './env';
+import {
+  requireAuth,
+  requireIdempotencyKey,
+  type HonoAppEnv,
+} from './middleware/auth';
+import { getMeProfile, updateMePreferences } from './modules/me/service';
+
+export interface CreateAppOptions {
+  db?: Database;
+  env?: ServerEnv;
+  googleOAuthProvider?: GoogleOAuthProvider;
+}
+
+const OAUTH_COOKIE_TTL_SECONDS = 10 * 60;
+
+export function createApp(options: CreateAppOptions = {}) {
+  const app = new Hono<HonoAppEnv>();
+
+  app.onError((error, c) => {
+    if (error instanceof AppError) {
+      return c.json(error.toEnvelope(), error.httpStatus as ContentfulStatusCode);
+    }
+
+    if (error instanceof ZodError) {
+      return c.json(
+        createErrorEnvelope({
+          code: 'VALIDATION_ERROR',
+          message: 'Os dados informados sao invalidos. Nenhum dado foi alterado.',
+          stateMutated: false,
+          details: { fieldErrors: zodErrorToFieldErrors(error) },
+        }),
+        422,
+      );
+    }
+
+    return c.json(
+      createErrorEnvelope({
+        code: 'INTERNAL_ERROR',
+        message: 'Erro interno inesperado. Nenhum saldo ou registro foi alterado.',
+        stateMutated: false,
+      }),
+      500,
+    );
+  });
+
+  app.use('/api/v1/*', async (c, next) => {
+    if (c.req.path === '/api/v1/health') {
+      await next();
+      return;
+    }
+
+    const serverEnv = options.env ?? resolveServerEnv(c.env);
+    c.set('serverEnv', serverEnv);
+
+    if (options.db) {
+      c.set('db', options.db);
+      await next();
+      return;
+    }
+
+    const connection = createDatabase(serverEnv.DATABASE_URL);
+    c.set('db', connection.db);
+    try {
+      await next();
+    } finally {
+      await connection.close();
+    }
+  });
+
+  function resolveGoogleProvider(env: ServerEnv): GoogleOAuthProvider {
+    if (options.googleOAuthProvider) {
+      return options.googleOAuthProvider;
+    }
+    const redirectUri = `${env.APP_BASE_URL.replace(/\/+$/, '')}/api/v1/auth/google/callback`;
+    return createArcticGoogleOAuthProvider({
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      redirectUri,
+    });
+  }
+
+  const routes = app
+    .get('/api/v1/health', (c) => {
+      return c.json({ status: 'ok' as const, service: 'canario' as const }, 200);
+    })
+    .get('/api/v1/auth/google', (c) => {
+      const env = c.get('serverEnv');
+      const secure = isSecureOrigin(env.APP_BASE_URL);
+      const returnTo = sanitizeReturnToPath(c.req.query('returnTo'));
+      const { state, codeVerifier } = generateOAuthStateAndVerifier();
+
+      setCookie(c, OAUTH_STATE_COOKIE_NAME, state, {
+        httpOnly: true,
+        secure,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: OAUTH_COOKIE_TTL_SECONDS,
+      });
+      setCookie(c, OAUTH_VERIFIER_COOKIE_NAME, codeVerifier, {
+        httpOnly: true,
+        secure,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: OAUTH_COOKIE_TTL_SECONDS,
+      });
+      setCookie(c, OAUTH_RETURN_TO_COOKIE_NAME, returnTo, {
+        httpOnly: true,
+        secure,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: OAUTH_COOKIE_TTL_SECONDS,
+      });
+
+      const provider = resolveGoogleProvider(env);
+      const authUrl = provider.createAuthorizationURL(state, codeVerifier);
+      return c.redirect(authUrl.toString(), 302);
+    })
+    .get('/api/v1/auth/google/callback', async (c) => {
+      const env = c.get('serverEnv');
+      const db = c.get('db');
+      const secure = isSecureOrigin(env.APP_BASE_URL);
+      const wantsJson = (c.req.header('Accept') ?? '').includes('application/json');
+
+      const code = c.req.query('code');
+      const state = c.req.query('state');
+      const storedState = getCookie(c, OAUTH_STATE_COOKIE_NAME);
+      const storedVerifier = getCookie(c, OAUTH_VERIFIER_COOKIE_NAME);
+      const storedReturnTo = sanitizeReturnToPath(getCookie(c, OAUTH_RETURN_TO_COOKIE_NAME));
+
+      deleteCookie(c, OAUTH_STATE_COOKIE_NAME, { path: '/' });
+      deleteCookie(c, OAUTH_VERIFIER_COOKIE_NAME, { path: '/' });
+      deleteCookie(c, OAUTH_RETURN_TO_COOKIE_NAME, { path: '/' });
+
+      if (!code || !state || !storedState || !storedVerifier || state !== storedState) {
+        if (wantsJson) {
+          throw new AppError({
+            code: 'UNAUTHORIZED',
+            message: 'Estado OAuth invalido ou expirado. Tente entrar novamente.',
+            stateMutated: false,
+          });
+        }
+        return c.redirect('/entrar?error=UNAUTHORIZED', 302);
+      }
+
+      const provider = resolveGoogleProvider(env);
+
+      try {
+        const profile = await provider.exchangeCodeForProfile(code, storedVerifier);
+        const { user, signedCookieValue } = await authenticateWithGoogleProfile(
+          db,
+          env,
+          profile,
+        );
+
+        setCookie(c, SESSION_COOKIE_NAME, signedCookieValue, {
+          httpOnly: true,
+          secure,
+          sameSite: 'Lax',
+          path: '/',
+          maxAge: SESSION_TTL_SECONDS,
+        });
+
+        if (wantsJson) {
+          return c.json({ user }, 200);
+        }
+
+        return c.redirect(storedReturnTo, 302);
+      } catch (error) {
+        if (error instanceof AppError && !wantsJson) {
+          return c.redirect(`/entrar?error=${encodeURIComponent(error.code)}`, 302);
+        }
+        throw error;
+      }
+    })
+    .post('/api/v1/auth/logout', async (c) => {
+      const env = c.get('serverEnv');
+      const db = c.get('db');
+      const cookieValue = getCookie(c, SESSION_COOKIE_NAME);
+
+      await revokeSessionByCookie(db, env, cookieValue);
+      deleteCookie(c, SESSION_COOKIE_NAME, { path: '/' });
+
+      return c.json({ ok: true as const }, 200);
+    })
+    .get('/api/v1/me', requireAuth, async (c) => {
+      const db = c.get('db');
+      const user = c.get('user');
+      if (!user) {
+        throw new AppError({
+          code: 'UNAUTHORIZED',
+          message: 'Sessao obrigatoria.',
+          stateMutated: false,
+        });
+      }
+
+      const payload = await getMeProfile(db, user.id);
+      return c.json(payload, 200);
+    })
+    .patch('/api/v1/me/preferences', requireAuth, requireIdempotencyKey, async (c) => {
+      const db = c.get('db');
+      const user = c.get('user');
+      const idempotencyKey = c.get('idempotencyKey');
+
+      if (!user || !idempotencyKey) {
+        throw new AppError({
+          code: 'UNAUTHORIZED',
+          message: 'Sessao obrigatoria.',
+          stateMutated: false,
+        });
+      }
+
+      let rawBody: unknown;
+      try {
+        rawBody = await c.req.json();
+      } catch {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Corpo JSON invalido. Nenhum dado foi alterado.',
+          stateMutated: false,
+        });
+      }
+
+      const parsed = updatePreferencesSchema.parse(rawBody);
+      const result = await updateMePreferences(db, user.id, idempotencyKey, parsed);
+
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    });
+
+  return routes;
+}
+
+export type AppType = ReturnType<typeof createApp>;
