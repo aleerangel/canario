@@ -47,6 +47,7 @@ function invalidateAfterTransactionChange(queryClient: ReturnType<typeof useQuer
   void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEYS.accounts });
   void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   void queryClient.invalidateQueries({ queryKey: ['cards'] });
+  void queryClient.invalidateQueries({ queryKey: ['planning'] });
 }
 
 export function useCreateTransactionMutation() {

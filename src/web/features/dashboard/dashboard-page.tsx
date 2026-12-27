@@ -38,6 +38,10 @@ import { LiquidityDetailSheet } from '@web/features/dashboard/liquidity-detail-s
 import { TodayPendingCard } from '@web/features/dashboard/today-pending-card';
 import { useDashboardQuery } from '@web/features/dashboard/use-dashboard';
 import { useBatchTransactionsMutation } from '@web/features/extract/use-transactions';
+import {
+  AllocationSuggestionSheet,
+  type AllocationSuggestionSheetContext,
+} from '@web/features/planning/allocation-suggestion-sheet';
 import { ScreenStateView } from '@web/features/shared/screen-state-view';
 import {
   ReservationSheet,
@@ -180,6 +184,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const [editingTx, setEditingTx] = useState<TransactionDto | null>(null);
   const [reserveSheetOpen, setReserveSheetOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<ReservationTarget | null>(null);
+  const [allocationContext, setAllocationContext] =
+    useState<AllocationSuggestionSheetContext | null>(null);
 
   const effectiveScope: DashboardScope = commercialEnabled ? scope : 'all';
   const evolutionMonths: 6 | 12 = evolutionWindow === '12' ? 12 : 6;
@@ -1095,6 +1101,27 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         categories={categories}
         commercialEnabled={commercialEnabled}
         onRequestReserve={handleRequestReserve}
+        onSettledWithAllocations={(payload) => {
+          setAllocationContext({
+            recurrenceId: payload.recurrenceId,
+            recurrenceLabel: payload.recurrenceLabel,
+            receivedAmountCents: payload.receivedAmountCents,
+            sourceAccountId: payload.sourceAccountId,
+            initialSuggestions: payload.suggestions,
+          });
+        }}
+      />
+
+      {/* Folha de Sugestão de Distribuição (UX-FLOW-001) */}
+      <AllocationSuggestionSheet
+        open={Boolean(allocationContext)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAllocationContext(null);
+          }
+        }}
+        context={allocationContext}
+        accounts={accounts}
       />
 
       {/* Folha de Reserva em Caixinha de Contas (reutilizada da Fatia 1) */}

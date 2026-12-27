@@ -65,6 +65,12 @@ const CardsPage = lazy(() =>
   })),
 );
 
+const PlanningPage = lazy(() =>
+  import('@web/features/planning/planning-page').then((m) => ({
+    default: m.PlanningPage,
+  })),
+);
+
 export interface LoginSearchParams {
   error?: string;
   returnTo?: string;
@@ -380,18 +386,18 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/planejar',
     component: function PlanejarRouteComponent() {
-      const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Planejar"
-          subtitle="Recorrências, regras de distribuição, categorias, tetos e metas."
-          currentPath="/planejar"
-          icon="planning"
-          emptyTitle="Nenhum planejamento configurado"
-          emptyDescription="Configure contas fixas, tetos por categoria e metas mensais de dinheiro guardado."
-          emptyActionLabel="Voltar ao Painel"
-          onEmptyAction={() => go('/painel')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="control" className="h-11 w-full max-w-[480px]" />
+              <Skeleton rounded="card" className="h-56 w-full" />
+            </div>
+          }
+        >
+          <PlanningPage />
+        </Suspense>
       );
     },
   });
