@@ -130,6 +130,26 @@ export function diffDaysIsoDate(fromIsoDate: string, toIsoDate: string): number 
   return Math.round((toUtc - fromUtc) / 86_400_000);
 }
 
+export function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
+  if (!isValidIsoDate(isoDate) || !Number.isInteger(deltaDays)) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Parametros invalidos para deslocamento diario de data.',
+      stateMutated: false,
+    });
+  }
+
+  const [yearStr, monthStr, dayStr] = isoDate.split('-');
+  const utcDate = new Date(
+    Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr) + deltaDays),
+  );
+
+  const year = String(utcDate.getUTCFullYear()).padStart(4, '0');
+  const month = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(utcDate.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function addMonthsToIsoDate(isoDate: string, deltaMonths: number): string {
   if (!isValidIsoDate(isoDate) || !Number.isInteger(deltaMonths)) {
     throw new AppError({
