@@ -106,7 +106,7 @@ export function AppShell({
       {/* Sidebar Desktop fixa 232px compacta (<= 680px sem rolagem interna) */}
       <aside
         aria-label="Navegação principal"
-        className="hidden lg:flex lg:flex-col lg:justify-between w-[232px] shrink-0 bg-surface-card border-r border-border-hairline px-3.5 py-5 sticky top-0 h-dvh max-h-[760px]"
+        className="hidden lg:flex lg:flex-col lg:justify-between w-[232px] shrink-0 bg-surface-card border-r border-border-hairline px-3.5 py-5 sticky top-0 h-dvh"
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 px-2.5 pb-4">
@@ -124,7 +124,7 @@ export function AppShell({
           <button
             type="button"
             onClick={onQuickAction}
-            className="pressable w-full min-h-10 px-3 mb-4 rounded-control bg-accent-interactive text-text-on-accent text-sm font-semibold flex items-center justify-center gap-2 hover:brightness-110 cursor-pointer"
+            className="pressable w-full min-h-10 px-3 mb-4 rounded-control bg-accent-solid text-text-on-accent text-sm font-semibold flex items-center justify-center gap-2 hover:bg-accent-solid-hover active:bg-accent-solid-active cursor-pointer"
           >
             <PlusIcon size={16} strokeWidth={2.2} />
             <span>Ação rápida</span>
@@ -230,7 +230,8 @@ export function AppShell({
 
       {/* Área Principal Responsiva */}
       <div className="flex-1 min-w-0 flex flex-col safe-area-top">
-        <header className="flex items-center justify-between gap-2.5 px-4 pt-3 pb-2 lg:px-8 lg:pt-6 lg:pb-3">
+        <div className="w-full max-w-[1360px] mx-auto flex-1 min-w-0 flex flex-col">
+          <header className="flex items-center justify-between gap-2.5 px-4 pt-3 pb-2 lg:px-8 lg:pt-6 lg:pb-3">
           <div className="min-w-0 flex items-center gap-2">{headerLeft}</div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -285,10 +286,11 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 px-4 pt-1 pb-28 lg:px-8 lg:pt-2 lg:pb-12 overflow-x-hidden">
-          {banner}
-          {children}
-        </main>
+          <main className="flex-1 min-w-0 px-4 pt-1 pb-28 lg:px-8 lg:pt-2 lg:pb-12 overflow-x-hidden">
+            {banner}
+            {children}
+          </main>
+        </div>
       </div>
 
       {/* Barra Inferior Mobile fixa com 4 abas + FAB central "+" e Safe Area iOS */}
@@ -319,7 +321,7 @@ export function AppShell({
           type="button"
           onClick={onQuickAction}
           aria-label="Nova ação rápida"
-          className="pressable mx-2 h-12 w-12 rounded-fab bg-accent-interactive text-text-on-accent shadow-fab grid place-items-center cursor-pointer"
+          className="pressable mx-2 h-12 w-12 rounded-fab bg-accent-solid hover:bg-accent-solid-hover active:bg-accent-solid-active text-text-on-accent shadow-fab grid place-items-center cursor-pointer"
         >
           <PlusIcon size={22} strokeWidth={2.2} />
         </button>

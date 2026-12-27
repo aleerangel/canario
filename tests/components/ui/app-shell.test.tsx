@@ -40,8 +40,19 @@ describe('AppShell responsivo único (UX-IA-001 / UX-IA-002)', () => {
     expect(within(mobileNav).getByRole('button', { name: 'Planejar' })).toBeInTheDocument();
 
     const fab = within(mobileNav).getByRole('button', { name: 'Nova ação rápida' });
+    expect(fab).toHaveClass('bg-accent-solid', 'text-text-on-accent');
     await user.click(fab);
     expect(onQuickAction).toHaveBeenCalledTimes(1);
+
+    const sidebar = screen.getByRole('complementary', {
+      name: 'Navegação principal',
+    });
+    expect(sidebar).toHaveClass('h-dvh');
+    expect(sidebar).not.toHaveClass('max-h-[760px]');
+    expect(
+      within(sidebar).getByRole('button', { name: 'Ação rápida' }),
+    ).toHaveClass('bg-accent-solid', 'text-text-on-accent');
+    expect(container.querySelector('.max-w-\\[1360px\\]')).toBeInTheDocument();
 
     await user.click(within(mobileNav).getByRole('button', { name: 'Extrato' }));
     expect(onNavigate).toHaveBeenCalledWith('/extrato');

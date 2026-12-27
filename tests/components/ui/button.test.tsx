@@ -14,6 +14,7 @@ describe('Button (DS-COMP-001)', () => {
     const { container } = render(
       <div>
         <Button variant="primary">Confirmar</Button>
+        <Button variant="inverted">Continuar com Google</Button>
         <Button variant="row-action">Pagar</Button>
         <Button variant="secondary">Cancelar</Button>
         <Button variant="ghost">Ver faturas</Button>
@@ -25,8 +26,12 @@ describe('Button (DS-COMP-001)', () => {
     );
 
     const primary = screen.getByRole('button', { name: 'Confirmar' });
+    const inverted = screen.getByRole('button', { name: 'Continuar com Google' });
     const rowAction = screen.getByRole('button', { name: 'Pagar' });
-    expect(primary).toHaveClass('pressable');
+    const fab = screen.getByRole('button', { name: 'Nova ação rápida' });
+    expect(primary).toHaveClass('pressable', 'bg-accent-solid', 'text-text-on-accent');
+    expect(fab).toHaveClass('bg-accent-solid', 'text-text-on-accent');
+    expect(inverted).toHaveClass('bg-text-primary', 'text-surface-canvas');
     expect(rowAction).toHaveClass('bg-surface-row-action');
     expect(rowAction).not.toHaveClass('bg-semantic-positive');
 

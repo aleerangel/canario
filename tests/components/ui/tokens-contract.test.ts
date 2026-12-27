@@ -20,6 +20,9 @@ describe('Contrato de tokens.css (DS-001)', () => {
       '--color-text-secondary: #B2B7C4;',
       '--color-text-muted: #9399A8;',
       '--color-text-on-accent: #FFFFFF;',
+      '--color-accent-solid: #2563EB;',
+      '--color-accent-solid-hover: #1D4ED8;',
+      '--color-accent-solid-active: #1E40AF;',
       '--color-accent-interactive: #4C8DFF;',
       '--color-semantic-positive: #34D399;',
       '--color-semantic-warning: #F5B027;',
@@ -39,5 +42,8 @@ describe('Contrato de tokens.css (DS-001)', () => {
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).not.toMatch(/\.money-value[\s\S]*?text-overflow:\s*ellipsis/);
+    // html mantém 16px padrão (não reduz escala rem); apenas body aplica 0.875rem
+    expect(css).not.toMatch(/html\s*\{[^}]*font-size\s*:/);
+    expect(css).toMatch(/body\s*\{[^}]*font-size\s*:\s*0\.875rem/);
   });
 });

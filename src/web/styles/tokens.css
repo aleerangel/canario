@@ -26,6 +26,9 @@
   --color-text-on-accent: #FFFFFF;
 
   /* Acento Interativo e Semântica Financeira (DS-TOK-004) */
+  --color-accent-solid: #2563EB;
+  --color-accent-solid-hover: #1D4ED8;
+  --color-accent-solid-active: #1E40AF;
   --color-accent-interactive: #4C8DFF;
   --color-accent-interactive-soft: rgba(76, 141, 255, 0.14);
 
@@ -98,15 +101,21 @@
 }
 
 @layer base {
-  html,
+  html {
+    background-color: var(--color-surface-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
   body {
     background-color: var(--color-surface-canvas);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.4;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
     min-height: 100dvh;
     overflow-x: hidden;
   }

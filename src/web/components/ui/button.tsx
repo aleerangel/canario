@@ -5,6 +5,7 @@ import { SpinnerIcon } from './icons';
 
 export type ButtonVariant =
   | 'primary'
+  | 'inverted'
   | 'row-action'
   | 'secondary'
   | 'ghost'
@@ -25,7 +26,9 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent-interactive text-text-on-accent font-semibold rounded-control hover:brightness-110',
+    'bg-accent-solid text-text-on-accent font-semibold rounded-control hover:bg-accent-solid-hover active:bg-accent-solid-active',
+  inverted:
+    'bg-text-primary text-surface-canvas font-bold rounded-control hover:brightness-95 active:brightness-90',
   'row-action':
     'bg-surface-row-action border border-border-strong text-text-primary font-semibold rounded-btn-row hover:bg-surface-elevated',
   secondary:
@@ -34,7 +37,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-transparent text-text-secondary font-semibold rounded-control hover:bg-surface-subtle hover:text-text-primary',
   destructive:
     'bg-semantic-danger-soft border border-semantic-danger-border text-semantic-danger font-bold rounded-control hover:brightness-110',
-  fab: 'bg-accent-interactive text-text-on-accent font-semibold rounded-fab shadow-fab hover:brightness-110',
+  fab: 'bg-accent-solid text-text-on-accent font-semibold rounded-fab shadow-fab hover:bg-accent-solid-hover active:bg-accent-solid-active',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
