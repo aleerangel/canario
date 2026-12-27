@@ -17,6 +17,7 @@ import { accounts } from './accounts';
 import { users } from './auth';
 import { creditCardInvoices, creditCards, invoicePayments } from './cards';
 import { categories } from './categories';
+import { saleAmortizations, sales } from './commercial';
 import {
   transactionDirectionEnum,
   transactionKindEnum,
@@ -53,8 +54,10 @@ export const transactions = pgTable(
     installmentTotal: smallint('installment_total'),
     recurrenceId: uuid('recurrence_id').references(() => recurrences.id, { onDelete: 'set null' }),
     recurrenceOccurrenceDate: date('recurrence_occurrence_date'),
-    saleId: uuid('sale_id'),
-    saleAmortizationId: uuid('sale_amortization_id'),
+    saleId: uuid('sale_id').references(() => sales.id, { onDelete: 'cascade' }),
+    saleAmortizationId: uuid('sale_amortization_id').references(() => saleAmortizations.id, {
+      onDelete: 'cascade',
+    }),
     invoicePaymentId: uuid('invoice_payment_id').references(
       (): AnyPgColumn => invoicePayments.id,
       { onDelete: 'set null' },
@@ -101,6 +104,9 @@ export const transactions = pgTable(
     index('idx_tx_transfer_group')
       .on(table.userId, table.transferGroupId)
       .where(sql`${table.transferGroupId} IS NOT NULL`),
+    index('idx_tx_sale')
+      .on(table.userId, table.saleId)
+      .where(sql`${table.saleId} IS NOT NULL`),
   ],
 );
 

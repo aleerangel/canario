@@ -14,6 +14,19 @@ import {
   listCategoriesQuerySchema,
   updateCategorySchema,
 } from '../domain/contracts/categories';
+import {
+  commercialOverviewQuerySchema,
+  createCatalogItemSchema,
+  createClientSchema,
+  createSaleAmortizationSchema,
+  createSaleSchema,
+  listCatalogItemsQuerySchema,
+  listClientsQuerySchema,
+  listSalesQuerySchema,
+  updateCatalogItemSchema,
+  updateClientSchema,
+  updateSaleSchema,
+} from '../domain/contracts/commercial';
 import { dashboardQuerySchema } from '../domain/contracts/dashboard';
 import { updatePreferencesSchema } from '../domain/contracts/me';
 import {
@@ -77,6 +90,25 @@ import {
   listCategories,
   updateCategory,
 } from './modules/categories/service';
+import {
+  createCatalogItem,
+  createClient,
+  createSale,
+  createSaleAmortization,
+  deleteCatalogItem,
+  deleteClient,
+  deleteSale,
+  deleteSaleAmortization,
+  getClientDetail,
+  getCommercialOverview,
+  getSaleDetail,
+  listCatalogItems,
+  listClients,
+  listSales,
+  updateCatalogItem,
+  updateClient,
+  updateSale,
+} from './modules/commercial/index';
 import { getDashboardOverview } from './modules/dashboard/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
 import {
@@ -661,7 +693,147 @@ export function createApp(options: CreateAppOptions = {}) {
       const parsed = settleTransactionSchema.parse(await parseJsonBody(c));
       const result = await settleTransaction(db, user.id, transactionId, idempotencyKey, parsed);
       return c.json(result.body, result.status as ContentfulStatusCode);
-    });
+    })
+    // ---- MOD-007: Comercial Enxuto, Fiados e Raio-X Comercial ----
+    .get('/api/v1/commercial/overview', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = commercialOverviewQuerySchema.parse(c.req.query());
+      const payload = await getCommercialOverview(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/commercial/catalog', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listCatalogItemsQuerySchema.parse(c.req.query());
+      const payload = await listCatalogItems(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/commercial/catalog', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createCatalogItemSchema.parse(await parseJsonBody(c));
+      const result = await createCatalogItem(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/commercial/catalog/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const itemId = parseUuidParam(c.req.param('id'), 'itemId');
+      const parsed = updateCatalogItemSchema.parse(await parseJsonBody(c));
+      const result = await updateCatalogItem(db, user.id, itemId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/commercial/catalog/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const itemId = parseUuidParam(c.req.param('id'), 'itemId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteCatalogItem(
+        db,
+        user.id,
+        itemId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/commercial/clients', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listClientsQuerySchema.parse(c.req.query());
+      const payload = await listClients(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/commercial/clients/:id', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const clientId = parseUuidParam(c.req.param('id'), 'clientId');
+      const payload = await getClientDetail(db, user.id, clientId);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/commercial/clients', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createClientSchema.parse(await parseJsonBody(c));
+      const result = await createClient(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/commercial/clients/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const clientId = parseUuidParam(c.req.param('id'), 'clientId');
+      const parsed = updateClientSchema.parse(await parseJsonBody(c));
+      const result = await updateClient(db, user.id, clientId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/commercial/clients/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const clientId = parseUuidParam(c.req.param('id'), 'clientId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteClient(
+        db,
+        user.id,
+        clientId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/commercial/sales', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listSalesQuerySchema.parse(c.req.query());
+      const payload = await listSales(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/commercial/sales/:id', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const saleId = parseUuidParam(c.req.param('id'), 'saleId');
+      const payload = await getSaleDetail(db, user.id, saleId);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/commercial/sales', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createSaleSchema.parse(await parseJsonBody(c));
+      const result = await createSale(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/commercial/sales/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const saleId = parseUuidParam(c.req.param('id'), 'saleId');
+      const parsed = updateSaleSchema.parse(await parseJsonBody(c));
+      const result = await updateSale(db, user.id, saleId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/commercial/sales/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const saleId = parseUuidParam(c.req.param('id'), 'saleId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteSale(
+        db,
+        user.id,
+        saleId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/commercial/sales/:id/amortizations', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const saleId = parseUuidParam(c.req.param('id'), 'saleId');
+      const parsed = createSaleAmortizationSchema.parse(await parseJsonBody(c));
+      const result = await createSaleAmortization(db, user.id, saleId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete(
+      '/api/v1/commercial/sales/:id/amortizations/:amortizationId',
+      requireAuth,
+      requireIdempotencyKey,
+      async (c) => {
+        const { db, user, idempotencyKey } = requireMutationContext(c);
+        const saleId = parseUuidParam(c.req.param('id'), 'saleId');
+        const amortizationId = parseUuidParam(c.req.param('amortizationId'), 'amortizationId');
+        const result = await deleteSaleAmortization(
+          db,
+          user.id,
+          saleId,
+          amortizationId,
+          idempotencyKey,
+        );
+        return c.json(result.body, result.status as ContentfulStatusCode);
+      },
+    );
 
   return routes;
 }

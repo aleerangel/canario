@@ -1,6 +1,11 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import { INVOICE_PAYMENT_TYPES, INVOICE_STATUSES } from '../../../domain/cards';
 import {
+  CATALOG_ITEM_TYPES,
+  SALE_PAYMENT_MODES,
+  SALE_STATUSES,
+} from '../../../domain/commercial';
+import {
   ACCOUNT_ROLES,
   CATEGORY_TYPES,
   TRANSACTION_DIRECTIONS,
@@ -29,3 +34,6 @@ export const recurrenceFrequencyEnum = pgEnum('recurrence_frequency', RECURRENCE
 export const budgetKindEnum = pgEnum('budget_kind', BUDGET_KINDS);
 export const budgetScopeEnum = pgEnum('budget_scope', BUDGET_SCOPES);
 export const budgetModeEnum = pgEnum('budget_mode', BUDGET_MODES);
+export const catalogItemTypeEnum = pgEnum('catalog_item_type', CATALOG_ITEM_TYPES);
+export const salePaymentModeEnum = pgEnum('sale_payment_mode', SALE_PAYMENT_MODES);
+export const saleStatusEnum = pgEnum('sale_status', SALE_STATUSES);
