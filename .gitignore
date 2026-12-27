@@ -5,6 +5,16 @@ canario_1_0_contexto_planejamento.txt
 .env
 .env.*
 !.env.example
+.dev.vars
+
+# Dependencias, build e caches
+node_modules/
+dist/
+coverage/
+.wrangler/
+.vite/
+playwright-report/
+test-results/
 
 # Arquivos temporarios de sistema operacional e editores
 .DS_Store
