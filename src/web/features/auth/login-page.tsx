@@ -138,14 +138,14 @@ export function LoginPage({ errorCode, returnTo, onRedirect }: LoginPageProps) {
           ) : null}
 
           <Button
-            variant="secondary"
+            variant="inverted"
             size="lg"
             submitting={isConnecting}
             submittingLabel="Conectando…"
             disabled={!isOnline}
             onClick={handleGoogleLogin}
             leftIcon={<GoogleMarkIcon />}
-            className="w-full mt-6 bg-text-primary text-surface-canvas border-transparent hover:bg-text-primary hover:text-surface-canvas hover:brightness-95 font-bold"
+            className="w-full mt-6"
           >
             Continuar com Google
           </Button>

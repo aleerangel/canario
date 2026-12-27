@@ -235,4 +235,33 @@ describe('Tela /configuracoes — GET/PATCH /api/v1/me e toggle comercial (UX-SC
       await screen.findByRole('button', { name: 'Continuar com Google' }),
     ).toBeInTheDocument();
   });
+
+  it('exibe apenas o banner offline único do AppShell e aviso contextual quando sem conexão', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: BASE_USER }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderAppAt('/configuracoes');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Configurações' }),
+    ).toBeInTheDocument();
+
+    const offlineBanners = screen.getAllByRole('status').filter((node) =>
+      node.textContent?.includes('Offline'),
+    );
+    expect(offlineBanners).toHaveLength(1);
+    expect(
+      screen.getByText(
+        'Alterações de preferências e encerramento de sessão exigem conexão com a internet.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salvar preferências' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sair da conta' })).toBeDisabled();
+  });
 });

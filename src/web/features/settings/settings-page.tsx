@@ -26,7 +26,7 @@ export function SettingsPage({ onLoggedOut }: SettingsPageProps) {
   const displayNameId = useId();
   const businessNameId = useId();
   const { showToast } = useToast();
-  const { isOnline, lastSyncMinutesAgo, queuedCount } = useNetworkStatus();
+  const { isOnline } = useNetworkStatus();
 
   const meQuery = useMeQuery();
   const updatePreferences = useUpdatePreferencesMutation();
@@ -191,20 +191,9 @@ export function SettingsPage({ onLoggedOut }: SettingsPageProps) {
       </header>
 
       {!isOnline ? (
-        <div className="space-y-2">
-          <ScreenStateView
-            state="offline"
-            offline
-            lastSyncMinutesAgo={lastSyncMinutesAgo}
-            queuedCount={queuedCount}
-            icon={<SettingsIcon size={24} />}
-            emptyTitle="Configurações"
-            emptyDescription=""
-          />
-          <p className="text-xs text-text-secondary">
-            Alterações de preferências e encerramento de sessão exigem conexão com a internet.
-          </p>
-        </div>
+        <p className="text-xs text-text-secondary">
+          Alterações de preferências e encerramento de sessão exigem conexão com a internet.
+        </p>
       ) : null}
 
       {submitError ? (
