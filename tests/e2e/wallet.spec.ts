@@ -66,7 +66,7 @@ test.describe('Carteira & Patrimônio (/carteira — MOD-003, UX-SCR-003)', () =
     await expect(page.getByRole('heading', { level: 1, name: 'Carteira' })).toBeVisible();
 
     // Abre ações da conta operacional e entra em Bater Saldo
-    await page.getByRole('button', { name: 'Abrir ações de Itaú Conta' }).click();
+    await page.getByRole('button', { name: /Abrir ações de Itaú Conta/i }).click();
     const actionsDialog = page.getByRole('dialog');
     await expect(actionsDialog).toBeVisible();
     await actionsDialog.getByRole('button', { name: 'Bater saldo' }).click();

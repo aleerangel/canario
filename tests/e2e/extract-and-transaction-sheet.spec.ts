@@ -22,17 +22,17 @@ test.describe('Extrato Unificado (/extrato — MOD-002, UX-SCR-002)', () => {
 
     // Resumo do recorte filtrado + destaque de pendências/reservas
     await expect(page.getByLabel('Resumo do extrato filtrado')).toBeVisible();
-    await expect(page.getByText('Energia Elétrica Enel')).toBeVisible();
-    await expect(page.getByText('Internet Fibra Vivo')).toBeVisible();
+    await expect(page.getByText('Energia Elétrica Enel', { exact: true })).toBeVisible();
+    await expect(page.getByText('Internet Fibra Vivo', { exact: true })).toBeVisible();
 
     // Paginação por cursor ("Carregar mais")
     const loadMoreBtn = page.getByRole('button', { name: 'Carregar mais' });
     await expect(loadMoreBtn).toBeVisible();
-    await expect(page.getByText('Aluguel Apartamento')).toBeHidden();
+    await expect(page.getByText('Aluguel Apartamento', { exact: true })).toBeHidden();
 
     await loadMoreBtn.click();
-    await expect(page.getByText('Aluguel Apartamento')).toBeVisible();
-    await expect(page.getByText('Padaria Artesanal')).toBeVisible();
+    await expect(page.getByText('Aluguel Apartamento', { exact: true })).toBeVisible();
+    await expect(page.getByText('Padaria Artesanal', { exact: true })).toBeVisible();
     await expect(loadMoreBtn).toBeHidden();
 
     // Destaques visuais de status (Atrasada, Pendente, Reservada)
@@ -50,10 +50,10 @@ test.describe('Extrato Unificado (/extrato — MOD-002, UX-SCR-002)', () => {
     // Busca textual
     const searchInput = page.getByLabel('Buscar no extrato');
     await searchInput.fill('Supermercado');
-    await expect(page.getByText('Supermercado Pão de Açúcar')).toBeVisible();
-    await expect(page.getByText('Aluguel Apartamento')).toBeHidden();
+    await expect(page.getByText('Supermercado Pão de Açúcar', { exact: true })).toBeVisible();
+    await expect(page.getByText('Aluguel Apartamento', { exact: true })).toBeHidden();
     await page.getByRole('button', { name: 'Limpar busca' }).click();
-    await expect(page.getByText('Energia Elétrica Enel')).toBeVisible();
+    await expect(page.getByText('Energia Elétrica Enel', { exact: true })).toBeVisible();
 
     // Folha de Filtros + chips removíveis
     await page.getByRole('button', { name: 'Abrir filtros' }).click();
@@ -74,18 +74,18 @@ test.describe('Extrato Unificado (/extrato — MOD-002, UX-SCR-002)', () => {
 
     const activeChip = page.getByRole('button', { name: 'Status: Pendentes' });
     await expect(activeChip).toBeVisible();
-    await expect(page.getByText('Supermercado Pão de Açúcar')).toBeHidden();
+    await expect(page.getByText('Supermercado Pão de Açúcar', { exact: true })).toBeHidden();
 
     // Remove chip e volta a exibir lançamentos consolidados
     await activeChip.click();
     await expect(activeChip).toBeHidden();
-    await expect(page.getByText('Supermercado Pão de Açúcar')).toBeVisible();
+    await expect(page.getByText('Supermercado Pão de Açúcar', { exact: true })).toBeVisible();
 
     // MonthPicker: navega para mês anterior e retorna
     await page.getByRole('button', { name: 'Mês anterior' }).click();
-    await expect(page.getByText('Farmácia Mês Anterior')).toBeVisible();
+    await expect(page.getByText('Farmácia Mês Anterior', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Próximo mês' }).click();
-    await expect(page.getByText('Supermercado Pão de Açúcar')).toBeVisible();
+    await expect(page.getByText('Supermercado Pão de Açúcar', { exact: true })).toBeVisible();
   });
 
   test('executa modo Selecionar pendentes + BatchActionBar (Reservar e Quitar lote com Idempotency-Key) e exporta PDF client-side', async ({
@@ -240,7 +240,7 @@ test.describe('Fluxo Único de Lançamento (TransactionSheet — REQ-005, UX-FLO
 
     // Aguarda conclusão e fechamento da folha
     await expect(txDialog).toBeHidden();
-    await expect(page.getByText('Almoço Executivo')).toBeVisible();
+    await expect(page.getByText('Almoço Executivo', { exact: true })).toBeVisible();
 
     // Garante que apenas 1 POST /api/v1/transactions foi enviado (idempotência + trava)
     const createRequests = controller
