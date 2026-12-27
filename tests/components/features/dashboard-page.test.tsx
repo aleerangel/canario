@@ -428,7 +428,7 @@ describe('Painel Principal (/painel — SLICE-2-FE)', () => {
     const user = userEvent.setup();
     await user.click(
       screen.getByRole('button', {
-        name: /Livre para gastar — abrir projeção de 60 dias/i,
+        name: /Livre para gastar/i,
       }),
     );
 

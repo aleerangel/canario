@@ -512,12 +512,13 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 <button
                   type="button"
                   onClick={() => setLiquiditySheetOpen(true)}
-                  aria-label="Livre para gastar — abrir projeção de 60 dias"
                   className="w-full p-5 text-left block bg-transparent border-0 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-text-secondary">
                       <span>Livre para gastar</span>
+                      {' '}
+                      <span className="sr-only">— abrir projeção de 60 dias</span>
                       <ChevronRightIcon size={14} />
                     </span>
                     <Badge variant={isDeficit ? 'danger' : 'positive'}>
@@ -829,7 +830,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                       <button
                         type="button"
                         onClick={() => onNavigate?.('/planejar')}
-                        className="text-xs font-semibold text-accent-interactive hover:underline cursor-pointer"
+                        className="inline-flex items-center min-h-11 lg:min-h-9 px-2 -mr-2 text-xs font-semibold text-accent-interactive hover:underline cursor-pointer"
                       >
                         Ver tetos →
                       </button>
@@ -880,7 +881,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate?.('/carteira/cartoes')}
-                    className="text-xs font-semibold text-accent-interactive hover:underline cursor-pointer"
+                    className="inline-flex items-center min-h-11 lg:min-h-9 px-2 -mr-2 text-xs font-semibold text-accent-interactive hover:underline cursor-pointer"
                   >
                     Ver faturas
                   </button>
@@ -944,7 +945,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                       variant="ghost"
                       size="sm"
                       onClick={handleToggleRadarSelecting}
-                      className="text-accent-interactive min-h-9 px-2.5"
+                      className="text-accent-interactive min-h-11 lg:min-h-9 px-2.5"
                     >
                       {radarSelecting ? 'Cancelar' : 'Selecionar'}
                     </Button>

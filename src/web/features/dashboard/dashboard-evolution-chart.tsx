@@ -133,8 +133,8 @@ export default function DashboardEvolutionChart({
               onClick={() => setSelectedIndex(index)}
               className={
                 isSelected
-                  ? 'min-h-8 text-xs font-bold text-text-primary text-center cursor-pointer tabular-nums rounded-btn-row bg-surface-subtle/60'
-                  : 'min-h-8 text-xs font-semibold text-text-muted hover:text-text-secondary text-center cursor-pointer tabular-nums rounded-btn-row'
+                  ? 'min-h-11 lg:min-h-9 text-xs font-bold text-text-primary text-center cursor-pointer tabular-nums rounded-btn-row bg-surface-subtle/60'
+                  : 'min-h-11 lg:min-h-9 text-xs font-semibold text-text-muted hover:text-text-secondary text-center cursor-pointer tabular-nums rounded-btn-row'
               }
             >
               {shortMonth}

@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FreeToSpendDto } from '@domain/contracts/dashboard';
-import { formatCentsToBRL } from '@web/components/ui';
+import { cn, formatCentsToBRL } from '@web/components/ui';
 import { formatIsoDateShort } from '@web/lib/format';
 
 export interface LiquidityCurveChartProps {
@@ -14,13 +14,48 @@ interface PlottedPoint {
   balanceCents: number;
 }
 
+const DEFAULT_SVG_WIDTH = 320;
+const SVG_HEIGHT = 74;
+
 export function LiquidityCurveChart({ freeToSpend }: LiquidityCurveChartProps) {
   const gradientId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(DEFAULT_SVG_WIDTH);
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) {
+      return;
+    }
+
+    const updateWidth = () => {
+      const next = Math.round(node.getBoundingClientRect().width);
+      if (next > 0) {
+        setMeasuredWidth(next);
+      }
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateWidth();
+    });
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   const isDeficit = freeToSpend.deficitCents > 0;
   const rawPoints = freeToSpend.curve60d;
 
-  const width = 320;
-  const height = 74;
+  const width = measuredWidth;
+  const height = SVG_HEIGHT;
   const padTop = 10;
   const padBottom = 14;
   const usableHeight = height - padTop - padBottom;
@@ -103,23 +138,19 @@ export function LiquidityCurveChart({ freeToSpend }: LiquidityCurveChartProps) {
       ? `Vale ${valleyDateLabel}`
       : '';
 
-  const alignRight = (minPoint?.x ?? 0) > width * 0.58;
-  const labelX = minPoint
-    ? alignRight
-      ? Math.max(8, minPoint.x - 10)
-      : Math.min(width - 8, minPoint.x + 10)
-    : 12;
-  const labelY = minPoint
-    ? minPoint.y < 24
-      ? minPoint.y + 16
-      : minPoint.y - 8
-    : 20;
+  const leftPct = minPoint
+    ? Math.min(98, Math.max(2, (minPoint.x / width) * 100))
+    : 50;
+  const topPct = minPoint
+    ? Math.min(92, Math.max(8, (minPoint.y / height) * 100))
+    : 50;
+  const alignRight = leftPct > 58;
+  const placeBelow = topPct < 36;
 
   return (
-    <div className="relative h-[74px] w-full">
+    <div ref={containerRef} className="relative h-[74px] w-full">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
         aria-hidden="true"
         className="w-full h-full overflow-visible block"
       >
@@ -152,35 +183,41 @@ export function LiquidityCurveChart({ freeToSpend }: LiquidityCurveChartProps) {
         />
 
         {minPoint ? (
-          <>
-            <circle
-              cx={minPoint.x}
-              cy={minPoint.y}
-              r={4.5}
-              fill="var(--color-surface-card)"
-              stroke={strokeColor}
-              strokeWidth={2.4}
-            />
-            {markerLabel ? (
-              <text
-                x={labelX}
-                y={labelY}
-                textAnchor={alignRight ? 'end' : 'start'}
-                fill={
-                  isDeficit
-                    ? 'var(--color-semantic-danger)'
-                    : 'var(--color-text-secondary)'
-                }
-                fontSize={12}
-                fontWeight={isDeficit ? 700 : 600}
-                className="tabular-nums"
-              >
-                {markerLabel}
-              </text>
-            ) : null}
-          </>
+          <circle
+            cx={minPoint.x}
+            cy={minPoint.y}
+            r={4.5}
+            fill="var(--color-surface-card)"
+            stroke={strokeColor}
+            strokeWidth={2.4}
+          />
         ) : null}
       </svg>
+
+      {/* Rótulo do vale mínimo em overlay HTML para tipografia nítida 1:1 em qualquer largura */}
+      {minPoint && markerLabel ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+        >
+          <span
+            style={{
+              left: `${leftPct}%`,
+              top: `${topPct}%`,
+            }}
+            className={cn(
+              'absolute whitespace-nowrap text-xs tabular-nums leading-none',
+              isDeficit
+                ? 'font-bold text-semantic-danger'
+                : 'font-semibold text-text-secondary',
+              alignRight ? '-translate-x-[calc(100%+8px)]' : 'translate-x-2.5',
+              placeBelow ? 'translate-y-2' : '-translate-y-[calc(100%+4px)]',
+            )}
+          >
+            {markerLabel}
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

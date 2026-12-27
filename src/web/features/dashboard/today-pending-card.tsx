@@ -227,7 +227,7 @@ export function TodayPendingCard({
                       onClick={() => {
                         void handleConfirmItem(item);
                       }}
-                      className="min-w-[82px]"
+                      className="min-h-11 lg:min-h-9 min-w-[82px]"
                     >
                       {verb}
                     </Button>
