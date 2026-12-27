@@ -1,0 +1,500 @@
+import { sql } from 'drizzle-orm';
+import type {
+  CategoryBreakdownItemDto,
+  DashboardEvolutionPointDto,
+  DashboardQuery,
+  DashboardResponseDto,
+  RadarItemDto,
+  TodayPendingItemDto,
+} from '../../../domain/contracts/dashboard';
+import {
+  addDaysToIsoDate,
+  getMonthBounds,
+  getTodayInSaoPaulo,
+  getYearMonthFromIsoDate,
+  listRecentYearMonths,
+} from '../../../domain/date';
+import {
+  calculateCoverageStatus,
+  type TransactionDirection,
+  type TransactionScope,
+} from '../../../domain/ledger';
+import {
+  calculateFreeToSpend,
+  FREE_TO_SPEND_HORIZON_DAYS,
+  type PendingExpenseFlowItem,
+  type PendingIncomeFlowItem,
+} from '../../../domain/liquidity';
+import type { Database } from '../../db/client';
+
+interface PendingHorizonRow {
+  id: string;
+  kind: 'income' | 'expense' | 'refund';
+  direction: TransactionDirection;
+  scope: TransactionScope;
+  description: string;
+  amountCents: number;
+  dueDate: string;
+  pessimisticDueDate: string | null;
+  accountId: string | null;
+  accountName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  reservedCents: number;
+  isFiado: boolean;
+  version: number;
+}
+
+interface PaidEvolutionRow {
+  month: string;
+  incomeCents: number;
+  expenseCents: number;
+}
+
+interface MonthPendingSummaryRow {
+  incomeCents: number;
+  expenseCents: number;
+}
+
+interface CategoryBreakdownRow {
+  bucket: 'income' | 'expense';
+  categoryId: string | null;
+  name: string;
+  colorToken: string | null;
+  consolidatedCents: number;
+  pendingCents: number;
+}
+
+interface DashboardCteQueryRow {
+  operational_total_cents: number | string;
+  pending_horizon: PendingHorizonRow[] | null;
+  paid_evolution: PaidEvolutionRow[] | null;
+  month_pending_summary: MonthPendingSummaryRow | null;
+  category_breakdown: CategoryBreakdownRow[] | null;
+}
+
+function extractRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
+  if (result && typeof result === 'object' && 'rows' in result && Array.isArray(result.rows)) {
+    return result.rows as T[];
+  }
+  return [];
+}
+
+function buildCategoryBreakdownItems(
+  rows: readonly CategoryBreakdownRow[],
+): CategoryBreakdownItemDto[] {
+  const prepared = rows
+    .map((row) => {
+      const consolidatedCents = Number(row.consolidatedCents);
+      const pendingCents = Number(row.pendingCents);
+      const plannedTotalCents = consolidatedCents + pendingCents;
+      return {
+        categoryId: row.categoryId,
+        name: row.name,
+        colorToken: row.colorToken,
+        consolidatedCents,
+        plannedTotalCents,
+      };
+    })
+    .filter((item) => item.consolidatedCents !== 0 || item.plannedTotalCents !== 0)
+    .sort((a, b) => {
+      if (b.plannedTotalCents !== a.plannedTotalCents) {
+        return b.plannedTotalCents - a.plannedTotalCents;
+      }
+      if (b.consolidatedCents !== a.consolidatedCents) {
+        return b.consolidatedCents - a.consolidatedCents;
+      }
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
+
+  const totalConsolidatedPositive = prepared.reduce(
+    (acc, item) => acc + Math.max(0, item.consolidatedCents),
+    0,
+  );
+  const totalPlannedPositive = prepared.reduce(
+    (acc, item) => acc + Math.max(0, item.plannedTotalCents),
+    0,
+  );
+
+  return prepared.map((item) => {
+    let shareBps = 0;
+    if (totalConsolidatedPositive > 0) {
+      shareBps = Math.round(
+        (Math.max(0, item.consolidatedCents) / totalConsolidatedPositive) * 10_000,
+      );
+    } else if (totalPlannedPositive > 0) {
+      shareBps = Math.round(
+        (Math.max(0, item.plannedTotalCents) / totalPlannedPositive) * 10_000,
+      );
+    }
+
+    return {
+      categoryId: item.categoryId,
+      name: item.name,
+      colorToken: item.colorToken,
+      consolidatedCents: item.consolidatedCents,
+      plannedTotalCents: item.plannedTotalCents,
+      shareBps,
+    };
+  });
+}
+
+export async function getDashboardOverview(
+  db: Database,
+  userId: string,
+  query: DashboardQuery,
+  referenceNow: Date = new Date(),
+): Promise<DashboardResponseDto> {
+  const todayIsoDate = getTodayInSaoPaulo(referenceNow);
+  const targetMonth = query.month ?? getYearMonthFromIsoDate(todayIsoDate);
+  const scope = query.scope;
+  const evolutionMonths = query.evolutionMonths;
+
+  const horizonEndDate = addDaysToIsoDate(todayIsoDate, FREE_TO_SPEND_HORIZON_DAYS);
+  const recentMonths = listRecentYearMonths(targetMonth, evolutionMonths);
+  const evolutionStartDate = getMonthBounds(recentMonths[0]!).startDate;
+  const { startDate: monthStartDate, endDate: monthEndDate } = getMonthBounds(targetMonth);
+
+  const scopeFilterSql =
+    scope === 'all' ? sql`TRUE` : sql`t.scope = ${scope}::transaction_scope`;
+
+  // Query consolidada somente-leitura com CTEs SQL sobre indices SARGable (DB-IDX-001, ARC-PERF-001).
+  const rawResult = await db.execute(sql`
+    WITH operational_balance AS (
+      SELECT
+        COALESCE(SUM(a.initial_balance_cents + COALESCE(m.net_cents, 0)), 0)::bigint AS total_cents
+      FROM accounts a
+      LEFT JOIN (
+        SELECT
+          t.account_id,
+          SUM(CASE WHEN t.direction = 'in' THEN t.amount_cents ELSE -t.amount_cents END)::bigint AS net_cents
+        FROM transactions t
+        WHERE t.user_id = ${userId}::uuid
+          AND t.status = 'paid'
+          AND t.account_id IS NOT NULL
+        GROUP BY t.account_id
+      ) m ON m.account_id = a.id
+      WHERE a.user_id = ${userId}::uuid
+        AND a.role = 'operational'
+        AND a.archived_at IS NULL
+    ),
+    tx_reservations AS (
+      SELECT
+        er.transaction_id,
+        COALESCE(SUM(er.reserved_amount_cents), 0)::bigint AS reserved_cents
+      FROM expense_reservations er
+      WHERE er.user_id = ${userId}::uuid
+        AND er.transaction_id IS NOT NULL
+      GROUP BY er.transaction_id
+    ),
+    pending_horizon AS (
+      SELECT
+        t.id,
+        t.kind::text AS kind,
+        t.direction::text AS direction,
+        t.scope::text AS scope,
+        t.description,
+        t.amount_cents AS "amountCents",
+        to_char(t.due_date, 'YYYY-MM-DD') AS "dueDate",
+        CASE
+          WHEN t.pessimistic_due_date IS NOT NULL
+          THEN to_char(t.pessimistic_due_date, 'YYYY-MM-DD')
+          ELSE NULL
+        END AS "pessimisticDueDate",
+        t.account_id AS "accountId",
+        a.name AS "accountName",
+        t.category_id AS "categoryId",
+        c.name AS "categoryName",
+        COALESCE(r.reserved_cents, 0)::bigint AS "reservedCents",
+        (t.sale_id IS NOT NULL) AS "isFiado",
+        t.version
+      FROM transactions t
+      LEFT JOIN tx_reservations r ON r.transaction_id = t.id
+      LEFT JOIN accounts a ON a.id = t.account_id AND a.user_id = ${userId}::uuid
+      LEFT JOIN categories c ON c.id = t.category_id AND c.user_id = ${userId}::uuid
+      WHERE t.user_id = ${userId}::uuid
+        AND t.status = 'pending'
+        AND t.kind IN ('income', 'expense', 'refund')
+        AND t.due_date <= ${horizonEndDate}::date
+      ORDER BY t.due_date ASC, t.id ASC
+    ),
+    paid_evolution AS (
+      SELECT
+        to_char(t.paid_date, 'YYYY-MM') AS month,
+        COALESCE(SUM(CASE WHEN t.kind = 'income' THEN t.amount_cents ELSE 0 END), 0)::bigint AS "incomeCents",
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'expense' THEN t.amount_cents
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE 0
+            END
+          ),
+          0
+        )::bigint AS "expenseCents"
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.status = 'paid'
+        AND t.kind IN ('income', 'expense', 'refund')
+        AND t.paid_date >= ${evolutionStartDate}::date
+        AND t.paid_date <= ${monthEndDate}::date
+        AND ${scopeFilterSql}
+      GROUP BY to_char(t.paid_date, 'YYYY-MM')
+    ),
+    month_pending_summary AS (
+      SELECT
+        COALESCE(SUM(CASE WHEN t.kind = 'income' THEN t.amount_cents ELSE 0 END), 0)::bigint AS "incomeCents",
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'expense' THEN t.amount_cents
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE 0
+            END
+          ),
+          0
+        )::bigint AS "expenseCents"
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.status = 'pending'
+        AND t.kind IN ('income', 'expense', 'refund')
+        AND t.due_date >= ${monthStartDate}::date
+        AND t.due_date <= ${monthEndDate}::date
+        AND ${scopeFilterSql}
+    ),
+    category_month_paid AS (
+      SELECT
+        CASE WHEN t.kind = 'income' THEN 'income' ELSE 'expense' END AS bucket,
+        t.category_id,
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE t.amount_cents
+            END
+          ),
+          0
+        )::bigint AS consolidated_cents,
+        0::bigint AS pending_cents
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.status = 'paid'
+        AND t.kind IN ('income', 'expense', 'refund')
+        AND t.paid_date >= ${monthStartDate}::date
+        AND t.paid_date <= ${monthEndDate}::date
+        AND ${scopeFilterSql}
+      GROUP BY bucket, t.category_id
+    ),
+    category_month_pending AS (
+      SELECT
+        CASE WHEN t.kind = 'income' THEN 'income' ELSE 'expense' END AS bucket,
+        t.category_id,
+        0::bigint AS consolidated_cents,
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE t.amount_cents
+            END
+          ),
+          0
+        )::bigint AS pending_cents
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.status = 'pending'
+        AND t.kind IN ('income', 'expense', 'refund')
+        AND t.due_date >= ${monthStartDate}::date
+        AND t.due_date <= ${monthEndDate}::date
+        AND ${scopeFilterSql}
+      GROUP BY bucket, t.category_id
+    ),
+    category_breakdown AS (
+      SELECT
+        agg.bucket,
+        agg.category_id AS "categoryId",
+        COALESCE(c.name, 'Sem categoria') AS name,
+        c.color_token AS "colorToken",
+        SUM(agg.consolidated_cents)::bigint AS "consolidatedCents",
+        SUM(agg.pending_cents)::bigint AS "pendingCents"
+      FROM (
+        SELECT * FROM category_month_paid
+        UNION ALL
+        SELECT * FROM category_month_pending
+      ) agg
+      LEFT JOIN categories c ON c.id = agg.category_id AND c.user_id = ${userId}::uuid
+      GROUP BY agg.bucket, agg.category_id, c.name, c.color_token
+    )
+    SELECT
+      (SELECT total_cents FROM operational_balance) AS operational_total_cents,
+      COALESCE((SELECT json_agg(row_to_json(ph)) FROM pending_horizon ph), '[]'::json) AS pending_horizon,
+      COALESCE((SELECT json_agg(row_to_json(pe)) FROM paid_evolution pe), '[]'::json) AS paid_evolution,
+      (SELECT row_to_json(mps) FROM month_pending_summary mps) AS month_pending_summary,
+      COALESCE((SELECT json_agg(row_to_json(cb)) FROM category_breakdown cb), '[]'::json) AS category_breakdown
+  `);
+
+  const row = extractRows<DashboardCteQueryRow>(rawResult)[0];
+
+  const operationalTotalCents = Number(row?.operational_total_cents ?? 0);
+  const pendingHorizonRows = row?.pending_horizon ?? [];
+  const paidEvolutionRows = row?.paid_evolution ?? [];
+  const monthPendingSummary = row?.month_pending_summary ?? { incomeCents: 0, expenseCents: 0 };
+  const categoryBreakdownRows = row?.category_breakdown ?? [];
+
+  // 1. Blocos globais (ignoram scope): todayPendingCard, freeToSpend, walletCards
+  const todayPendingItems: TodayPendingItemDto[] = [];
+  const liquidityExpenses: PendingExpenseFlowItem[] = [];
+  const liquidityIncomes: PendingIncomeFlowItem[] = [];
+  const radarItems: RadarItemDto[] = [];
+
+  for (const item of pendingHorizonRows) {
+    const amountCents = Number(item.amountCents);
+    const reservedCents = Number(item.reservedCents);
+    const uncoveredCents = Math.max(0, amountCents - reservedCents);
+    const coverageStatus = calculateCoverageStatus(amountCents, reservedCents);
+    const overdue = item.dueDate < todayIsoDate;
+
+    if (item.dueDate <= todayIsoDate) {
+      todayPendingItems.push({
+        id: item.id,
+        kind: item.kind,
+        direction: item.direction,
+        scope: item.scope,
+        description: item.description,
+        amountCents,
+        dueDate: item.dueDate,
+        isOverdue: overdue,
+        accountId: item.accountId,
+        accountName: item.accountName,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        reservedCents,
+        uncoveredCents,
+        coverageStatus,
+        version: Number(item.version),
+      });
+    }
+
+    if (item.kind === 'expense') {
+      liquidityExpenses.push({
+        id: item.id,
+        label: item.description,
+        dueDate: item.dueDate,
+        amountCents,
+        reservedCents,
+      });
+
+      if (scope === 'all' || item.scope === scope) {
+        radarItems.push({
+          id: item.id,
+          kind: 'expense',
+          scope: item.scope,
+          description: item.description,
+          amountCents,
+          dueDate: item.dueDate,
+          isOverdue: overdue,
+          accountId: item.accountId,
+          accountName: item.accountName,
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          coverageStatus,
+          reservedCents,
+          uncoveredCents,
+          version: Number(item.version),
+        });
+      }
+    } else if (item.kind === 'income') {
+      liquidityIncomes.push({
+        id: item.id,
+        label: item.description,
+        dueDate: item.dueDate,
+        pessimisticDueDate: item.pessimisticDueDate,
+        amountCents,
+        isFiado: Boolean(item.isFiado),
+      });
+    }
+  }
+
+  const overdueCount = todayPendingItems.filter((item) => item.isOverdue).length;
+
+  const freeToSpend = calculateFreeToSpend({
+    operationalTotalCents,
+    todayIsoDate,
+    horizonDays: FREE_TO_SPEND_HORIZON_DAYS,
+    pendingExpenses: liquidityExpenses,
+    pendingIncomes: liquidityIncomes,
+  });
+
+  // 2. Evolucao mensal (6 ou 12 meses) e Resumo Mensal (filtrados por scope)
+  const paidByMonth = new Map<string, { incomeCents: number; expenseCents: number }>();
+  for (const ev of paidEvolutionRows) {
+    paidByMonth.set(ev.month, {
+      incomeCents: Number(ev.incomeCents),
+      expenseCents: Number(ev.expenseCents),
+    });
+  }
+
+  const evolution: DashboardEvolutionPointDto[] = recentMonths.map((monthKey) => {
+    const bucket = paidByMonth.get(monthKey);
+    const incomeCents = bucket?.incomeCents ?? 0;
+    const expenseCents = bucket?.expenseCents ?? 0;
+    return {
+      month: monthKey,
+      incomeCents,
+      expenseCents,
+      balanceCents: incomeCents - expenseCents,
+    };
+  });
+
+  const targetMonthPaid = paidByMonth.get(targetMonth) ?? { incomeCents: 0, expenseCents: 0 };
+  const consolidatedIncomeCents = targetMonthPaid.incomeCents;
+  const consolidatedExpenseCents = targetMonthPaid.expenseCents;
+  const consolidatedBalanceCents = consolidatedIncomeCents - consolidatedExpenseCents;
+  const savingsRateBps =
+    consolidatedIncomeCents > 0
+      ? Math.round((consolidatedBalanceCents / consolidatedIncomeCents) * 10_000)
+      : null;
+
+  const plannedIncomeCents = consolidatedIncomeCents + Number(monthPendingSummary.incomeCents);
+  const plannedExpenseCents = consolidatedExpenseCents + Number(monthPendingSummary.expenseCents);
+  const plannedBalanceCents = plannedIncomeCents - plannedExpenseCents;
+
+  // 3. Categorias (Despesas e Entradas) filtradas por scope
+  const expenseCategoryRows = categoryBreakdownRows.filter((item) => item.bucket === 'expense');
+  const incomeCategoryRows = categoryBreakdownRows.filter((item) => item.bucket === 'income');
+
+  return {
+    month: targetMonth,
+    scope,
+    evolutionMonths,
+    referenceDate: todayIsoDate,
+    todayPendingCard: {
+      count: todayPendingItems.length,
+      overdueCount,
+      items: todayPendingItems,
+    },
+    freeToSpend,
+    walletCards: [],
+    monthlySummary: {
+      consolidated: {
+        incomeCents: consolidatedIncomeCents,
+        expenseCents: consolidatedExpenseCents,
+        balanceCents: consolidatedBalanceCents,
+        savingsRateBps,
+      },
+      planned: {
+        incomeCents: plannedIncomeCents,
+        expenseCents: plannedExpenseCents,
+        balanceCents: plannedBalanceCents,
+      },
+    },
+    categoriesBreakdown: {
+      expenses: buildCategoryBreakdownItems(expenseCategoryRows),
+      incomes: buildCategoryBreakdownItems(incomeCategoryRows),
+    },
+    evolution,
+    radar: radarItems,
+  };
+}

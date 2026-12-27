@@ -6,6 +6,7 @@ import type {
   CategoryResponse,
   CreateCategoryInput,
 } from '@domain/contracts/categories';
+import type { DashboardScope } from '@domain/contracts/dashboard';
 import {
   meResponseSchema,
   type MeResponse,
@@ -224,6 +225,10 @@ export function getGoogleLoginUrl(returnTo?: string | null): string {
 
 type RpcClient = ReturnType<typeof createRpcClient>;
 
+export type DashboardOverviewResponse = InferResponseType<
+  RpcClient['api']['v1']['dashboard']['$get'],
+  200
+>;
 export type WalletOverviewResponse = InferResponseType<RpcClient['api']['v1']['wallet']['$get'], 200>;
 export type AccountsListResponse = InferResponseType<RpcClient['api']['v1']['accounts']['$get'], 200>;
 export type AccountMutationResponse = InferResponseType<RpcClient['api']['v1']['accounts']['$post']>;
@@ -338,6 +343,34 @@ export async function createCategory(
     options,
   });
   return (await response.json()) as CategoryResponse;
+}
+
+// ---- Painel Principal e Motor Analítico (MOD-006) ----
+
+export interface FetchDashboardParams {
+  month?: string;
+  scope?: DashboardScope;
+  evolutionMonths?: 6 | 12;
+}
+
+export async function fetchDashboardOverview(
+  params: FetchDashboardParams = {},
+  customFetch?: typeof fetch,
+): Promise<DashboardOverviewResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.month) query.month = params.month;
+  if (params.scope) query.scope = params.scope;
+  if (params.evolutionMonths !== undefined) {
+    query.evolutionMonths = String(params.evolutionMonths);
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.dashboard.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as DashboardOverviewResponse;
 }
 
 // ---- Carteira, Contas, Caixinhas, Reservas e Transferências (MOD-003) ----

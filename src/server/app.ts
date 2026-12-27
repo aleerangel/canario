@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z, ZodError } from 'zod';
 import { sanitizeReturnToPath } from '../domain/auth';
 import { createCategorySchema, listCategoriesQuerySchema } from '../domain/contracts/categories';
+import { dashboardQuerySchema } from '../domain/contracts/dashboard';
 import { updatePreferencesSchema } from '../domain/contracts/me';
 import {
   batchTransactionsSchema,
@@ -43,6 +44,7 @@ import { createDatabase, type Database } from './db/client';
 import { isSecureOrigin, resolveServerEnv, type ServerEnv } from './env';
 import { requireAuth, requireIdempotencyKey, type HonoAppEnv } from './middleware/auth';
 import { createCategory, listCategories } from './modules/categories/service';
+import { getDashboardOverview } from './modules/dashboard/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
 import {
   batchTransactions,
@@ -321,6 +323,13 @@ export function createApp(options: CreateAppOptions = {}) {
       const parsed = createCategorySchema.parse(await parseJsonBody(c));
       const result = await createCategory(db, user.id, idempotencyKey, parsed);
       return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    // ---- MOD-006: Painel Principal e Motor Analitico ----
+    .get('/api/v1/dashboard', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = dashboardQuerySchema.parse(c.req.query());
+      const payload = await getDashboardOverview(db, user.id, query);
+      return c.json(payload, 200);
     })
     // ---- MOD-003: Carteira, Contas, Caixinhas, Reservas e Transferencias ----
     .get('/api/v1/wallet', requireAuth, async (c) => {
