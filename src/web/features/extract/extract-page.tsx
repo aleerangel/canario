@@ -56,6 +56,7 @@ import {
   getCurrentYearMonth,
 } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
+import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 import { useNetworkStatus } from '@web/offline/network-status';
 
 type ScopeFilter = 'all' | 'personal' | 'business';
@@ -196,6 +197,7 @@ export function ExtractPage() {
   const accountsQuery = useAccountsQuery();
   const categoriesQuery = useCategoriesQuery();
   const batchMutation = useBatchTransactionsMutation();
+  const batchGuard = useSubmissionGuard();
 
   const accounts = useMemo(
     () => accountsQuery.data?.accounts ?? [],
@@ -303,6 +305,7 @@ export function ExtractPage() {
 
   function handleToggleSelectMode() {
     setBatchError(null);
+    batchGuard.resetIdempotencyKey();
     setSelectPendingMode((prev) => {
       const next = !prev;
       if (!next) {
@@ -314,6 +317,7 @@ export function ExtractPage() {
 
   function handleToggleSelection(txId: string) {
     setBatchError(null);
+    batchGuard.resetIdempotencyKey();
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(txId)) {
@@ -367,7 +371,7 @@ export function ExtractPage() {
   }
 
   async function handleBatchAction(action: 'reserve' | 'settle') {
-    if (selectedIds.size === 0 || batchMutation.isPending) {
+    if (selectedIds.size === 0 || batchMutation.isPending || batchGuard.submittingRef.current) {
       return;
     }
 
@@ -381,30 +385,38 @@ export function ExtractPage() {
     setBatchError(null);
     const ids = Array.from(selectedIds);
 
-    try {
-      await batchMutation.mutateAsync({
-        action,
-        transactionIds: ids,
-        billsPocketAccountId: action === 'reserve' ? billsPocket?.id : undefined,
-        paidDate: action === 'settle' ? getTodayInSaoPaulo() : undefined,
-      });
+    await batchGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await batchMutation.mutateAsync({
+          input: {
+            action,
+            transactionIds: ids,
+            billsPocketAccountId: action === 'reserve' ? billsPocket?.id : undefined,
+            paidDate: action === 'settle' ? getTodayInSaoPaulo() : undefined,
+          },
+          idempotencyKey,
+        });
 
-      showToast({
-        message:
-          action === 'reserve'
-            ? `${ids.length} pendência(s) reservada(s) na Caixinha de Contas.`
-            : `${ids.length} lançamento(s) quitado(s) com sucesso.`,
-        variant: 'positive',
-      });
-      setSelectedIds(new Set());
-      setSelectPendingMode(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setBatchError(error.message);
-      } else {
-        setBatchError('Não foi possível concluir a ação em lote. Nenhum saldo foi alterado.');
+        showToast({
+          message:
+            action === 'reserve'
+              ? `${ids.length} pendência(s) reservada(s) na Caixinha de Contas.`
+              : `${ids.length} lançamento(s) quitado(s) com sucesso.`,
+          variant: 'positive',
+        });
+        setSelectedIds(new Set());
+        setSelectPendingMode(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setBatchError(error.message);
+        } else {
+          setBatchError('Não foi possível concluir a ação em lote. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline; chave de idempotência preservada para retentativa
+    });
   }
 
   async function handleExportPdf() {
@@ -831,10 +843,10 @@ export function ExtractPage() {
         onReserve={() => handleBatchAction('reserve')}
         onPay={() => handleBatchAction('settle')}
         reserveSubmitting={
-          batchMutation.isPending && batchMutation.variables?.action === 'reserve'
+          batchMutation.isPending && batchMutation.variables?.input.action === 'reserve'
         }
         paySubmitting={
-          batchMutation.isPending && batchMutation.variables?.action === 'settle'
+          batchMutation.isPending && batchMutation.variables?.input.action === 'settle'
         }
         reserveDisabled={batchMutation.isPending}
         payDisabled={batchMutation.isPending}

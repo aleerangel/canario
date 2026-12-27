@@ -56,17 +56,8 @@ export default function PatrimonyEvolutionChart({
             return (
               <g
                 key={point.month}
-                role="button"
-                tabIndex={0}
-                aria-label={`${formatYearMonthShort(point.month)}: ${formatCentsToBRL(point.totalCents)}`}
                 onClick={() => setSelectedIndex(index)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    setSelectedIndex(index);
-                  }
-                }}
-                className="cursor-pointer outline-none"
+                className="cursor-pointer"
               >
                 <rect
                   x={x}
@@ -98,6 +89,8 @@ export default function PatrimonyEvolutionChart({
             <button
               key={point.month}
               type="button"
+              aria-pressed={isSelected}
+              aria-label={`${formatYearMonthShort(point.month)}: ${formatCentsToBRL(point.totalCents)}`}
               onClick={() => setSelectedIndex(index)}
               className={
                 isSelected

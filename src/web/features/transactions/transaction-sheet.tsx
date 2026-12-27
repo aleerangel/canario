@@ -27,6 +27,7 @@ import {
 import { useCreateTransferMutation } from '@web/features/wallet/use-wallet';
 import { isApiClientError } from '@web/lib/api-client';
 import { useToast } from '@web/lib/toast-context';
+import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 
 export type TransactionFormKind = 'expense' | 'income' | 'refund' | 'transfer';
 
@@ -90,6 +91,10 @@ export function TransactionSheet({
     [accounts],
   );
 
+  const submitGuard = useSubmissionGuard();
+  const settleGuard = useSubmissionGuard();
+  const deleteGuard = useSubmissionGuard();
+
   const [kind, setKind] = useState<TransactionFormKind>(initialKind);
   const [amountCents, setAmountCents] = useState(0);
   const [description, setDescription] = useState('');
@@ -108,9 +113,15 @@ export function TransactionSheet({
 
   useEffect(() => {
     if (!open) {
+      submitGuard.resetIdempotencyKey();
+      settleGuard.resetIdempotencyKey();
+      deleteGuard.resetIdempotencyKey();
       return;
     }
 
+    submitGuard.resetIdempotencyKey();
+    settleGuard.resetIdempotencyKey();
+    deleteGuard.resetIdempotencyKey();
     setFieldErrors({});
     setFormError(null);
     setDeleteDialogOpen(false);
@@ -203,7 +214,7 @@ export function TransactionSheet({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) {
+    if (isSubmitting || submitGuard.submittingRef.current) {
       return;
     }
 
@@ -233,150 +244,174 @@ export function TransactionSheet({
     setFieldErrors({});
     setFormError(null);
 
-    try {
-      if (kind === 'transfer' && !isEditing) {
-        await createTransfer.mutateAsync({
-          sourceAccountId: accountId,
-          destinationAccountId,
-          amountCents,
-          date,
-          description: description.trim() || undefined,
-          notes: showNotes && notes.trim() ? notes.trim() : null,
-        });
-        showToast({
-          message: `Transferência de ${formatCentsToBRL(amountCents)} registrada.`,
-          variant: 'positive',
-        });
-      } else if (transaction) {
-        await updateTransaction.mutateAsync({
-          id: transaction.id,
-          input: {
-            description: description.trim(),
-            amountCents,
-            scope,
-            dueDate: transaction.status === 'pending' ? date : undefined,
-            paidDate: transaction.status === 'paid' ? date : undefined,
-            accountId,
-            categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
-            notes: showNotes && notes.trim() ? notes.trim() : null,
-            expectedVersion: transaction.version,
-          },
-        });
-        showToast({
-          message: `Lançamento "${description.trim()}" atualizado.`,
-          variant: 'positive',
-        });
-      } else {
-        const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
-        const effectiveStatus = parsedInstallments > 1 ? 'pending' : status;
-        await createTransaction.mutateAsync({
-          kind: kind === 'transfer' ? 'expense' : kind,
-          scope,
-          status: effectiveStatus,
-          amountCents,
-          description: description.trim(),
-          notes: showNotes && notes.trim() ? notes.trim() : null,
-          dueDate: date,
-          paidDate: effectiveStatus === 'paid' ? date : undefined,
-          accountId,
-          categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
-          installmentTotal: parsedInstallments,
-        });
-        const labelMap: Record<TransactionFormKind, string> = {
-          expense: 'Despesa',
-          income: 'Entrada',
-          refund: 'Estorno',
-          transfer: 'Transferência',
-        };
-        showToast({
-          message: `${labelMap[kind]} de ${formatCentsToBRL(amountCents)} salva com sucesso.`,
-          variant: 'positive',
-        });
-      }
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        if (kind === 'transfer' && !isEditing) {
+          await createTransfer.mutateAsync({
+            input: {
+              sourceAccountId: accountId,
+              destinationAccountId,
+              amountCents,
+              date,
+              description: description.trim() || undefined,
+              notes: showNotes && notes.trim() ? notes.trim() : null,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `Transferência de ${formatCentsToBRL(amountCents)} registrada.`,
+            variant: 'positive',
+          });
+        } else if (transaction) {
+          await updateTransaction.mutateAsync({
+            id: transaction.id,
+            input: {
+              description: description.trim(),
+              amountCents,
+              scope,
+              dueDate: transaction.status === 'pending' ? date : undefined,
+              paidDate: transaction.status === 'paid' ? date : undefined,
+              accountId,
+              categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
+              notes: showNotes && notes.trim() ? notes.trim() : null,
+              expectedVersion: transaction.version,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `Lançamento "${description.trim()}" atualizado.`,
+            variant: 'positive',
+          });
+        } else {
+          const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
+          const effectiveStatus = parsedInstallments > 1 ? 'pending' : status;
+          await createTransaction.mutateAsync({
+            input: {
+              kind: kind === 'transfer' ? 'expense' : kind,
+              scope,
+              status: effectiveStatus,
+              amountCents,
+              description: description.trim(),
+              notes: showNotes && notes.trim() ? notes.trim() : null,
+              dueDate: date,
+              paidDate: effectiveStatus === 'paid' ? date : undefined,
+              accountId,
+              categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
+              installmentTotal: parsedInstallments,
+            },
+            idempotencyKey,
+          });
+          const labelMap: Record<TransactionFormKind, string> = {
+            expense: 'Despesa',
+            income: 'Entrada',
+            refund: 'Estorno',
+            transfer: 'Transferência',
+          };
+          showToast({
+            message: `${labelMap[kind]} de ${formatCentsToBRL(amountCents)} salva com sucesso.`,
+            variant: 'positive',
+          });
+        }
 
-      onSuccess?.();
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        const serverFieldErrors = error.fieldErrors;
-        const mapped: Record<string, string> = {};
-        for (const [key, messages] of Object.entries(serverFieldErrors)) {
-          if (messages[0]) {
-            mapped[key] = messages[0];
+        onSuccess?.();
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          const serverFieldErrors = error.fieldErrors;
+          const mapped: Record<string, string> = {};
+          for (const [key, messages] of Object.entries(serverFieldErrors)) {
+            if (messages[0]) {
+              mapped[key] = messages[0];
+            }
           }
+          if (Object.keys(mapped).length > 0) {
+            setFieldErrors(mapped);
+          }
+          setFormError(error.message);
+        } else {
+          setFormError('Não foi possível salvar o lançamento. Nenhum saldo foi alterado.');
         }
-        if (Object.keys(mapped).length > 0) {
-          setFieldErrors(mapped);
-        }
-        setFormError(error.message);
-      } else {
-        setFormError('Não foi possível salvar o lançamento. Nenhum saldo foi alterado.');
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline; chave de idempotência preservada para retentativa segura
+    });
   }
 
   async function handleSettleNow() {
-    if (!transaction || isSubmitting) {
+    if (!transaction || isSubmitting || settleGuard.submittingRef.current) {
       return;
     }
 
     setFormError(null);
-    try {
-      await settleTransaction.mutateAsync({
-        id: transaction.id,
-        input: {
-          accountId: accountId || undefined,
-          paidDate: getTodayInSaoPaulo(),
-          expectedVersion: transaction.version,
-        },
-      });
-      showToast({
-        message: `${transaction.description} (${formatCentsToBRL(transaction.amountCents)}) confirmado.`,
-        variant: 'positive',
-      });
-      onSuccess?.();
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setFormError(error.message);
-      } else {
-        setFormError('Não foi possível quitar o lançamento. Nenhum saldo foi alterado.');
+    await settleGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await settleTransaction.mutateAsync({
+          id: transaction.id,
+          input: {
+            accountId: accountId || undefined,
+            paidDate: getTodayInSaoPaulo(),
+            expectedVersion: transaction.version,
+          },
+          idempotencyKey,
+        });
+        showToast({
+          message: `${transaction.description} (${formatCentsToBRL(transaction.amountCents)}) confirmado.`,
+          variant: 'positive',
+        });
+        onSuccess?.();
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setFormError(error.message);
+        } else {
+          setFormError('Não foi possível quitar o lançamento. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   async function handleConfirmDelete(deleteScope: 'single' | 'all_installments') {
-    if (!transaction || isSubmitting) {
+    if (!transaction || isSubmitting || deleteGuard.submittingRef.current) {
       return;
     }
 
     setFormError(null);
-    try {
-      await deleteTransaction.mutateAsync({
-        id: transaction.id,
-        query: {
-          scope: deleteScope,
-          expectedVersion: transaction.version,
-        },
-      });
-      setDeleteDialogOpen(false);
-      showToast({
-        message:
-          deleteScope === 'all_installments'
-            ? `Todas as parcelas de "${transaction.description}" foram excluídas.`
-            : `Lançamento "${transaction.description}" excluído.`,
-        variant: 'positive',
-      });
-      onSuccess?.();
-      onOpenChange(false);
-    } catch (error) {
-      setDeleteDialogOpen(false);
-      if (isApiClientError(error)) {
-        setFormError(error.message);
-      } else {
-        setFormError('Não foi possível excluir o lançamento. Nenhum saldo foi alterado.');
+    await deleteGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await deleteTransaction.mutateAsync({
+          id: transaction.id,
+          query: {
+            scope: deleteScope,
+            expectedVersion: transaction.version,
+          },
+          idempotencyKey,
+        });
+        setDeleteDialogOpen(false);
+        showToast({
+          message:
+            deleteScope === 'all_installments'
+              ? `Todas as parcelas de "${transaction.description}" foram excluídas.`
+              : `Lançamento "${transaction.description}" excluído.`,
+          variant: 'positive',
+        });
+        onSuccess?.();
+        onOpenChange(false);
+      } catch (error) {
+        setDeleteDialogOpen(false);
+        if (isApiClientError(error)) {
+          setFormError(error.message);
+        } else {
+          setFormError('Não foi possível excluir o lançamento. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   const isInstallmentGroup = Boolean(

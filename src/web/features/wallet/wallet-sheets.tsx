@@ -25,6 +25,7 @@ import {
 import { isApiClientError } from '@web/lib/api-client';
 import { formatIsoDateShort } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
+import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 
 // ============================================================================
 // 1. Folha de Ações da Conta / Caixinha
@@ -53,15 +54,17 @@ export function AccountActionsSheet({
 }: AccountActionsSheetProps) {
   const { showToast } = useToast();
   const deleteAccount = useDeleteAccountMutation();
+  const deleteGuard = useSubmissionGuard();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
+      deleteGuard.resetIdempotencyKey();
       setConfirmDeleteOpen(false);
       setDeleteError(null);
     }
-  }, [open]);
+  }, [open, deleteGuard]);
 
   if (!account) {
     return null;
@@ -71,31 +74,37 @@ export function AccountActionsSheet({
   const supportsYield = isYieldSupportedRole(account.role);
 
   async function handleConfirmDelete() {
-    if (!account || deleteAccount.isPending) {
+    if (!account || deleteAccount.isPending || deleteGuard.submittingRef.current) {
       return;
     }
     setDeleteError(null);
-    try {
-      const result = await deleteAccount.mutateAsync({
-        id: account.id,
-        expectedVersion: account.version,
-      });
-      setConfirmDeleteOpen(false);
-      onOpenChange(false);
-      showToast({
-        message: result.archived
-          ? `Conta "${account.name}" arquivada preservando o histórico.`
-          : `Conta "${account.name}" excluída.`,
-        variant: 'positive',
-      });
-    } catch (error) {
-      setConfirmDeleteOpen(false);
-      if (isApiClientError(error)) {
-        setDeleteError(error.message);
-      } else {
-        setDeleteError('Não foi possível remover a conta. Nenhum saldo foi alterado.');
+    await deleteGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        const result = await deleteAccount.mutateAsync({
+          id: account.id,
+          expectedVersion: account.version,
+          idempotencyKey,
+        });
+        setConfirmDeleteOpen(false);
+        onOpenChange(false);
+        showToast({
+          message: result.archived
+            ? `Conta "${account.name}" arquivada preservando o histórico.`
+            : `Conta "${account.name}" excluída.`,
+          variant: 'positive',
+        });
+      } catch (error) {
+        setConfirmDeleteOpen(false);
+        if (isApiClientError(error)) {
+          setDeleteError(error.message);
+        } else {
+          setDeleteError('Não foi possível remover a conta. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   return (
@@ -253,6 +262,7 @@ export function ReconcileSheet({
 }: ReconcileSheetProps) {
   const { showToast } = useToast();
   const reconcileMutation = useReconcileAccountMutation();
+  const submitGuard = useSubmissionGuard();
 
   const [bankBalanceCents, setBankBalanceCents] = useState(0);
   const [openPending, setOpenPending] = useState<PendingItemPreview[]>([]);
@@ -260,6 +270,7 @@ export function ReconcileSheet({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    submitGuard.resetIdempotencyKey();
     if (!open || !account) {
       return;
     }
@@ -305,35 +316,41 @@ export function ReconcileSheet({
   const isSubmitting = reconcileMutation.isPending && previewLoaded;
 
   async function handleConfirm() {
-    if (!account || isSubmitting) {
+    if (!account || isSubmitting || submitGuard.submittingRef.current) {
       return;
     }
 
     setErrorMessage(null);
-    try {
-      await reconcileMutation.mutateAsync({
-        id: account.id,
-        input: {
-          bankBalanceCents,
-          confirm: true,
-          date: getTodayInSaoPaulo(),
-        },
-      });
-      showToast({
-        message:
-          diffCents === 0
-            ? `Saldo de ${account.name} conferido sem diferença.`
-            : `Saldo de ${account.name} ajustado em ${diffCents > 0 ? '+' : ''}${formatCentsToBRL(diffCents)}.`,
-        variant: 'positive',
-      });
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('Não foi possível bater o saldo. Nenhum saldo foi alterado.');
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await reconcileMutation.mutateAsync({
+          id: account.id,
+          input: {
+            bankBalanceCents,
+            confirm: true,
+            date: getTodayInSaoPaulo(),
+          },
+          idempotencyKey,
+        });
+        showToast({
+          message:
+            diffCents === 0
+              ? `Saldo de ${account.name} conferido sem diferença.`
+              : `Saldo de ${account.name} ajustado em ${diffCents > 0 ? '+' : ''}${formatCentsToBRL(diffCents)}.`,
+          variant: 'positive',
+        });
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Não foi possível bater o saldo. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   return (
@@ -453,18 +470,20 @@ export interface YieldSheetProps {
 export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
   const { showToast } = useToast();
   const yieldMutation = useRecordYieldMutation();
+  const submitGuard = useSubmissionGuard();
 
   const [mode, setMode] = useState<'yield_amount' | 'bank_balance'>('yield_amount');
   const [valueCents, setValueCents] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    submitGuard.resetIdempotencyKey();
     if (open && account) {
       setMode('yield_amount');
       setValueCents(0);
       setErrorMessage(null);
     }
-  }, [open, account]);
+  }, [open, account, submitGuard]);
 
   if (!account) {
     return null;
@@ -482,7 +501,7 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
       : null);
 
   async function handleConfirm() {
-    if (!account || yieldMutation.isPending) {
+    if (!account || yieldMutation.isPending || submitGuard.submittingRef.current) {
       return;
     }
 
@@ -499,27 +518,33 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
     }
 
     setErrorMessage(null);
-    try {
-      await yieldMutation.mutateAsync({
-        id: account.id,
-        input: {
-          mode,
-          valueCents,
-          date: getTodayInSaoPaulo(),
-        },
-      });
-      showToast({
-        message: `Rendimento de +${formatCentsToBRL(Math.max(0, calculatedYieldCents))} registrado em ${account.name}.`,
-        variant: 'positive',
-      });
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('Não foi possível registrar o rendimento. Nenhum saldo foi alterado.');
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await yieldMutation.mutateAsync({
+          id: account.id,
+          input: {
+            mode,
+            valueCents,
+            date: getTodayInSaoPaulo(),
+          },
+          idempotencyKey,
+        });
+        showToast({
+          message: `Rendimento de +${formatCentsToBRL(Math.max(0, calculatedYieldCents))} registrado em ${account.name}.`,
+          variant: 'positive',
+        });
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Não foi possível registrar o rendimento. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   return (
@@ -620,6 +645,7 @@ export function TransferSheet({
 }: TransferSheetProps) {
   const { showToast } = useToast();
   const transferMutation = useCreateTransferMutation();
+  const submitGuard = useSubmissionGuard();
 
   const activeAccounts = useMemo(
     () => accounts.filter((a) => a.archivedAt === null),
@@ -633,6 +659,7 @@ export function TransferSheet({
   const [showReleaseShortcut, setShowReleaseShortcut] = useState(false);
 
   useEffect(() => {
+    submitGuard.resetIdempotencyKey();
     if (!open) {
       return;
     }
@@ -668,7 +695,7 @@ export function TransferSheet({
   const shouldShowReleaseBtn = exceedsPocketFree || showReleaseShortcut;
 
   async function handleConfirm() {
-    if (transferMutation.isPending) {
+    if (transferMutation.isPending || submitGuard.submittingRef.current) {
       return;
     }
 
@@ -690,28 +717,36 @@ export function TransferSheet({
     setErrorMessage(null);
     setShowReleaseShortcut(false);
 
-    try {
-      await transferMutation.mutateAsync({
-        sourceAccountId: sourceId,
-        destinationAccountId: destinationId,
-        amountCents,
-        date: getTodayInSaoPaulo(),
-      });
-      showToast({
-        message: `Transferência de ${formatCentsToBRL(amountCents)} concluída.`,
-        variant: 'positive',
-      });
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setErrorMessage(error.message);
-        if (error.code === 'POCKET_INSUFFICIENT_FREE_BALANCE') {
-          setShowReleaseShortcut(true);
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        await transferMutation.mutateAsync({
+          input: {
+            sourceAccountId: sourceId,
+            destinationAccountId: destinationId,
+            amountCents,
+            date: getTodayInSaoPaulo(),
+          },
+          idempotencyKey,
+        });
+        showToast({
+          message: `Transferência de ${formatCentsToBRL(amountCents)} concluída.`,
+          variant: 'positive',
+        });
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setErrorMessage(error.message);
+          if (error.code === 'POCKET_INSUFFICIENT_FREE_BALANCE') {
+            setShowReleaseShortcut(true);
+          }
+        } else {
+          setErrorMessage('Não foi possível concluir a transferência. Nenhum saldo foi alterado.');
         }
-      } else {
-        setErrorMessage('Não foi possível concluir a transferência. Nenhum saldo foi alterado.');
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   const options = activeAccounts.map((acc) => ({
@@ -838,6 +873,7 @@ export function AccountFormSheet({
   const { showToast } = useToast();
   const createAccount = useCreateAccountMutation();
   const updateAccount = useUpdateAccountMutation();
+  const submitGuard = useSubmissionGuard();
 
   const isEditing = Boolean(editingAccount);
 
@@ -851,6 +887,7 @@ export function AccountFormSheet({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    submitGuard.resetIdempotencyKey();
     if (!open) {
       return;
     }
@@ -886,7 +923,7 @@ export function AccountFormSheet({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) {
+    if (isSubmitting || submitGuard.submittingRef.current) {
       return;
     }
 
@@ -910,48 +947,57 @@ export function AccountFormSheet({
         : null;
 
     setErrorMessage(null);
-    try {
-      if (editingAccount) {
-        await updateAccount.mutateAsync({
-          id: editingAccount.id,
-          input: {
-            name: name.trim(),
-            cdiPercentBps,
-            targetAmountCents:
-              role === 'goal_pocket' && targetAmountCents > 0 ? targetAmountCents : null,
-            targetDate: role === 'goal_pocket' && targetDate ? targetDate : null,
-            targetMonths,
-            expectedVersion: editingAccount.version,
-          },
-        });
-        showToast({
-          message: `Conta "${name.trim()}" atualizada.`,
-          variant: 'positive',
-        });
-      } else {
-        await createAccount.mutateAsync({
-          name: name.trim(),
-          role,
-          initialBalanceCents,
-          cdiPercentBps,
-          targetAmountCents:
-            role === 'goal_pocket' && targetAmountCents > 0 ? targetAmountCents : null,
-          targetDate: role === 'goal_pocket' && targetDate ? targetDate : null,
-          targetMonths,
-        });
-        showToast({
-          message: `Conta "${name.trim()}" criada com sucesso.`,
-          variant: 'positive',
-        });
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        if (editingAccount) {
+          await updateAccount.mutateAsync({
+            id: editingAccount.id,
+            input: {
+              name: name.trim(),
+              cdiPercentBps,
+              targetAmountCents:
+                role === 'goal_pocket' && targetAmountCents > 0 ? targetAmountCents : null,
+              targetDate: role === 'goal_pocket' && targetDate ? targetDate : null,
+              targetMonths,
+              expectedVersion: editingAccount.version,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `Conta "${name.trim()}" atualizada.`,
+            variant: 'positive',
+          });
+        } else {
+          await createAccount.mutateAsync({
+            input: {
+              name: name.trim(),
+              role,
+              initialBalanceCents,
+              cdiPercentBps,
+              targetAmountCents:
+                role === 'goal_pocket' && targetAmountCents > 0 ? targetAmountCents : null,
+              targetDate: role === 'goal_pocket' && targetDate ? targetDate : null,
+              targetMonths,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `Conta "${name.trim()}" criada com sucesso.`,
+            variant: 'positive',
+          });
+        }
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Não foi possível salvar a conta. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('Não foi possível salvar a conta. Nenhum saldo foi alterado.');
-      }
-    }
+    }).catch(() => {
+      // Erro já tratado inline
+    });
   }
 
   return (

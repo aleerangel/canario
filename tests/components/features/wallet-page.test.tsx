@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -269,7 +269,7 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     renderWallet();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Abrir ações de Itaú Conta' }));
+    await user.click(await screen.findByRole('button', { name: /Abrir ações de Itaú Conta/i }));
     await user.click(await screen.findByRole('button', { name: 'Bater saldo' }));
 
     const dialog = await screen.findByRole('dialog');
@@ -364,5 +364,58 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     expect(await screen.findByRole('alert')).toHaveTextContent('Nenhum saldo foi alterado');
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
     await expectNoA11yViolations(view.container);
+  });
+
+  it('garante ausência de controles interativos aninhados no SVG de evolução patrimonial e bloqueia duplo clique em Transferir', async () => {
+    let transferCalls = 0;
+    let releaseTransfer: () => void = () => {};
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(WALLET_FIXTURE, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [RESERVED_BILL_TX], nextCursor: null }, 200);
+      }
+      if (url.includes('/api/v1/transfers') && init?.method === 'POST') {
+        transferCalls += 1;
+        await new Promise<void>((resolve) => {
+          releaseTransfer = resolve;
+        });
+        return jsonResponse({ transferGroupId: '99999999-9999-4999-8999-999999999999' }, 201);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderWallet();
+    const user = userEvent.setup();
+
+    const chartSvg = await screen.findByRole('img', { name: 'Gráfico de evolução patrimonial' });
+    expect(chartSvg.querySelector('[role="button"]')).toBeNull();
+    expect(chartSvg.querySelector('[tabindex]')).toBeNull();
+
+    // Controles de mês fora do SVG continuam focáveis e interativos
+    const novBtn = screen.getByRole('button', { name: /Nov 2026/i });
+    await user.click(novBtn);
+    expect(novBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await expectNoA11yViolations(view.container);
+
+    // Duplo clique síncrono no mesmo frame em Transferir dispara apenas 1 POST
+    await user.click(screen.getByRole('button', { name: 'Transferir' }));
+    const dialog = await screen.findByRole('dialog');
+    const amountInput = within(dialog).getByLabelText('Valor');
+    await user.click(amountInput);
+    await user.keyboard('10000');
+
+    const confirmTransferBtn = within(dialog).getByRole('button', { name: 'Transferir' });
+    fireEvent.click(confirmTransferBtn);
+    fireEvent.click(confirmTransferBtn);
+
+    await waitFor(() => {
+      expect(transferCalls).toBe(1);
+    });
+    releaseTransfer();
   });
 });

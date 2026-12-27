@@ -14,6 +14,7 @@ import {
 } from '@web/features/wallet/use-wallet';
 import { isApiClientError } from '@web/lib/api-client';
 import { useToast } from '@web/lib/toast-context';
+import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 
 export interface ReservationTarget {
   transactionId: string;
@@ -43,11 +44,13 @@ export function ReservationSheet({
   const createReservation = useCreateReservationMutation();
   const updateReservation = useUpdateReservationMutation();
   const deleteReservation = useDeleteReservationMutation();
+  const submitGuard = useSubmissionGuard();
 
   const [valueCents, setValueCents] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    submitGuard.resetIdempotencyKey();
     if (open && target) {
       const initial =
         target.currentReservedCents > 0
@@ -56,7 +59,7 @@ export function ReservationSheet({
       setValueCents(initial);
       setErrorMessage(null);
     }
-  }, [open, target]);
+  }, [open, target, submitGuard]);
 
   if (!target) {
     return null;
@@ -82,7 +85,7 @@ export function ReservationSheet({
   }
 
   async function handleConfirm() {
-    if (!target || isSubmitting) {
+    if (!target || isSubmitting || submitGuard.submittingRef.current) {
       return;
     }
 
@@ -109,53 +112,63 @@ export function ReservationSheet({
 
     setErrorMessage(null);
 
-    try {
-      if (valueCents === 0) {
-        if (!hasExistingReservation || !target.reservationId || !target.reservationVersion) {
-          onOpenChange(false);
-          return;
-        }
-        await deleteReservation.mutateAsync({
-          id: target.reservationId,
-          expectedVersion: target.reservationVersion,
-        });
-        showToast({
-          message: `Reserva removida de ${target.description}.`,
-          variant: 'positive',
-        });
-      } else if (hasExistingReservation && target.reservationId && target.reservationVersion) {
-        await updateReservation.mutateAsync({
-          id: target.reservationId,
-          input: {
-            reservedAmountCents: valueCents,
+    await submitGuard.runExclusive(async (idempotencyKey) => {
+      try {
+        if (valueCents === 0) {
+          if (!hasExistingReservation || !target.reservationId || !target.reservationVersion) {
+            onOpenChange(false);
+            return;
+          }
+          await deleteReservation.mutateAsync({
+            id: target.reservationId,
             expectedVersion: target.reservationVersion,
-          },
-        });
-        showToast({
-          message: `Reserva atualizada para ${formatCentsToBRL(valueCents)} em ${target.description}.`,
-          variant: 'positive',
-        });
-      } else {
-        await createReservation.mutateAsync({
-          billsPocketAccountId: billsPocket.id,
-          transactionId: target.transactionId,
-          reservedAmountCents: valueCents,
-        });
-        showToast({
-          message: `${formatCentsToBRL(valueCents)} reservados para ${target.description}.`,
-          variant: 'positive',
-        });
-      }
+            idempotencyKey,
+          });
+          showToast({
+            message: `Reserva removida de ${target.description}.`,
+            variant: 'positive',
+          });
+        } else if (hasExistingReservation && target.reservationId && target.reservationVersion) {
+          await updateReservation.mutateAsync({
+            id: target.reservationId,
+            input: {
+              reservedAmountCents: valueCents,
+              expectedVersion: target.reservationVersion,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `Reserva atualizada para ${formatCentsToBRL(valueCents)} em ${target.description}.`,
+            variant: 'positive',
+          });
+        } else {
+          await createReservation.mutateAsync({
+            input: {
+              billsPocketAccountId: billsPocket.id,
+              transactionId: target.transactionId,
+              reservedAmountCents: valueCents,
+            },
+            idempotencyKey,
+          });
+          showToast({
+            message: `${formatCentsToBRL(valueCents)} reservados para ${target.description}.`,
+            variant: 'positive',
+          });
+        }
 
-      onSuccess?.();
-      onOpenChange(false);
-    } catch (error) {
-      if (isApiClientError(error)) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('Não foi possível atualizar a reserva. Nenhum saldo foi alterado.');
+        onSuccess?.();
+        onOpenChange(false);
+      } catch (error) {
+        if (isApiClientError(error)) {
+          setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Não foi possível atualizar a reserva. Nenhum saldo foi alterado.');
+        }
+        throw error;
       }
-    }
+    }).catch(() => {
+      // Erro já tratado inline; chave de idempotência preservada para retentativa
+    });
   }
 
   return (

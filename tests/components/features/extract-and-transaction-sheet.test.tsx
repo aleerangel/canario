@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -314,7 +314,7 @@ describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (Transact
       expect(screen.queryByText('Supermercado Pão de Açúcar')).not.toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: 'Selecionar Aluguel Apartamento' }));
+    await user.click(screen.getByRole('button', { name: /Selecionar Aluguel Apartamento/i }));
 
     expect(screen.getByRole('region', { name: 'Ações em lote' })).toBeInTheDocument();
     expect(screen.getByText('1 selecionada')).toBeInTheDocument();
@@ -415,7 +415,7 @@ describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (Transact
     renderExtract();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Editar Tênis Corrida' }));
+    await user.click(await screen.findByRole('button', { name: /Editar Tênis Corrida/i }));
     expect(await screen.findByRole('heading', { name: 'Editar lançamento' })).toBeInTheDocument();
     // Ações contextuais de pendência disponíveis
     expect(screen.getByRole('button', { name: 'Pagar agora' })).toBeInTheDocument();
@@ -432,5 +432,134 @@ describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (Transact
       expect(screen.queryByRole('heading', { name: 'Confirmar exclusão' })).not.toBeInTheDocument();
     });
     expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia duplo clique síncrono no mesmo frame em TransactionSheet e reutiliza Idempotency-Key em retentativa', async () => {
+    let postCount = 0;
+    const idempotencyKeys: string[] = [];
+    let releaseFirstRequest: () => void = () => {};
+    let shouldFailFirst = true;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions') && init?.method === 'POST') {
+        postCount += 1;
+        const headers = init.headers as Record<string, string> | undefined;
+        if (headers?.['Idempotency-Key']) {
+          idempotencyKeys.push(headers['Idempotency-Key']);
+        }
+        if (shouldFailFirst) {
+          shouldFailFirst = false;
+          await new Promise<void>((resolve) => {
+            releaseFirstRequest = resolve;
+          });
+          return jsonResponse(
+            {
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Timeout temporário. Nenhum saldo foi alterado.',
+                stateMutated: false,
+              },
+            },
+            500,
+          );
+        }
+        return jsonResponse({ transaction: TRANSACTIONS_FIXTURE[0] }, 201);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: TRANSACTIONS_FIXTURE, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Supermercado Pão de Açúcar')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Novo lançamento' }));
+
+    const moneyInput = await screen.findByLabelText('Valor');
+    await user.click(moneyInput);
+    await user.keyboard('5000');
+    await user.type(screen.getByLabelText(/Descrição/i), 'Café Especial');
+
+    const saveBtn = screen.getByRole('button', { name: 'Salvar' });
+    // Dois cliques síncronos no mesmo frame (< 50 ms)
+    fireEvent.click(saveBtn);
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(postCount).toBe(1);
+    });
+
+    // Libera a primeira requisição com erro 500
+    releaseFirstRequest();
+    expect(await screen.findByText(/Timeout temporário/i)).toBeInTheDocument();
+
+    // Retentativa no mesmo formulário deve reutilizar exatamente a mesma Idempotency-Key
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(postCount).toBe(2);
+    });
+    expect(idempotencyKeys).toHaveLength(2);
+    expect(idempotencyKeys[0]).toBe(idempotencyKeys[1]);
+  });
+
+  it('bloqueia duplo clique síncrono no mesmo frame em Quitar lote (BatchActionBar)', async () => {
+    let batchCalls = 0;
+    let releaseBatch: () => void = () => {};
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions/batch')) {
+        batchCalls += 1;
+        await new Promise<void>((resolve) => {
+          releaseBatch = resolve;
+        });
+        return jsonResponse({ updatedCount: 1 }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        const onlyPending = url.includes('status=pending');
+        const list = onlyPending
+          ? TRANSACTIONS_FIXTURE.filter((tx) => tx.status === 'pending')
+          : TRANSACTIONS_FIXTURE;
+        return jsonResponse({ transactions: list, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Supermercado Pão de Açúcar')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Selecionar pendentes' }));
+    await user.click(await screen.findByRole('button', { name: /Selecionar Aluguel Apartamento/i }));
+
+    const payBatchBtn = screen.getByRole('button', { name: 'Quitar lote' });
+    fireEvent.click(payBatchBtn);
+    fireEvent.click(payBatchBtn);
+
+    await waitFor(() => {
+      expect(batchCalls).toBe(1);
+    });
+    releaseBatch();
   });
 });

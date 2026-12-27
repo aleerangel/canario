@@ -50,7 +50,13 @@ function invalidateAfterTransactionChange(queryClient: ReturnType<typeof useQuer
 export function useCreateTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateTransactionInput) => createTransaction(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateTransactionInput;
+      idempotencyKey?: string;
+    }) => createTransaction(input, { idempotencyKey }),
     onSuccess: () => invalidateAfterTransactionChange(queryClient),
   });
 }
@@ -58,8 +64,15 @@ export function useCreateTransactionMutation() {
 export function useUpdateTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateTransactionInput }) =>
-      updateTransaction(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: UpdateTransactionInput;
+      idempotencyKey?: string;
+    }) => updateTransaction(id, input, { idempotencyKey }),
     onSuccess: () => invalidateAfterTransactionChange(queryClient),
   });
 }
@@ -67,8 +80,15 @@ export function useUpdateTransactionMutation() {
 export function useDeleteTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, query }: { id: string; query: DeleteTransactionQuery }) =>
-      deleteTransaction(id, query),
+    mutationFn: ({
+      id,
+      query,
+      idempotencyKey,
+    }: {
+      id: string;
+      query: DeleteTransactionQuery;
+      idempotencyKey?: string;
+    }) => deleteTransaction(id, query, { idempotencyKey }),
     onSuccess: () => invalidateAfterTransactionChange(queryClient),
   });
 }
@@ -76,8 +96,15 @@ export function useDeleteTransactionMutation() {
 export function useSettleTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SettleTransactionInput }) =>
-      settleTransaction(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: SettleTransactionInput;
+      idempotencyKey?: string;
+    }) => settleTransaction(id, input, { idempotencyKey }),
     onSuccess: () => invalidateAfterTransactionChange(queryClient),
   });
 }
@@ -85,7 +112,13 @@ export function useSettleTransactionMutation() {
 export function useBatchTransactionsMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: BatchTransactionsInput) => batchTransactions(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: BatchTransactionsInput;
+      idempotencyKey?: string;
+    }) => batchTransactions(input, { idempotencyKey }),
     onSuccess: () => invalidateAfterTransactionChange(queryClient),
   });
 }

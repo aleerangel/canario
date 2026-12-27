@@ -66,7 +66,13 @@ function invalidateFinancialQueries(queryClient: ReturnType<typeof useQueryClien
 export function useCreateAccountMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateAccountInput) => createAccount(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateAccountInput;
+      idempotencyKey?: string;
+    }) => createAccount(input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -74,8 +80,15 @@ export function useCreateAccountMutation() {
 export function useUpdateAccountMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateAccountInput }) =>
-      updateAccount(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: UpdateAccountInput;
+      idempotencyKey?: string;
+    }) => updateAccount(id, input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -83,8 +96,15 @@ export function useUpdateAccountMutation() {
 export function useDeleteAccountMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) =>
-      deleteAccount(id, expectedVersion),
+    mutationFn: ({
+      id,
+      expectedVersion,
+      idempotencyKey,
+    }: {
+      id: string;
+      expectedVersion: number;
+      idempotencyKey?: string;
+    }) => deleteAccount(id, expectedVersion, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -92,8 +112,15 @@ export function useDeleteAccountMutation() {
 export function useReconcileAccountMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: ReconcileAccountInput }) =>
-      reconcileAccount(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: ReconcileAccountInput;
+      idempotencyKey?: string;
+    }) => reconcileAccount(id, input, { idempotencyKey }),
     onSuccess: (_data, variables) => {
       if (variables.input.confirm) {
         invalidateFinancialQueries(queryClient);
@@ -105,8 +132,15 @@ export function useReconcileAccountMutation() {
 export function useRecordYieldMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: RecordYieldInput }) =>
-      recordAccountYield(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: RecordYieldInput;
+      idempotencyKey?: string;
+    }) => recordAccountYield(id, input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -114,7 +148,13 @@ export function useRecordYieldMutation() {
 export function useCreateTransferMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateTransferInput) => createTransfer(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateTransferInput;
+      idempotencyKey?: string;
+    }) => createTransfer(input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -122,7 +162,13 @@ export function useCreateTransferMutation() {
 export function useCreateReservationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateReservationInput) => createReservation(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateReservationInput;
+      idempotencyKey?: string;
+    }) => createReservation(input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -130,8 +176,15 @@ export function useCreateReservationMutation() {
 export function useUpdateReservationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateReservationInput }) =>
-      updateReservation(id, input),
+    mutationFn: ({
+      id,
+      input,
+      idempotencyKey,
+    }: {
+      id: string;
+      input: UpdateReservationInput;
+      idempotencyKey?: string;
+    }) => updateReservation(id, input, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -139,8 +192,15 @@ export function useUpdateReservationMutation() {
 export function useDeleteReservationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, expectedVersion }: { id: string; expectedVersion: number }) =>
-      deleteReservation(id, expectedVersion),
+    mutationFn: ({
+      id,
+      expectedVersion,
+      idempotencyKey,
+    }: {
+      id: string;
+      expectedVersion: number;
+      idempotencyKey?: string;
+    }) => deleteReservation(id, expectedVersion, { idempotencyKey }),
     onSuccess: () => invalidateFinancialQueries(queryClient),
   });
 }
@@ -148,7 +208,13 @@ export function useDeleteReservationMutation() {
 export function useCreateCategoryMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateCategoryInput) => createCategory(input),
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateCategoryInput;
+      idempotencyKey?: string;
+    }) => createCategory(input, { idempotencyKey }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEYS.categories });
     },
