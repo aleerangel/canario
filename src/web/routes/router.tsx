@@ -40,6 +40,12 @@ import { isApiClientError } from '@web/lib/api-client';
 import { useToast } from '@web/lib/toast-context';
 import { useNetworkStatus } from '@web/offline/network-status';
 
+const DashboardPage = lazy(() =>
+  import('@web/features/dashboard/dashboard-page').then((m) => ({
+    default: m.DashboardPage,
+  })),
+);
+
 const ExtractPage = lazy(() =>
   import('@web/features/extract/extract-page').then((m) => ({
     default: m.ExtractPage,
@@ -289,16 +295,17 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function PainelRouteComponent() {
       const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Painel"
-          subtitle="Visão consolidada do caixa, projeção de 60 dias e vencimentos."
-          currentPath="/painel"
-          icon="dashboard"
-          emptyTitle="Seu painel está pronto para começar"
-          emptyDescription="Assim que suas contas e lançamentos forem ativados, o Livre para gastar e o resumo mensal aparecerão aqui."
-          emptyActionLabel="Abrir Configurações"
-          onEmptyAction={() => go('/configuracoes')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="space-y-4">
+              <Skeleton rounded="pill" className="h-11 w-40" />
+              <Skeleton rounded="card" className="h-56 w-full" />
+              <Skeleton rounded="card" className="h-36 w-full" />
+            </div>
+          }
+        >
+          <DashboardPage onNavigate={go} />
+        </Suspense>
       );
     },
   });
