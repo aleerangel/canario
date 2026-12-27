@@ -13,7 +13,7 @@ depends_on:
   - PRD-004
   - DS-001
   - UX-001
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 ---
 
 # Especificação de Telas, Anatomia e Estados de Interação (`UX-002`)
@@ -44,9 +44,8 @@ Toda tela autenticada do Canário 1.0 implementa obrigatoriamente os 6 estados a
 - **Coluna Principal:**
   1. **Card *Livre para gastar* (Global da Carteira, `REQ-004`, `BR-005`):** Rótulo + badge `Próx. 60 dias` (ou `Déficit -R$ X · DD/Mês` em `semantic.danger`), valor heroico (`type.hero`), curva SVG da projeção de 60 dias com ponto no vale mínimo e rodapé de dois números exatos (`Operacional` e `A vencer`) que fecham ao centavo. Zero parágrafos explicativos (`DS-PRIN-001`).
   2. **Zona Filtrada por Escopo (`Todos | Pessoal | Comercial`, `UX-IA-003`):**
-     - **Resumo Mensal (`REQ-003`):** Grade *hairline* sem sub-caixas (2 colunas `Entradas | Despesas` + linha ampla `Balanço realizado | Economia` em `390px`; 3 colunas em Desktop), com `Consolidado` em destaque e `Prev.` em `text.muted`. Proibido truncar dígitos monetários (`DS-TOK-006`).
-     - **Despesas por Categoria (`REQ-003`, `REQ-011`):** Ordenadas do **maior para o menor valor gasto**, exibindo valor, **fatia (`%`) em relação à despesa total** e barra proporcional. Quando a categoria possuir teto definido, exibe discretamente **`Teto R$ X · Y%`** alinhado à direita colado logo abaixo do valor gasto (acendendo `%` em `semantic.warning` para `80%–99%` e barra+`%` em `semantic.danger` para `≥ 100%`), com link **`Ver tetos`** → `/planejar`.
-     - **Meta de Aporte (`REQ-011`):** Bloco separado por divisor *hairline* com barra em `semantic.positive` (oculto no escopo exclusivamente *Comercial*).
+     - **Resumo Mensal & Meta de Aporte (`REQ-003`, `REQ-011`):** Grade *hairline* sem sub-caixas (2 colunas `Entradas | Despesas` + linha ampla `Balanço realizado | Economia` em `390px`; 3 colunas em Desktop), com `Consolidado` em destaque e `Prev.` em `text.muted`. No rodapé do mesmo card, separado por divisor *hairline*, exibe a faixa compacta de **Meta de Aporte** com barra em `semantic.positive` (oculta no escopo exclusivamente *Comercial*). Proibido truncar dígitos monetários (`DS-TOK-006`).
+     - **Por Categoria — Despesas e Entradas (`REQ-003`, `REQ-011`):** Card próprio com alternância limpa **`Despesas | Entradas`** no cabeçalho (reagindo ao escopo ativo), ordenado pelo maior valor total e exibindo valor consolidado + fatia (`%`) sobre o total. A barra mostra a parcela consolidada sólida e, quando houver pendências planejadas no mês, uma extensão translúcida + **`Prev. R$ X`** (total previsto da categoria) alinhado à direita abaixo da barra. Em `Despesas`, tetos folgados permanecem silenciosos no Painel e **apenas tetos em atenção (`80%–99%` em `semantic.warning`) ou estourados (`≥ 100%` em `semantic.danger`)** exibem badge discreto (`Y% do teto`), com link **`Ver tetos →`** no rodapé para `/planejar`; em `Entradas`, valores e barras usam `semantic.positive`.
      - **Evolução Mensal (`REQ-003`):** Alternância `6m | 12m` exibindo Entradas, Despesas e Balanço sob o escopo ativo.
 - **Coluna Secundária:**
   1. ***Wallet* de Cartões (Global da Carteira, `REQ-003`, `BR-013`):** Pilha física sobreposta fora de caixa *wrapper*, com cartões recolhidos acima e o **cartão em destaque (próximo vencimento / selecionado) aberto na posição mais inferior** da pilha. Cartão ativo expande limite disponível, barra de uso e estado da fatura; cartões recolhidos mantêm nome, vencimento e valor da fatura sempre legíveis. Link direto `Ver faturas` → `/carteira/cartoes`.

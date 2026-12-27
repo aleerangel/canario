@@ -471,8 +471,11 @@
   .prog-pct.warn { color: var(--semantic-warning); }
   .prog-pct.danger { color: var(--semantic-danger); }
   .prog-pct.pos { color: var(--semantic-positive); }
-  .prog-track { height: 7px; border-radius: 999px; background: var(--surface-elevated); overflow: hidden; }
-  .prog-fill { height: 100%; border-radius: 999px; background: var(--semantic-neutral-bar); transition: width 220ms var(--ease); }
+  .prog-track { position: relative; height: 7px; border-radius: 999px; background: var(--surface-elevated); overflow: hidden; }
+  .prog-fill { position: relative; z-index: 2; height: 100%; border-radius: 999px; background: var(--semantic-neutral-bar); transition: width 220ms var(--ease); }
+  .prog-fill-prev { position: absolute; top: 0; left: 0; z-index: 1; height: 100%; border-radius: 999px; background: rgba(148, 157, 178, 0.32); transition: width 220ms var(--ease); }
+  .prog-fill-prev.pos { background: rgba(52, 211, 153, 0.28); }
+  .prog-fill-prev.danger { background: rgba(251, 113, 133, 0.30); }
   .prog-fill.danger { background: var(--semantic-danger); }
   .prog-fill.pos { background: var(--semantic-positive); }
 
@@ -921,31 +924,35 @@
                   </div>
                 </div>
               </div>
+              <div id="goalDivider" class="hairline"></div>
+              <div id="goalSection" style="padding:14px 18px 16px;">
+                <div class="prog-top" style="margin-bottom:7px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="kpi-label" style="color:var(--text-primary);">Meta de aporte</span>
+                    <span class="badge positive num" id="goalBadge">72%</span>
+                  </div>
+                  <span class="prog-vals num" id="goalVals">R$ 1.800,00 / R$ 2.500,00</span>
+                </div>
+                <div class="prog-track">
+                  <div id="goalFill" class="prog-fill pos" style="width:72%"></div>
+                </div>
+              </div>
             </section>
 
-            <!-- Despesas por Categoria (ordenadas por maior valor / fatia do total) & Meta de Aporte -->
-            <section class="card m-ord-5" aria-label="Despesas por categoria e meta de aporte">
+            <!-- Categorias (Despesas | Entradas — ordenadas por maior valor / fatia do total) -->
+            <section class="card m-ord-5" aria-label="Por categoria">
               <div class="card-pad">
                 <div class="card-header">
-                  <h2 class="card-title">Despesas por categoria</h2>
-                  <button class="card-link" onclick="showToast('Abre /planejar para ver tetos (Tela 5)')">Ver tetos</button>
+                  <h2 class="card-title">Por categoria</h2>
+                  <div class="mini-seg" role="tablist" aria-label="Tipo de categoria">
+                    <button id="catTabExp" class="active" role="tab" aria-selected="true" onclick="setCatTab('expenses')">Despesas</button>
+                    <button id="catTabInc" role="tab" aria-selected="false" onclick="setCatTab('incomes')">Entradas</button>
+                  </div>
                 </div>
                 <div id="capsList"></div>
-              </div>
-              <div id="goalDivider" class="hairline"></div>
-              <div id="goalSection" class="card-pad">
-                <div class="card-header">
-                  <h2 class="card-title">Meta de aporte</h2>
-                  <span class="badge positive num" id="goalBadge">72%</span>
-                </div>
-                <div class="prog-item">
-                  <div class="prog-top">
-                    <span class="prog-name">Dinheiro guardado no mês</span>
-                    <span class="prog-vals num" id="goalVals">R$ 1.800,00 / R$ 2.500,00</span>
-                  </div>
-                  <div class="prog-track">
-                    <div id="goalFill" class="prog-fill pos" style="width:72%"></div>
-                  </div>
+                <div id="catCapsFooter" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-hairline);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
+                  <span id="catTotalPrev" class="num"></span>
+                  <button id="catCapsLink" class="card-link" onclick="showToast('Abre /planejar para gerenciar tetos (Tela 5)')">Ver tetos →</button>
                 </div>
               </div>
             </section>
@@ -1118,12 +1125,11 @@
 
         <form id="launchForm" onsubmit="submitLaunch(event)" novalidate>
           <div class="field">
-            <label for="moneyInput">Valor (separador decimal fixo)</label>
+            <label for="moneyInput">Valor</label>
             <div class="money-wrap">
               <span class="money-prefix">R$</span>
-              <input id="moneyInput" class="money-input" type="text" inputmode="numeric" value="0,00" autocomplete="off" aria-describedby="moneyHint">
+              <input id="moneyInput" class="money-input" type="text" inputmode="numeric" value="0,00" autocomplete="off">
             </div>
-            <div id="moneyHint" class="money-hint">Digite apenas números: ex. 100 → 1,00 · 125050 → 1.250,50</div>
             <div id="moneyErr" class="field-err">Informe um valor maior que R$ 0,00.</div>
           </div>
 
@@ -1151,14 +1157,9 @@
             </div>
           </div>
 
-          <!-- Campos secundários recolhidos sob demanda (UX-SCR-002) -->
+          <!-- Campos secundários recolhidos sob demanda -->
           <div class="optional-toggles">
-            <button type="button" class="opt-btn" onclick="toggleOptField('tagField')">+ Tag</button>
             <button type="button" class="opt-btn" onclick="toggleOptField('noteField')">+ Observação</button>
-          </div>
-          <div id="tagField" class="field" style="display:none;">
-            <label for="tagInput">Tags livres</label>
-            <input id="tagInput" class="input-box" type="text" placeholder="#viagem #reforma">
           </div>
           <div id="noteField" class="field" style="display:none;">
             <label for="noteInput">Observação</label>
@@ -1297,6 +1298,7 @@
     liquidityMode: 'healthy',
     monthIdx: 1,
     scope: 'todos',
+    catTab: 'expenses',
     evoRange: 6,
     evoSelectedIdx: 5,
     todayCollapsed: false,
@@ -1324,22 +1326,38 @@
     },
     caps: {
       todos: [
-        { name: 'Moradia', spent: 210000, limit: null },
-        { name: 'Alimentação', spent: 128000, limit: 200000 },
-        { name: 'Insumos Comerciais', spent: 92000, limit: 150000 },
-        { name: 'Lazer & Saídas', spent: 70400, limit: 80000 },
-        { name: 'Transporte & Combustível', spent: 64800, limit: 60000 },
-        { name: 'Outros', spent: 16840, limit: null }
+        { name: 'Moradia', spent: 210000, pending: 185000, limit: null },
+        { name: 'Alimentação', spent: 128000, pending: 32000, limit: 200000 },
+        { name: 'Insumos Comerciais', spent: 92000, pending: 45000, limit: 150000 },
+        { name: 'Lazer & Saídas', spent: 70400, pending: 0, limit: 80000 },
+        { name: 'Transporte & Combustível', spent: 64800, pending: 0, limit: 60000 },
+        { name: 'Outros', spent: 16840, pending: 0, limit: null }
       ],
       pessoal: [
-        { name: 'Moradia', spent: 210000, limit: null },
-        { name: 'Alimentação', spent: 128000, limit: 200000 },
-        { name: 'Lazer & Saídas', spent: 70400, limit: 80000 },
-        { name: 'Transporte & Combustível', spent: 64800, limit: 60000 }
+        { name: 'Moradia', spent: 210000, pending: 185000, limit: null },
+        { name: 'Alimentação', spent: 128000, pending: 32000, limit: 200000 },
+        { name: 'Lazer & Saídas', spent: 70400, pending: 0, limit: 80000 },
+        { name: 'Transporte & Combustível', spent: 64800, pending: 0, limit: 60000 }
       ],
       comercial: [
-        { name: 'Insumos Comerciais', spent: 92000, limit: 150000 },
-        { name: 'Marketing & Anúncios', spent: 59000, limit: 70000 }
+        { name: 'Insumos Comerciais', spent: 92000, pending: 45000, limit: 150000 },
+        { name: 'Marketing & Anúncios', spent: 59000, pending: 0, limit: 70000 }
+      ]
+    },
+    incomeCats: {
+      todos: [
+        { name: 'Salário & Adiantamento', amount: 340000, pending: 680000 },
+        { name: 'Vendas & Atendimentos', amount: 315000, pending: 55000 },
+        { name: 'Consultoria Comercial', amount: 110000, pending: 0 },
+        { name: 'Serviços Extras', amount: 60000, pending: 0 }
+      ],
+      pessoal: [
+        { name: 'Salário & Adiantamento', amount: 340000, pending: 680000 },
+        { name: 'Serviços Extras', amount: 60000, pending: 0 }
+      ],
+      comercial: [
+        { name: 'Vendas & Atendimentos', amount: 315000, pending: 55000 },
+        { name: 'Consultoria Comercial', amount: 110000, pending: 0 }
       ]
     },
     cards: [
@@ -1505,7 +1523,7 @@
         <path d="M0,26 C40,24 65,44 108,46 C152,48 184,18 228,22 C268,26 294,16 320,14 L320,72 L0,72 Z" fill="url(#gPos)"/>
         <path d="M0,26 C40,24 65,44 108,46 C152,48 184,18 228,22 C268,26 294,16 320,14" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="108" cy="46" r="4.5" fill="#14161B" stroke="#34D399" stroke-width="2.4"/>
-        <text x="116" y="42" fill="#B2B7C4" font-size="11" font-weight="600">Vale 01/Nov</text>
+        <text x="116" y="42" fill="#B2B7C4" font-size="12" font-weight="600">Vale 01/Nov</text>
       </svg>`;
     const svgDeficit = `
       <svg class="curve-svg" viewBox="0 0 320 72" preserveAspectRatio="none" aria-hidden="true">
@@ -1519,7 +1537,7 @@
         <path d="M0,24 C45,26 78,60 116,62 C158,64 190,26 238,24 C274,22 296,18 320,16 L320,72 L0,72 Z" fill="url(#gNeg)"/>
         <path d="M0,24 C45,26 78,60 116,62 C158,64 190,26 238,24 C274,22 296,18 320,16" fill="none" stroke="#FB7185" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="116" cy="62" r="4.5" fill="#14161B" stroke="#FB7185" stroke-width="2.4"/>
-        <text x="125" y="59" fill="#FB7185" font-size="11" font-weight="700">-R$ 340 · 01/Nov</text>
+        <text x="125" y="59" fill="#FB7185" font-size="12" font-weight="700">-R$ 340 · 01/Nov</text>
       </svg>`;
     document.getElementById('heroCurve').innerHTML = isDeficit ? svgDeficit : svgHealthy;
   }
@@ -1544,37 +1562,96 @@
     ecoEl.className = 'badge num ' + (eco >= 20 ? 'positive' : (eco >= 0 ? 'warning' : 'danger'));
   }
 
+  function setCatTab(tab) {
+    S.catTab = tab;
+    const isExp = tab === 'expenses';
+    document.getElementById('catTabExp').classList.toggle('active', isExp);
+    document.getElementById('catTabExp').setAttribute('aria-selected', String(isExp));
+    document.getElementById('catTabInc').classList.toggle('active', !isExp);
+    document.getElementById('catTabInc').setAttribute('aria-selected', String(!isExp));
+    renderCapsAndGoal();
+  }
+
   function renderCapsAndGoal() {
-    const items = [...S.caps[S.scope]].sort((a, b) => b.spent - a.spent);
-    const totalSpent = items.reduce((acc, c) => acc + c.spent, 0) || 1;
-    document.getElementById('capsList').innerHTML = items.map(c => {
-      const sharePct = Math.round((c.spent / totalSpent) * 100);
-      let capHtml = '';
-      let barCls = '';
-      if (c.limit) {
-        const capPct = Math.round((c.spent / c.limit) * 100);
-        const capColor = capPct >= 100 ? 'var(--semantic-danger)' : (capPct >= 80 ? 'var(--semantic-warning)' : 'var(--text-muted)');
-        if (capPct >= 100) barCls = 'danger';
-        capHtml = `<div class="num" style="font-size:12px;color:var(--text-muted);text-align:right;margin-top:2px;">Teto ${fmtBRL(c.limit)} · <span style="color:${capColor};font-weight:600;">${capPct}%</span></div>`;
-      }
-      return `
-        <div class="prog-item">
-          <div class="prog-top" style="align-items:flex-start;">
-            <span class="prog-name">${c.name}</span>
-            <div>
-              <div class="prog-right" style="justify-content:flex-end;">
-                <span class="prog-vals num" style="color:var(--text-primary);font-weight:600;">${fmtBRL(c.spent)}</span>
+    const mult = S.monthIdx === 0 ? 0.94 : (S.monthIdx === 2 ? 1.05 : 1);
+    const isExp = S.catTab === 'expenses';
+    document.getElementById('catCapsLink').style.display = isExp ? 'inline-block' : 'none';
+
+    if (isExp) {
+      const items = [...S.caps[S.scope]].sort((a, b) => (b.spent + (b.pending || 0)) - (a.spent + (a.pending || 0)));
+      const totalExpAll = items.reduce((acc, c) => acc + Math.round((c.spent + (c.pending || 0)) * mult), 0) || 1;
+      const hasAnyPend = items.some(c => (c.pending || 0) > 0);
+      document.getElementById('catTotalPrev').textContent = hasAnyPend ? `Total prev. ${fmtBRL(totalExpAll)}` : 'Tudo consolidado';
+
+      document.getElementById('capsList').innerHTML = items.map(c => {
+        const val = Math.round(c.spent * mult);
+        const pend = Math.round((c.pending || 0) * mult);
+        const totalCat = val + pend;
+        const sharePct = Math.round((totalCat / totalExpAll) * 100);
+        const solidPct = Math.round((val / totalExpAll) * 100);
+        const capPct = c.limit ? Math.round((totalCat / c.limit) * 100) : 0;
+        const isOver = capPct >= 100;
+        const isWarn = capPct >= 80 && capPct < 100;
+        const barCls = isOver ? 'danger' : '';
+        const capBadge = isOver
+          ? `<span class="badge danger num">${capPct}% do teto</span>`
+          : (isWarn ? `<span class="badge warning num">${capPct}% do teto</span>` : '');
+        const prevRow = pend > 0
+          ? `<div class="num" style="font-size:12px;color:var(--text-muted);text-align:right;margin-top:4px;">Prev. ${fmtBRL(totalCat)}</div>`
+          : '';
+        return `
+          <div class="prog-item">
+            <div class="prog-top">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">
+                <span class="prog-name">${c.name}</span>
+                ${capBadge}
+              </div>
+              <div class="prog-right">
+                <span class="prog-vals num" style="color:var(--text-primary);font-weight:600;">${fmtBRL(val)}</span>
                 <span class="prog-pct num">${sharePct}%</span>
               </div>
-              ${capHtml}
             </div>
+            <div class="prog-track">
+              ${pend > 0 ? `<div class="prog-fill-prev ${barCls}" style="width:${Math.max(3, sharePct)}%"></div>` : ''}
+              <div class="prog-fill ${barCls}" style="width:${Math.max(val > 0 ? 3 : 0, solidPct)}%"></div>
+            </div>
+            ${prevRow}
           </div>
-          <div class="prog-track">
-            <div class="prog-fill ${barCls}" style="width:${Math.max(3, sharePct)}%"></div>
+        `;
+      }).join('');
+    } else {
+      const items = [...S.incomeCats[S.scope]].sort((a, b) => (b.amount + (b.pending || 0)) - (a.amount + (a.pending || 0)));
+      const totalIncAll = items.reduce((acc, c) => acc + Math.round((c.amount + (c.pending || 0)) * mult), 0) || 1;
+      const hasAnyPend = items.some(c => (c.pending || 0) > 0);
+      document.getElementById('catTotalPrev').textContent = hasAnyPend ? `Total prev. ${fmtBRL(totalIncAll)}` : 'Tudo consolidado';
+
+      document.getElementById('capsList').innerHTML = items.map(c => {
+        const val = Math.round(c.amount * mult);
+        const pend = Math.round((c.pending || 0) * mult);
+        const totalCat = val + pend;
+        const sharePct = Math.round((totalCat / totalIncAll) * 100);
+        const solidPct = Math.round((val / totalIncAll) * 100);
+        const prevRow = pend > 0
+          ? `<div class="num" style="font-size:12px;color:var(--text-muted);text-align:right;margin-top:4px;">Prev. ${fmtBRL(totalCat)}</div>`
+          : '';
+        return `
+          <div class="prog-item">
+            <div class="prog-top">
+              <span class="prog-name">${c.name}</span>
+              <div class="prog-right">
+                <span class="prog-vals num" style="color:var(--semantic-positive);font-weight:600;">${fmtBRL(val)}</span>
+                <span class="prog-pct pos num">${sharePct}%</span>
+              </div>
+            </div>
+            <div class="prog-track">
+              ${pend > 0 ? `<div class="prog-fill-prev pos" style="width:${Math.max(3, sharePct)}%"></div>` : ''}
+              <div class="prog-fill pos" style="width:${Math.max(val > 0 ? 3 : 0, solidPct)}%"></div>
+            </div>
+            ${prevRow}
           </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
 
     const showGoal = S.scope !== 'comercial';
     document.getElementById('goalDivider').style.display = showGoal ? 'block' : 'none';
@@ -1868,11 +1945,10 @@
     document.getElementById('descInput').value = '';
     document.getElementById('moneyErr').classList.remove('show');
     document.getElementById('descErr').classList.remove('show');
-    document.getElementById('tagField').style.display = 'none';
     document.getElementById('noteField').style.display = 'none';
     moneyController.setCents(0);
     openModal('modalLaunch');
-    setTimeout(() => document.getElementById('moneyInput').focus(), 40);
+    setTimeout(() => document.getElementById('moneyInput').focus({ preventScroll: true }), 40);
   }
 
   function toggleOptField(id) {
