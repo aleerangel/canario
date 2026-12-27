@@ -85,7 +85,7 @@ Seguindo [`ADR-002`](../decisions/ADR-002-progressive-multi-agent-model.md) e a 
 | **`AGT-FE-001`** | [`frontend-pwa-engineer`](../../.agents/skills/frontend-pwa-engineer/SKILL.md) | `src/web/routes/**`, `src/web/features/**`, `src/web/offline/**`, `src/web/lib/**`, `tests/components/features/**` | Implementar telas responsivas únicas (`UX-001`/`UX-002`), replicar fielmente `docs/design/prototypes/` e implementar `MOD-009` (IndexedDB/Outbox). |
 | **`AGT-QA-001`** | [`qa-and-ui-auditor`](../../.agents/skills/qa-and-ui-auditor/SKILL.md) | `tests/e2e/**` *(somente-leitura em `src/**`)* | Auditar critérios de aceitação (`REQ-*`), acessibilidade WCAG 2.1 AA, fidelidade visual (`390px` + Desktop) e cenários offline/conflito antes do merge. |
 
-> **Coexistência com Governança:** `AGT-GOV-000` (`engineering-governance-lead`) e `AGT-GOV-001` (`doc-guardian`) permanecem ativos transversalmente para decisões estruturais, *Exit Gates* e integridade documental.
+> **Coexistência com Governança e Orquestração por Fatia:** `AGT-GOV-000` (`engineering-governance-lead`) e `AGT-GOV-001` (`doc-guardian`) permanecem ativos transversalmente para decisões estruturais, *Exit Gates* e integridade documental. Opcionalmente, uma fatia vertical completa pode ser conduzida em uma única conversa limpa pela skill [`slice-orchestrator`](../../.agents/skills/slice-orchestrator/SKILL.md) (`AGT-GOV-002`), que invoca sequencialmente os subagentes da Onda 3 (`UI → BE → FE → QA`) preservando isolamento de contexto, auditoria de `write_scope` entre etapas e independência do QA.
 
 ---
 
