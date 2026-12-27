@@ -181,24 +181,10 @@
     font-size: 12px; font-weight: 600;
   }
   .filter-badge-count {
-    display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+    display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
     border-radius: 999px; background: var(--accent-interactive); color: var(--text-on-accent);
-    font-size: 11px; font-weight: 700;
+    font-size: 12px; font-weight: 700;
   }
-  .tag-pill-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-  .tag-inline {
-    display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px;
-    background: var(--surface-subtle); color: var(--text-secondary);
-    font-size: 11.5px; font-weight: 600;
-  }
-
-  /* Tag Summary Banner (REQ-009 CA3) */
-  .tag-banner {
-    display: none; background: var(--accent-interactive-soft); border: 1px solid rgba(76, 141, 255, 0.3);
-    border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
-    align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  }
-  .tag-banner.visible { display: flex; }
 
   /* Unified Card & Summary Strip */
   .card { background: var(--surface-card); border: 1px solid var(--border-hairline); box-shadow: var(--highlight-specular); border-radius: var(--radius-card); overflow: hidden; margin-bottom: 14px; }
@@ -250,7 +236,6 @@
   .tx-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tx-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
   .tx-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .tag-chip { color: var(--accent-interactive); font-weight: 600; }
   .tx-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
   .stage.mode-desktop .tx-right { flex-direction: row; align-items: center; gap: 12px; }
   .tx-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
@@ -392,7 +377,7 @@
   }
   .pdf-head { display: flex; justify-content: space-between; border-bottom: 1px solid #E5E7EB; padding-bottom: 8px; margin-bottom: 10px; }
   .pdf-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  .pdf-table th, .pdf-table td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #F1F5F9; font-size: 11.5px; }
+  .pdf-table th, .pdf-table td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #F1F5F9; font-size: 12px; }
   .pdf-table th { color: #64748B; font-weight: 600; }
   .pdf-table td.r, .pdf-table th.r { text-align: right; }
 
@@ -975,15 +960,15 @@
 
   const MONTHS = ['Set 2026', 'Out 2026', 'Nov 2026'];
   const INITIAL_TXS = () => ([
-    { id: 'tx1', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Supermercado Pão de Açúcar', kind: 'expense', amount: 34280, account: 'Nubank Ultravioleta', category: 'Alimentação', scope: 'pessoal', status: 'paid', tags: ['casa'], installment: null },
-    { id: 'tx2', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Reembolso Uber Aeroporto', kind: 'refund', amount: 7850, account: 'Itaú Conta', category: 'Transporte', scope: 'pessoal', status: 'paid', tags: ['viagem-sp', 'reembolsavel'], installment: null },
-    { id: 'tx3', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Energia Elétrica (Enel)', kind: 'expense', amount: 24890, account: 'Caixinha de Contas', category: 'Moradia', scope: 'pessoal', status: 'pending', reservedCents: 24890, tags: [], installment: null },
-    { id: 'tx4', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Tênis Corrida', kind: 'expense', amount: 14990, account: 'Nubank Ultravioleta', category: 'Transporte', scope: 'pessoal', status: 'paid', tags: [], installment: { current: 2, total: 6, groupId: 'inst-1' } },
-    { id: 'tx5', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Venda — Pacote Mensal João', kind: 'income', amount: 45000, account: 'Itaú Conta', category: 'Vendas', scope: 'comercial', status: 'paid', tags: [], installment: null },
-    { id: 'tx6', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Aluguel Apartamento', kind: 'expense', amount: 185000, account: 'Itaú Conta', category: 'Moradia', scope: 'pessoal', status: 'pending', overdue: true, reservedCents: 0, tags: [], installment: null },
-    { id: 'tx7', date: '2026-10-22', dateLbl: '22/Out', title: 'Separação p/ Caixinha de Contas', kind: 'transfer', amount: 120000, account: 'Itaú Conta → Caixinha de Contas', category: 'Transferência', scope: 'pessoal', status: 'paid', tags: [], installment: null },
-    { id: 'tx8', date: '2026-10-20', dateLbl: '20/Out', title: 'Hotel Ibis Paulista', kind: 'expense', amount: 42000, account: 'Nubank Ultravioleta', category: 'Serviços (both)', scope: 'comercial', status: 'pending', reservedCents: 21000, tags: [], installment: null },
-    { id: 'tx9', date: '2026-10-15', dateLbl: '15/Out', title: 'Adiantamento Salário', kind: 'income', amount: 340000, account: 'Itaú Conta', category: 'Salário', scope: 'pessoal', status: 'paid', tags: [], installment: null }
+    { id: 'tx1', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Supermercado Pão de Açúcar', kind: 'expense', amount: 34280, account: 'Nubank Ultravioleta', category: 'Alimentação', scope: 'pessoal', status: 'paid', installment: null },
+    { id: 'tx2', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Reembolso Uber Aeroporto', kind: 'refund', amount: 7850, account: 'Itaú Conta', category: 'Transporte', scope: 'pessoal', status: 'paid', installment: null },
+    { id: 'tx3', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Energia Elétrica (Enel)', kind: 'expense', amount: 24890, account: 'Caixinha de Contas', category: 'Moradia', scope: 'pessoal', status: 'pending', reservedCents: 24890, installment: null },
+    { id: 'tx4', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Tênis Corrida', kind: 'expense', amount: 14990, account: 'Nubank Ultravioleta', category: 'Transporte', scope: 'pessoal', status: 'paid', installment: { current: 2, total: 6, groupId: 'inst-1' } },
+    { id: 'tx5', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Venda — Pacote Mensal João', kind: 'income', amount: 45000, account: 'Itaú Conta', category: 'Vendas', scope: 'comercial', status: 'paid', installment: null },
+    { id: 'tx6', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Aluguel Apartamento', kind: 'expense', amount: 185000, account: 'Itaú Conta', category: 'Moradia', scope: 'pessoal', status: 'pending', overdue: true, reservedCents: 0, installment: null },
+    { id: 'tx7', date: '2026-10-22', dateLbl: '22/Out', title: 'Separação p/ Caixinha de Contas', kind: 'transfer', amount: 120000, account: 'Itaú Conta → Caixinha de Contas', category: 'Transferência', scope: 'pessoal', status: 'paid', installment: null },
+    { id: 'tx8', date: '2026-10-20', dateLbl: '20/Out', title: 'Hotel Ibis Paulista', kind: 'expense', amount: 42000, account: 'Nubank Ultravioleta', category: 'Serviços (both)', scope: 'comercial', status: 'pending', reservedCents: 21000, installment: null },
+    { id: 'tx9', date: '2026-10-15', dateLbl: '15/Out', title: 'Adiantamento Salário', kind: 'income', amount: 340000, account: 'Itaú Conta', category: 'Salário', scope: 'pessoal', status: 'paid', installment: null }
   ]);
 
   let S = {
@@ -997,7 +982,7 @@
     reservingId: null,
     billsPocketFreeCents: 195000,
     formKind: 'expense',
-    filters: { q: '', scope: 'all', status: 'all', account: 'all', category: 'all', tag: '' },
+    filters: { q: '', scope: 'all', status: 'all', account: 'all', category: 'all' },
     txs: INITIAL_TXS()
   };
 
@@ -1041,15 +1026,14 @@
     renderAll();
   }
   function clearSearch() { document.getElementById('searchInput').value = ''; setFilter('q', ''); }
-  function toggleTagFilter(tag) { S.filters.tag = S.filters.tag === tag ? '' : tag; renderAll(); }
   function removeFilter(k) {
-    S.filters[k] = k === 'tag' ? '' : 'all';
+    S.filters[k] = 'all';
     const map = { scope: 'fScope', status: 'fStatus', account: 'fAccount', category: 'fCategory' };
     if (map[k]) document.getElementById(map[k]).value = 'all';
     renderAll();
   }
   function resetFilters() {
-    S.filters = { q: '', scope: 'all', status: 'all', account: 'all', category: 'all', tag: '' };
+    S.filters = { q: '', scope: 'all', status: 'all', account: 'all', category: 'all' };
     document.getElementById('searchInput').value = '';
     document.getElementById('fScope').value = 'all';
     document.getElementById('fStatus').value = 'all';
@@ -1067,9 +1051,8 @@
       if (f.status !== 'all' && t.status !== f.status) return false;
       if (f.account !== 'all' && !t.account.includes(f.account)) return false;
       if (f.category !== 'all' && t.category !== f.category) return false;
-      if (f.tag && !(t.tags || []).includes(f.tag)) return false;
       if (q) {
-        const hay = `${t.title} ${t.account} ${t.category} ${(t.tags || []).join(' ')}`.toLowerCase();
+        const hay = `${t.title} ${t.account} ${t.category}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1395,7 +1378,6 @@
       const acc = S.formKind === 'transfer'
         ? `${document.getElementById('fAcc').value} → ${document.getElementById('fDestAcc').value}`
         : document.getElementById('fAcc').value;
-      const tags = [];
       const instTotal = Number(document.getElementById('fInstallments').value || 1);
 
       if (S.editingId) {
@@ -1405,7 +1387,6 @@
           t.category = S.formKind === 'transfer' ? 'Transferência' : document.getElementById('fCat').value;
           t.scope = document.getElementById('fFormScope').value;
           t.status = document.getElementById('fFormStatus').value;
-          t.tags = tags;
         }
       } else {
         S.txs.unshift({
@@ -1419,7 +1400,6 @@
           category: S.formKind === 'transfer' ? 'Transferência' : document.getElementById('fCat').value,
           scope: document.getElementById('fFormScope').value,
           status: document.getElementById('fFormStatus').value,
-          tags,
           installment: (instTotal > 1 && S.formKind === 'expense' && acc === 'Nubank Ultravioleta') ? { current: 1, total: instTotal, groupId: 'g-' + Date.now() } : null
         });
       }
@@ -1473,11 +1453,9 @@
   // ==================== EXPORTAÇÃO PDF ====================
   function openPdfModal() {
     const list = getFilteredTxs();
-    const visibleList = S.selectMode ? list.filter(t => t.status === 'pending') : list;
     const filtrosAtivos = [
       MONTHS[S.monthIdx],
       S.filters.scope !== 'all' ? `Escopo: ${S.filters.scope}` : 'Todos os escopos',
-      S.filters.tag ? `Tag: ${S.filters.tag}` : null,
       S.filters.account !== 'all' ? S.filters.account : null
     ].filter(Boolean).join(' · ');
 
