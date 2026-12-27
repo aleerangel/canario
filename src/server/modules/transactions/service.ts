@@ -12,6 +12,7 @@ import {
   type TransactionDto,
   type UpdateTransactionInput,
 } from '../../../domain/contracts/transactions';
+import type { AllocationSuggestionDto } from '../../../domain/contracts/planning';
 import {
   addMonthsToIsoDate,
   getMonthBounds,
@@ -35,9 +36,11 @@ import {
 import {
   categories,
   expenseReservations,
+  recurrences,
   transactions,
   type TransactionRow,
 } from '../../db/schema/index';
+import { buildAllocationSuggestionsForRecurrence } from '../planning/helpers';
 import {
   assertPocketCanCoverDebit,
   getAccountCurrentBalanceCents,
@@ -63,7 +66,7 @@ export interface SettleTransactionResponse {
   transaction: TransactionDto;
   consumedReservationCents: number;
   releasedReservationCents: number;
-  allocationSuggestions: never[];
+  allocationSuggestions: AllocationSuggestionDto[];
 }
 
 export interface BatchTransactionsResponse {
@@ -1002,11 +1005,33 @@ async function settleSingleTransactionInTx(
     .where(and(eq(transactions.id, existing.id), eq(transactions.userId, userId)))
     .returning();
 
+  let allocationSuggestions: AllocationSuggestionDto[] = [];
+  if (updated!.kind === 'income' && updated!.recurrenceId) {
+    const recRows = await tx
+      .select({
+        allocationRules: recurrences.allocationRules,
+      })
+      .from(recurrences)
+      .where(and(eq(recurrences.id, updated!.recurrenceId), eq(recurrences.userId, userId)))
+      .limit(1);
+
+    const rules = recRows[0]?.allocationRules;
+    if (Array.isArray(rules) && rules.length > 0) {
+      allocationSuggestions = await buildAllocationSuggestionsForRecurrence(tx, {
+        userId,
+        rules,
+        receivedAmountCents: updated!.amountCents,
+        sourceAccountId: updated!.accountId,
+        todayIsoDate: getTodayInSaoPaulo(now),
+      });
+    }
+  }
+
   return {
     transaction: toTransactionDto(updated!, 0),
     consumedReservationCents,
     releasedReservationCents,
-    allocationSuggestions: [],
+    allocationSuggestions,
   };
 }
 

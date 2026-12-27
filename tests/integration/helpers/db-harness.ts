@@ -6,6 +6,7 @@ import { SESSION_COOKIE_NAME } from '../../../src/server/auth/service';
 import type { Database } from '../../../src/server/db/client';
 import {
   accounts,
+  budgets,
   categories,
   creditCardInvoices,
   creditCards,
@@ -13,6 +14,7 @@ import {
   expenseReservations,
   idempotencyKeys,
   invoicePayments,
+  recurrences,
   sessions,
   transactions,
   users,
@@ -52,6 +54,8 @@ export async function resetDatabase(db: Database): Promise<void> {
   await db.delete(expenseReservations);
   await db.delete(invoicePayments);
   await db.delete(transactions);
+  await db.delete(budgets);
+  await db.delete(recurrences);
   await db.delete(creditCardInvoices);
   await db.delete(creditCards);
   await db.delete(categories);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_TYPES, TRANSACTION_SCOPES } from '../ledger';
+import { expectedVersionSchema } from './wallet';
 
 export const categoryTypeSchema = z.enum(CATEGORY_TYPES);
 export const categoryScopeSchema = z.enum(TRANSACTION_SCOPES);
@@ -48,6 +49,35 @@ export const createCategorySchema = z
 
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 
+export const updateCategorySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Nome da categoria nao pode ficar vazio.')
+      .max(80, 'Nome da categoria deve ter no maximo 80 caracteres.')
+      .optional(),
+    type: categoryTypeSchema.optional(),
+    scope: categoryScopeSchema.optional(),
+    colorToken: z.string().trim().min(1).max(64).nullable().optional(),
+    icon: z.string().trim().min(1).max(64).nullable().optional(),
+    archived: z.boolean().optional(),
+    expectedVersion: expectedVersionSchema,
+  })
+  .strict()
+  .refine(
+    (payload) =>
+      payload.name !== undefined ||
+      payload.type !== undefined ||
+      payload.scope !== undefined ||
+      payload.colorToken !== undefined ||
+      payload.icon !== undefined ||
+      payload.archived !== undefined,
+    { message: 'Informe ao menos um campo para atualizar a categoria.' },
+  );
+
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+
 export const categoriesResponseSchema = z.object({
   categories: z.array(categorySchema),
 });
@@ -59,3 +89,10 @@ export const categoryResponseSchema = z.object({
 });
 
 export type CategoryResponse = z.infer<typeof categoryResponseSchema>;
+
+export const deleteCategoryResponseSchema = z.object({
+  deletedId: z.string().uuid(),
+  archived: z.boolean(),
+});
+
+export type DeleteCategoryResponse = z.infer<typeof deleteCategoryResponseSchema>;

@@ -23,6 +23,7 @@ import {
   transactionScopeEnum,
   transactionStatusEnum,
 } from './enums';
+import { recurrences } from './planning';
 
 export const transactions = pgTable(
   'transactions',
@@ -50,7 +51,7 @@ export const transactions = pgTable(
     installmentGroupId: uuid('installment_group_id'),
     installmentNumber: smallint('installment_number'),
     installmentTotal: smallint('installment_total'),
-    recurrenceId: uuid('recurrence_id'),
+    recurrenceId: uuid('recurrence_id').references(() => recurrences.id, { onDelete: 'set null' }),
     recurrenceOccurrenceDate: date('recurrence_occurrence_date'),
     saleId: uuid('sale_id'),
     saleAmortizationId: uuid('sale_amortization_id'),

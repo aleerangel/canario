@@ -38,6 +38,10 @@ import {
   useBatchTransactionsMutation,
   useTransactionsInfiniteQuery,
 } from '@web/features/extract/use-transactions';
+import {
+  AllocationSuggestionSheet,
+  type AllocationSuggestionSheetContext,
+} from '@web/features/planning/allocation-suggestion-sheet';
 import { ScreenStateView } from '@web/features/shared/screen-state-view';
 import {
   ReservationSheet,
@@ -187,6 +191,8 @@ export function ExtractPage() {
 
   const [reserveSheetOpen, setReserveSheetOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<ReservationTarget | null>(null);
+  const [allocationContext, setAllocationContext] =
+    useState<AllocationSuggestionSheetContext | null>(null);
 
   const effectiveStatusFilter: StatusFilter = selectPendingMode
     ? 'pending'
@@ -975,6 +981,27 @@ export function ExtractPage() {
         categories={categories}
         commercialEnabled={commercialEnabled}
         onRequestReserve={handleRequestReserve}
+        onSettledWithAllocations={(payload) => {
+          setAllocationContext({
+            recurrenceId: payload.recurrenceId,
+            recurrenceLabel: payload.recurrenceLabel,
+            receivedAmountCents: payload.receivedAmountCents,
+            sourceAccountId: payload.sourceAccountId,
+            initialSuggestions: payload.suggestions,
+          });
+        }}
+      />
+
+      {/* Folha de Sugestão de Distribuição (UX-FLOW-001) */}
+      <AllocationSuggestionSheet
+        open={Boolean(allocationContext)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAllocationContext(null);
+          }
+        }}
+        context={allocationContext}
+        accounts={accounts}
       />
 
       {/* Folha de Reserva Individual na Caixinha de Contas */}

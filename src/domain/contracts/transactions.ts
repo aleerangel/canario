@@ -252,6 +252,8 @@ export const transactionDtoSchema = z.object({
   installmentGroupId: z.string().uuid().nullable(),
   installmentNumber: z.number().int().nullable(),
   installmentTotal: z.number().int().nullable(),
+  recurrenceId: z.string().uuid().nullable().optional(),
+  recurrenceOccurrenceDate: isoDateSchema.nullable().optional(),
   reservedAmountCents: nonNegativeCentsSchema,
   coverageStatus: coverageStatusSchema,
   version: expectedVersionSchema,

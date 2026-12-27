@@ -4,5 +4,6 @@ export * from './cards';
 export * from './categories';
 export * from './enums';
 export * from './indicators';
+export * from './planning';
 export * from './reservations';
 export * from './transactions';

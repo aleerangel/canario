@@ -63,6 +63,7 @@ function invalidateFinancialQueries(queryClient: ReturnType<typeof useQueryClien
   void queryClient.invalidateQueries({ queryKey: ['transactions'] });
   void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   void queryClient.invalidateQueries({ queryKey: ['cards'] });
+  void queryClient.invalidateQueries({ queryKey: ['planning'] });
 }
 
 export function useCreateAccountMutation() {

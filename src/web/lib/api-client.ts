@@ -11,6 +11,8 @@ import type {
   CategoriesResponse,
   CategoryResponse,
   CreateCategoryInput,
+  DeleteCategoryResponse,
+  UpdateCategoryInput,
 } from '@domain/contracts/categories';
 import type { DashboardScope } from '@domain/contracts/dashboard';
 import {
@@ -18,6 +20,16 @@ import {
   type MeResponse,
   type UpdatePreferencesInput,
 } from '@domain/contracts/me';
+import type {
+  AllocationSuggestionsQuery,
+  ApplyAllocationsInput,
+  ApplyAllocationsResponse,
+  CreateBudgetInput,
+  CreateRecurrenceInput,
+  PlanningOverviewResponseDto,
+  UpdateBudgetInput,
+  UpdateRecurrenceInput,
+} from '@domain/contracts/planning';
 import type {
   BatchTransactionsInput,
   CreateTransactionInput,
@@ -285,6 +297,22 @@ export type InvoiceDetailResponse = InferResponseType<
 export type PayInvoiceResponse = InferResponseType<
   RpcClient['api']['v1']['invoices'][':id']['payments']['$post']
 >;
+export type BudgetMutationResponse = InferResponseType<
+  RpcClient['api']['v1']['budgets']['$post']
+>;
+export type DeleteBudgetResponse = InferResponseType<
+  RpcClient['api']['v1']['budgets'][':id']['$delete']
+>;
+export type RecurrenceMutationResponse = InferResponseType<
+  RpcClient['api']['v1']['recurrences']['$post']
+>;
+export type DeleteRecurrenceResponse = InferResponseType<
+  RpcClient['api']['v1']['recurrences'][':id']['$delete']
+>;
+export type RecurrenceAllocationSuggestionsResponse = InferResponseType<
+  RpcClient['api']['v1']['recurrences'][':id']['allocation-suggestions']['$get'],
+  200
+>;
 
 export interface MutationRequestOptions {
   idempotencyKey?: string;
@@ -368,6 +396,212 @@ export async function createCategory(
     options,
   });
   return (await response.json()) as CategoryResponse;
+}
+
+export async function updateCategory(
+  id: string,
+  input: UpdateCategoryInput,
+  options?: MutationRequestOptions,
+): Promise<CategoryResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.categories[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as CategoryResponse;
+}
+
+export async function deleteCategory(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteCategoryResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.categories[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteCategoryResponse;
+}
+
+// ---- Planejamento, Orçamentos, Recorrências e Distribuição (MOD-005) ----
+
+export interface FetchPlanningParams {
+  month?: string;
+  scope?: 'all' | 'personal' | 'business';
+  includeArchivedCategories?: boolean;
+  includeInactive?: boolean;
+}
+
+export async function fetchPlanningOverview(
+  params: FetchPlanningParams = {},
+  customFetch?: typeof fetch,
+): Promise<PlanningOverviewResponseDto> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.month) query.month = params.month;
+  if (params.scope) query.scope = params.scope;
+  if (params.includeArchivedCategories !== undefined) {
+    query.includeArchivedCategories = params.includeArchivedCategories ? 'true' : 'false';
+  }
+  if (params.includeInactive !== undefined) {
+    query.includeInactive = params.includeInactive ? 'true' : 'false';
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.planning.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as PlanningOverviewResponseDto;
+}
+
+export async function createBudget(
+  input: CreateBudgetInput,
+  options?: MutationRequestOptions,
+): Promise<BudgetMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.budgets.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as BudgetMutationResponse;
+}
+
+export async function updateBudget(
+  id: string,
+  input: UpdateBudgetInput,
+  options?: MutationRequestOptions,
+): Promise<BudgetMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.budgets[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as BudgetMutationResponse;
+}
+
+export async function deleteBudget(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteBudgetResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.budgets[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteBudgetResponse;
+}
+
+export async function createRecurrence(
+  input: CreateRecurrenceInput,
+  options?: MutationRequestOptions,
+): Promise<RecurrenceMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.recurrences.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as RecurrenceMutationResponse;
+}
+
+export async function updateRecurrence(
+  id: string,
+  input: UpdateRecurrenceInput,
+  options?: MutationRequestOptions,
+): Promise<RecurrenceMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.recurrences[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as RecurrenceMutationResponse;
+}
+
+export async function deleteRecurrence(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteRecurrenceResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.recurrences[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteRecurrenceResponse;
+}
+
+export async function fetchRecurrenceAllocationSuggestions(
+  recurrenceId: string,
+  query?: AllocationSuggestionsQuery,
+  customFetch?: typeof fetch,
+): Promise<RecurrenceAllocationSuggestionsResponse> {
+  const client = createRpcClient(customFetch);
+  const queryParams: Record<string, string> = {};
+  if (query?.amountCents !== undefined) {
+    queryParams.amountCents = String(query.amountCents);
+  }
+  if (query?.sourceAccountId) {
+    queryParams.sourceAccountId = query.sourceAccountId;
+  }
+
+  const response = await rpcJsonRequest(
+    client.api.v1.recurrences[':id']['allocation-suggestions'].$url({
+      param: { id: recurrenceId },
+    }),
+    {
+      method: 'GET',
+      query: queryParams,
+      customFetch,
+    },
+  );
+  return (await response.json()) as RecurrenceAllocationSuggestionsResponse;
+}
+
+export async function applyRecurrenceAllocations(
+  recurrenceId: string,
+  input: ApplyAllocationsInput,
+  options?: MutationRequestOptions,
+): Promise<ApplyAllocationsResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.recurrences[':id']['apply-allocations'].$url({
+      param: { id: recurrenceId },
+    }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as ApplyAllocationsResponse;
 }
 
 // ---- Painel Principal e Motor Analítico (MOD-006) ----

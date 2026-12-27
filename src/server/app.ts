@@ -9,9 +9,22 @@ import {
   listCardInvoicesQuerySchema,
   updateCreditCardSchema,
 } from '../domain/contracts/cards';
-import { createCategorySchema, listCategoriesQuerySchema } from '../domain/contracts/categories';
+import {
+  createCategorySchema,
+  listCategoriesQuerySchema,
+  updateCategorySchema,
+} from '../domain/contracts/categories';
 import { dashboardQuerySchema } from '../domain/contracts/dashboard';
 import { updatePreferencesSchema } from '../domain/contracts/me';
+import {
+  allocationSuggestionsQuerySchema,
+  applyAllocationsSchema,
+  createBudgetSchema,
+  createRecurrenceSchema,
+  planningQuerySchema,
+  updateBudgetSchema,
+  updateRecurrenceSchema,
+} from '../domain/contracts/planning';
 import {
   batchTransactionsSchema,
   createTransactionSchema,
@@ -58,9 +71,27 @@ import {
   payInvoice,
   updateCard,
 } from './modules/cards/service';
-import { createCategory, listCategories } from './modules/categories/service';
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  updateCategory,
+} from './modules/categories/service';
 import { getDashboardOverview } from './modules/dashboard/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
+import {
+  applyRecurrenceAllocations,
+  createBudget,
+  createRecurrence,
+  deleteBudget,
+  deleteRecurrence,
+  getPlanningOverview,
+  getRecurrenceAllocationSuggestions,
+  listBudgets,
+  listRecurrences,
+  updateBudget,
+  updateRecurrence,
+} from './modules/planning/service';
 import {
   batchTransactions,
   createTransaction,
@@ -326,7 +357,7 @@ export function createApp(options: CreateAppOptions = {}) {
       const result = await updateMePreferences(db, user.id, idempotencyKey, parsed);
       return c.json(result.body, result.status as ContentfulStatusCode);
     })
-    // ---- Categorias (suporte base para classificacao no extrato) ----
+    // ---- MOD-005: Categorias, Planejamento, Orcamentos e Recorrencias ----
     .get('/api/v1/categories', requireAuth, async (c) => {
       const { db, user } = requireSessionContext(c);
       const query = listCategoriesQuerySchema.parse(c.req.query());
@@ -337,6 +368,115 @@ export function createApp(options: CreateAppOptions = {}) {
       const { db, user, idempotencyKey } = requireMutationContext(c);
       const parsed = createCategorySchema.parse(await parseJsonBody(c));
       const result = await createCategory(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/categories/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const categoryId = parseUuidParam(c.req.param('id'), 'categoryId');
+      const parsed = updateCategorySchema.parse(await parseJsonBody(c));
+      const result = await updateCategory(db, user.id, categoryId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/categories/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const categoryId = parseUuidParam(c.req.param('id'), 'categoryId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteCategory(
+        db,
+        user.id,
+        categoryId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/planning', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = planningQuerySchema.parse(c.req.query());
+      const payload = await getPlanningOverview(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/budgets', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const month = c.req.query('month');
+      const payload = await listBudgets(db, user.id, month);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/budgets', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createBudgetSchema.parse(await parseJsonBody(c));
+      const result = await createBudget(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/budgets/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const budgetId = parseUuidParam(c.req.param('id'), 'budgetId');
+      const parsed = updateBudgetSchema.parse(await parseJsonBody(c));
+      const result = await updateBudget(db, user.id, budgetId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/budgets/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const budgetId = parseUuidParam(c.req.param('id'), 'budgetId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteBudget(
+        db,
+        user.id,
+        budgetId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/recurrences', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const payload = await listRecurrences(db, user.id);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/recurrences', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createRecurrenceSchema.parse(await parseJsonBody(c));
+      const result = await createRecurrence(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/recurrences/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const recurrenceId = parseUuidParam(c.req.param('id'), 'recurrenceId');
+      const parsed = updateRecurrenceSchema.parse(await parseJsonBody(c));
+      const result = await updateRecurrence(db, user.id, recurrenceId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/recurrences/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const recurrenceId = parseUuidParam(c.req.param('id'), 'recurrenceId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteRecurrence(
+        db,
+        user.id,
+        recurrenceId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/recurrences/:id/allocation-suggestions', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const recurrenceId = parseUuidParam(c.req.param('id'), 'recurrenceId');
+      const query = allocationSuggestionsQuerySchema.parse(c.req.query());
+      const payload = await getRecurrenceAllocationSuggestions(db, user.id, recurrenceId, query);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/recurrences/:id/apply-allocations', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const recurrenceId = parseUuidParam(c.req.param('id'), 'recurrenceId');
+      const parsed = applyAllocationsSchema.parse(await parseJsonBody(c));
+      const result = await applyRecurrenceAllocations(
+        db,
+        user.id,
+        recurrenceId,
+        idempotencyKey,
+        parsed,
+      );
       return c.json(result.body, result.status as ContentfulStatusCode);
     })
     // ---- MOD-006: Painel Principal e Motor Analitico ----

@@ -20,6 +20,10 @@ import {
 } from '@web/components/ui';
 import { usePayInvoiceMutation } from '@web/features/cards/use-cards';
 import { useSettleTransactionMutation } from '@web/features/extract/use-transactions';
+import {
+  AllocationSuggestionSheet,
+  type AllocationSuggestionSheetContext,
+} from '@web/features/planning/allocation-suggestion-sheet';
 import { generateIdempotencyKey, isApiClientError } from '@web/lib/api-client';
 import { formatRelativeDateGroup } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
@@ -72,11 +76,26 @@ export function TodayPendingCard({
   const payInvoiceMutation = usePayInvoiceMutation();
   const [collapsed, setCollapsed] = useState(false);
   const [submittingIds, setSubmittingIds] = useState<Set<string>>(() => new Set());
+  const [allocationContext, setAllocationContext] =
+    useState<AllocationSuggestionSheetContext | null>(null);
   const submittingRef = useRef<Set<string>>(new Set());
   const idempotencyKeysRef = useRef<Map<string, string>>(new Map());
 
   if (card.count <= 0 || card.items.length === 0) {
-    return null;
+    if (!allocationContext) {
+      return null;
+    }
+    return (
+      <AllocationSuggestionSheet
+        open={Boolean(allocationContext)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAllocationContext(null);
+          }
+        }}
+        context={allocationContext}
+      />
+    );
   }
 
   const titleText =
@@ -119,7 +138,7 @@ export function TodayPendingCard({
           idempotencyKey: key,
         });
       } else {
-        await settleMutation.mutateAsync({
+        const settleResult = await settleMutation.mutateAsync({
           id: item.id,
           input: {
             paidDate: referenceDate,
@@ -127,6 +146,19 @@ export function TodayPendingCard({
           },
           idempotencyKey: key,
         });
+
+        const suggestions = settleResult?.allocationSuggestions ?? [];
+        const settledTx = settleResult?.transaction;
+        const recurrenceId = settledTx?.recurrenceId ?? null;
+        if (suggestions.length > 0 && recurrenceId && settledTx) {
+          setAllocationContext({
+            recurrenceId,
+            recurrenceLabel: settledTx.description,
+            receivedAmountCents: settledTx.amountCents,
+            sourceAccountId: settledTx.accountId,
+            initialSuggestions: suggestions,
+          });
+        }
       }
 
       idempotencyKeysRef.current.delete(item.id);
@@ -260,6 +292,16 @@ export function TodayPendingCard({
           </div>
         </>
       ) : null}
+
+      <AllocationSuggestionSheet
+        open={Boolean(allocationContext)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAllocationContext(null);
+          }
+        }}
+        context={allocationContext}
+      />
     </Card>
   );
 }

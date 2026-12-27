@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { CreditCardSummaryDto } from '@domain/contracts/cards';
 import type { CategoryDto } from '@domain/contracts/categories';
+import type { AllocationSuggestionDto } from '@domain/contracts/planning';
 import type { TransactionDto } from '@domain/contracts/transactions';
 import type { AccountSummaryDto } from '@domain/contracts/wallet';
 import { getTodayInSaoPaulo } from '@domain/date';
@@ -34,6 +35,14 @@ import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 export type TransactionFormKind = 'expense' | 'income' | 'refund' | 'transfer';
 export type TransactionPaymentMethod = 'account' | 'card';
 
+export interface SettledWithAllocationsPayload {
+  recurrenceId: string;
+  recurrenceLabel: string;
+  receivedAmountCents: number;
+  sourceAccountId: string | null;
+  suggestions: AllocationSuggestionDto[];
+}
+
 export interface TransactionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -46,6 +55,7 @@ export interface TransactionSheetProps {
   categories: readonly CategoryDto[];
   commercialEnabled: boolean;
   onRequestReserve?: (tx: TransactionDto) => void;
+  onSettledWithAllocations?: (payload: SettledWithAllocationsPayload) => void;
   onSuccess?: () => void;
 }
 
@@ -89,6 +99,7 @@ export function TransactionSheet({
   categories,
   commercialEnabled,
   onRequestReserve,
+  onSettledWithAllocations,
   onSuccess,
 }: TransactionSheetProps) {
   const { showToast } = useToast();
@@ -467,7 +478,7 @@ export function TransactionSheet({
     setFormError(null);
     await settleGuard.runExclusive(async (idempotencyKey) => {
       try {
-        await settleTransaction.mutateAsync({
+        const settleResult = await settleTransaction.mutateAsync({
           id: transaction.id,
           input: {
             accountId: accountId || undefined,
@@ -482,6 +493,19 @@ export function TransactionSheet({
         });
         onSuccess?.();
         onOpenChange(false);
+
+        const suggestions = settleResult?.allocationSuggestions ?? [];
+        const settledTx = settleResult?.transaction;
+        const recurrenceId = settledTx?.recurrenceId ?? null;
+        if (suggestions.length > 0 && recurrenceId && settledTx) {
+          onSettledWithAllocations?.({
+            recurrenceId,
+            recurrenceLabel: settledTx.description,
+            receivedAmountCents: settledTx.amountCents,
+            sourceAccountId: settledTx.accountId,
+            suggestions,
+          });
+        }
       } catch (error) {
         if (isApiClientError(error)) {
           setFormError(error.message);
