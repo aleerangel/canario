@@ -174,7 +174,13 @@ describe('ListRow (DS-COMP-004)', () => {
     expect(moneyValue).toHaveClass('money-value');
     expect(moneyValue).not.toHaveClass('truncate');
 
-    await user.click(screen.getByRole('button', { name: 'Abrir ações de Aluguel Apartamento' }));
+    const rowButton = screen.getByRole('button', {
+      name: /Abrir ações de Aluguel Apartamento.*Aluguel Apartamento/i,
+    });
+    expect(rowButton).not.toHaveAttribute('aria-label');
+    expect(rowButton).toHaveAccessibleName(/R\$ 1\.850,00/);
+
+    await user.click(rowButton);
     expect(onSelectRow).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar Aluguel Apartamento' }));

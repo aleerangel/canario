@@ -118,9 +118,9 @@ export function ListRow({
         <button
           type="button"
           onClick={onClick}
-          aria-label={actionLabel}
           className="pressable flex-1 min-w-0 flex items-center gap-3 bg-transparent border-0 p-0 text-left cursor-pointer min-h-11 rounded-btn-row"
         >
+          {actionLabel ? <span className="sr-only">{actionLabel}: </span> : null}
           {mainContent}
         </button>
       ) : (
