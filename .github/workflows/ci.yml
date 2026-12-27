@@ -139,7 +139,7 @@ jobs:
         run: |
           if [ -d "tests/e2e" ] && [ -n "$(find tests/e2e -name '*.spec.ts' -print -quit)" ]; then
             npx playwright install --with-deps chromium
-            npx playwright test
+            npm run test:e2e
           else
             echo "Suite Playwright ainda nao criada nesta etapa da Fatia 0 (aguardando AGT-QA-001)."
           fi
