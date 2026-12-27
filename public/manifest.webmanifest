@@ -1,0 +1,12 @@
+{
+  "name": "Canário",
+  "short_name": "Canário",
+  "description": "Clareza diária do seu caixa, caixinhas e cartões.",
+  "lang": "pt-BR",
+  "start_url": "/painel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#090A0D",
+  "background_color": "#090A0D"
+}
