@@ -1,4 +1,9 @@
 import { sql } from 'drizzle-orm';
+import {
+  deriveInvoiceStatus,
+  resolveInvoiceCycleForPurchaseDate,
+  sortWalletCardsByNextDue,
+} from '../../../domain/cards';
 import type {
   CategoryBreakdownItemDto,
   DashboardEvolutionPointDto,
@@ -6,6 +11,7 @@ import type {
   DashboardResponseDto,
   RadarItemDto,
   TodayPendingItemDto,
+  WalletCardSummaryDto,
 } from '../../../domain/contracts/dashboard';
 import {
   addDaysToIsoDate,
@@ -65,9 +71,33 @@ interface CategoryBreakdownRow {
   pendingCents: number;
 }
 
+interface OpenInvoiceRow {
+  id: string;
+  creditCardId: string;
+  cardName: string;
+  billingMonth: string;
+  closingDate: string;
+  dueDate: string;
+  netTotalCents: number;
+  paidTotalCents: number;
+  remainingCents: number;
+  reservedCents: number;
+  version: number;
+}
+
+interface ActiveCardRow {
+  id: string;
+  name: string;
+  limitCents: number;
+  closingDay: number;
+  dueDay: number;
+}
+
 interface DashboardCteQueryRow {
   operational_total_cents: number | string;
   pending_horizon: PendingHorizonRow[] | null;
+  open_invoices: OpenInvoiceRow[] | null;
+  active_cards: ActiveCardRow[] | null;
   paid_evolution: PaidEvolutionRow[] | null;
   month_pending_summary: MonthPendingSummaryRow | null;
   category_breakdown: CategoryBreakdownRow[] | null;
@@ -217,9 +247,80 @@ export async function getDashboardOverview(
       LEFT JOIN categories c ON c.id = t.category_id AND c.user_id = ${userId}::uuid
       WHERE t.user_id = ${userId}::uuid
         AND t.status = 'pending'
+        AND t.credit_card_id IS NULL
         AND t.kind IN ('income', 'expense', 'refund')
         AND t.due_date <= ${horizonEndDate}::date
       ORDER BY t.due_date ASC, t.id ASC
+    ),
+    invoice_items_agg AS (
+      SELECT
+        t.invoice_id,
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'expense' THEN t.amount_cents
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE 0
+            END
+          ),
+          0
+        )::bigint AS net_cents
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.invoice_id IS NOT NULL
+        AND t.kind IN ('expense', 'refund')
+      GROUP BY t.invoice_id
+    ),
+    invoice_payments_agg AS (
+      SELECT
+        ip.invoice_id,
+        COALESCE(SUM(ip.amount_cents), 0)::bigint AS paid_cents
+      FROM invoice_payments ip
+      WHERE ip.user_id = ${userId}::uuid
+      GROUP BY ip.invoice_id
+    ),
+    invoice_reservations_agg AS (
+      SELECT
+        er.invoice_id,
+        COALESCE(SUM(er.reserved_amount_cents), 0)::bigint AS reserved_cents
+      FROM expense_reservations er
+      WHERE er.user_id = ${userId}::uuid
+        AND er.invoice_id IS NOT NULL
+      GROUP BY er.invoice_id
+    ),
+    open_invoices AS (
+      SELECT
+        i.id,
+        i.credit_card_id AS "creditCardId",
+        cc.name AS "cardName",
+        i.billing_month AS "billingMonth",
+        to_char(i.closing_date, 'YYYY-MM-DD') AS "closingDate",
+        to_char(i.due_date, 'YYYY-MM-DD') AS "dueDate",
+        GREATEST(0, COALESCE(it.net_cents, 0))::bigint AS "netTotalCents",
+        COALESCE(pm.paid_cents, 0)::bigint AS "paidTotalCents",
+        GREATEST(0, GREATEST(0, COALESCE(it.net_cents, 0)) - COALESCE(pm.paid_cents, 0))::bigint AS "remainingCents",
+        COALESCE(ir.reserved_cents, 0)::bigint AS "reservedCents",
+        i.version
+      FROM credit_card_invoices i
+      INNER JOIN credit_cards cc ON cc.id = i.credit_card_id AND cc.user_id = ${userId}::uuid
+      LEFT JOIN invoice_items_agg it ON it.invoice_id = i.id
+      LEFT JOIN invoice_payments_agg pm ON pm.invoice_id = i.id
+      LEFT JOIN invoice_reservations_agg ir ON ir.invoice_id = i.id
+      WHERE i.user_id = ${userId}::uuid
+        AND GREATEST(0, GREATEST(0, COALESCE(it.net_cents, 0)) - COALESCE(pm.paid_cents, 0)) > 0
+      ORDER BY i.due_date ASC, i.id ASC
+    ),
+    active_cards AS (
+      SELECT
+        cc.id,
+        cc.name,
+        cc.limit_cents AS "limitCents",
+        cc.closing_day AS "closingDay",
+        cc.due_day AS "dueDay"
+      FROM credit_cards cc
+      WHERE cc.user_id = ${userId}::uuid
+        AND cc.archived_at IS NULL
+      ORDER BY cc.name ASC
     ),
     paid_evolution AS (
       SELECT
@@ -238,6 +339,7 @@ export async function getDashboardOverview(
       FROM transactions t
       WHERE t.user_id = ${userId}::uuid
         AND t.status = 'paid'
+        AND t.credit_card_id IS NULL
         AND t.kind IN ('income', 'expense', 'refund')
         AND t.paid_date >= ${evolutionStartDate}::date
         AND t.paid_date <= ${monthEndDate}::date
@@ -260,6 +362,7 @@ export async function getDashboardOverview(
       FROM transactions t
       WHERE t.user_id = ${userId}::uuid
         AND t.status = 'pending'
+        AND t.credit_card_id IS NULL
         AND t.kind IN ('income', 'expense', 'refund')
         AND t.due_date >= ${monthStartDate}::date
         AND t.due_date <= ${monthEndDate}::date
@@ -285,6 +388,10 @@ export async function getDashboardOverview(
         AND t.kind IN ('income', 'expense', 'refund')
         AND t.paid_date >= ${monthStartDate}::date
         AND t.paid_date <= ${monthEndDate}::date
+        AND NOT EXISTS (
+          SELECT 1 FROM invoice_payments ip
+          WHERE ip.transaction_id = t.id AND ip.user_id = ${userId}::uuid
+        )
         AND ${scopeFilterSql}
       GROUP BY bucket, t.category_id
     ),
@@ -330,6 +437,8 @@ export async function getDashboardOverview(
     SELECT
       (SELECT total_cents FROM operational_balance) AS operational_total_cents,
       COALESCE((SELECT json_agg(row_to_json(ph)) FROM pending_horizon ph), '[]'::json) AS pending_horizon,
+      COALESCE((SELECT json_agg(row_to_json(oi)) FROM open_invoices oi), '[]'::json) AS open_invoices,
+      COALESCE((SELECT json_agg(row_to_json(ac)) FROM active_cards ac), '[]'::json) AS active_cards,
       COALESCE((SELECT json_agg(row_to_json(pe)) FROM paid_evolution pe), '[]'::json) AS paid_evolution,
       (SELECT row_to_json(mps) FROM month_pending_summary mps) AS month_pending_summary,
       COALESCE((SELECT json_agg(row_to_json(cb)) FROM category_breakdown cb), '[]'::json) AS category_breakdown
@@ -339,6 +448,8 @@ export async function getDashboardOverview(
 
   const operationalTotalCents = Number(row?.operational_total_cents ?? 0);
   const pendingHorizonRows = row?.pending_horizon ?? [];
+  const openInvoiceRows = row?.open_invoices ?? [];
+  const activeCardRows = row?.active_cards ?? [];
   const paidEvolutionRows = row?.paid_evolution ?? [];
   const monthPendingSummary = row?.month_pending_summary ?? { incomeCents: 0, expenseCents: 0 };
   const categoryBreakdownRows = row?.category_breakdown ?? [];
@@ -417,6 +528,153 @@ export async function getDashboardOverview(
     }
   }
 
+  // Integracao de faturas em aberto no Card do Dia (REQ-016), Livre para Gastar (BR-005), Radar e Previsto
+  let monthOpenInvoicesExpenseCents = 0;
+  const openInvoicesByCard = new Map<string, OpenInvoiceRow[]>();
+
+  for (const inv of openInvoiceRows) {
+    const remainingCents = Number(inv.remainingCents);
+    if (remainingCents <= 0) continue;
+
+    const list = openInvoicesByCard.get(inv.creditCardId) ?? [];
+    list.push(inv);
+    openInvoicesByCard.set(inv.creditCardId, list);
+
+    const reservedCents = Math.min(Number(inv.reservedCents), remainingCents);
+    const uncoveredCents = Math.max(0, remainingCents - reservedCents);
+    const coverageStatus = calculateCoverageStatus(remainingCents, reservedCents);
+    const overdue = inv.dueDate < todayIsoDate;
+    const label = `Fatura ${inv.cardName} (${inv.billingMonth})`;
+
+    if (inv.dueDate >= monthStartDate && inv.dueDate <= monthEndDate && scope !== 'business') {
+      monthOpenInvoicesExpenseCents += remainingCents;
+    }
+
+    if (inv.dueDate <= horizonEndDate) {
+      liquidityExpenses.push({
+        id: inv.id,
+        label,
+        dueDate: inv.dueDate,
+        amountCents: remainingCents,
+        reservedCents,
+      });
+
+      if (inv.dueDate <= todayIsoDate) {
+        todayPendingItems.push({
+          id: inv.id,
+          itemType: 'invoice',
+          invoiceId: inv.id,
+          kind: 'expense',
+          direction: 'out',
+          scope: 'personal',
+          description: label,
+          amountCents: remainingCents,
+          dueDate: inv.dueDate,
+          isOverdue: overdue,
+          accountId: null,
+          accountName: inv.cardName,
+          categoryId: null,
+          categoryName: 'Cartao de credito',
+          reservedCents,
+          uncoveredCents,
+          coverageStatus,
+          version: Number(inv.version),
+        });
+      }
+
+      if (scope === 'all' || scope === 'personal') {
+        radarItems.push({
+          id: inv.id,
+          itemType: 'invoice',
+          invoiceId: inv.id,
+          kind: 'expense',
+          scope: 'personal',
+          description: label,
+          amountCents: remainingCents,
+          dueDate: inv.dueDate,
+          isOverdue: overdue,
+          accountId: null,
+          accountName: inv.cardName,
+          categoryId: null,
+          categoryName: 'Cartao de credito',
+          coverageStatus,
+          reservedCents,
+          uncoveredCents,
+          version: Number(inv.version),
+        });
+      }
+    }
+  }
+
+  todayPendingItems.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+  radarItems.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+
+  // Wallet de Cartoes ordenada pelo proximo vencimento (BR-013)
+  const walletCardsUnsorted: WalletCardSummaryDto[] = activeCardRows.map((card) => {
+    const cardOpenInvoices = openInvoicesByCard.get(card.id) ?? [];
+    const usedLimitCents = cardOpenInvoices.reduce(
+      (sum, inv) => sum + Number(inv.remainingCents),
+      0,
+    );
+    const limitCents = Number(card.limitCents);
+    const availableLimitCents = limitCents - usedLimitCents;
+
+    const nextInv = cardOpenInvoices[0];
+    if (nextInv) {
+      const currentInvoiceCents = Number(nextInv.remainingCents);
+      const reservedCents = Math.min(Number(nextInv.reservedCents), currentInvoiceCents);
+      const uncoveredCents = Math.max(0, currentInvoiceCents - reservedCents);
+      const invoiceStatus = deriveInvoiceStatus({
+        netTotalCents: Number(nextInv.netTotalCents),
+        paidTotalCents: Number(nextInv.paidTotalCents),
+        closingDate: nextInv.closingDate,
+        todayIsoDate,
+        hasItems: true,
+      });
+
+      return {
+        cardId: card.id,
+        name: card.name,
+        invoiceId: nextInv.id,
+        billingMonth: nextInv.billingMonth,
+        currentInvoiceCents,
+        closingDate: nextInv.closingDate,
+        dueDate: nextInv.dueDate,
+        usedLimitCents,
+        availableLimitCents,
+        limitCents,
+        invoiceStatus,
+        reservedCents,
+        uncoveredCents,
+        coverageStatus: calculateCoverageStatus(currentInvoiceCents, reservedCents),
+      };
+    }
+
+    const cycle = resolveInvoiceCycleForPurchaseDate(
+      todayIsoDate,
+      Number(card.closingDay),
+      Number(card.dueDay),
+    );
+    return {
+      cardId: card.id,
+      name: card.name,
+      invoiceId: null,
+      billingMonth: cycle.billingMonth,
+      currentInvoiceCents: 0,
+      closingDate: cycle.closingDate,
+      dueDate: cycle.dueDate,
+      usedLimitCents,
+      availableLimitCents,
+      limitCents,
+      invoiceStatus: 'open',
+      reservedCents: 0,
+      uncoveredCents: 0,
+      coverageStatus: 'unreserved',
+    };
+  });
+
+  const walletCards = sortWalletCardsByNextDue(walletCardsUnsorted);
+
   const overdueCount = todayPendingItems.filter((item) => item.isOverdue).length;
 
   const freeToSpend = calculateFreeToSpend({
@@ -458,7 +716,10 @@ export async function getDashboardOverview(
       : null;
 
   const plannedIncomeCents = consolidatedIncomeCents + Number(monthPendingSummary.incomeCents);
-  const plannedExpenseCents = consolidatedExpenseCents + Number(monthPendingSummary.expenseCents);
+  const plannedExpenseCents =
+    consolidatedExpenseCents +
+    Number(monthPendingSummary.expenseCents) +
+    monthOpenInvoicesExpenseCents;
   const plannedBalanceCents = plannedIncomeCents - plannedExpenseCents;
 
   // 3. Categorias (Despesas e Entradas) filtradas por scope
@@ -476,7 +737,7 @@ export async function getDashboardOverview(
       items: todayPendingItems,
     },
     freeToSpend,
-    walletCards: [],
+    walletCards,
     monthlySummary: {
       consolidated: {
         incomeCents: consolidatedIncomeCents,

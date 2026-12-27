@@ -34,6 +34,8 @@ export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
 
 export const todayPendingItemSchema = z.object({
   id: z.string().uuid(),
+  itemType: z.enum(['transaction', 'invoice']).optional(),
+  invoiceId: z.string().uuid().nullable().optional(),
   kind: z.enum(['income', 'expense', 'refund']),
   direction: z.enum(TRANSACTION_DIRECTIONS),
   scope: z.enum(TRANSACTION_SCOPES),
@@ -81,12 +83,18 @@ export type FreeToSpendDto = z.infer<typeof freeToSpendSchema>;
 export const walletCardSummarySchema = z.object({
   cardId: z.string().uuid(),
   name: z.string().min(1),
+  invoiceId: z.string().uuid().nullable().optional(),
+  billingMonth: yearMonthSchema.optional(),
   currentInvoiceCents: nonNegativeCentsSchema,
   closingDate: isoDateSchema,
   dueDate: isoDateSchema,
+  usedLimitCents: nonNegativeCentsSchema.optional(),
   availableLimitCents: signedCentsSchema,
   limitCents: nonNegativeCentsSchema,
   invoiceStatus: z.enum(['open', 'closed', 'partially_paid', 'paid']),
+  reservedCents: nonNegativeCentsSchema.optional(),
+  uncoveredCents: nonNegativeCentsSchema.optional(),
+  coverageStatus: z.enum(COVERAGE_STATUSES).optional(),
 });
 
 export type WalletCardSummaryDto = z.infer<typeof walletCardSummarySchema>;
@@ -149,6 +157,8 @@ export type DashboardEvolutionPointDto = z.infer<typeof dashboardEvolutionPointS
 
 export const radarItemSchema = z.object({
   id: z.string().uuid(),
+  itemType: z.enum(['transaction', 'invoice']).optional(),
+  invoiceId: z.string().uuid().nullable().optional(),
   kind: z.literal('expense'),
   scope: z.enum(TRANSACTION_SCOPES),
   description: z.string().min(1),

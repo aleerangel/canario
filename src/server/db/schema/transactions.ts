@@ -11,9 +11,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts';
 import { users } from './auth';
+import { creditCardInvoices, creditCards, invoicePayments } from './cards';
 import { categories } from './categories';
 import {
   transactionDirectionEnum,
@@ -41,8 +43,8 @@ export const transactions = pgTable(
     paidAt: timestamp('paid_at', { withTimezone: true }),
     paidDate: date('paid_date'),
     accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'restrict' }),
-    creditCardId: uuid('credit_card_id'),
-    invoiceId: uuid('invoice_id'),
+    creditCardId: uuid('credit_card_id').references(() => creditCards.id, { onDelete: 'restrict' }),
+    invoiceId: uuid('invoice_id').references(() => creditCardInvoices.id, { onDelete: 'restrict' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
     transferGroupId: uuid('transfer_group_id'),
     installmentGroupId: uuid('installment_group_id'),
@@ -52,7 +54,10 @@ export const transactions = pgTable(
     recurrenceOccurrenceDate: date('recurrence_occurrence_date'),
     saleId: uuid('sale_id'),
     saleAmortizationId: uuid('sale_amortization_id'),
-    invoicePaymentId: uuid('invoice_payment_id'),
+    invoicePaymentId: uuid('invoice_payment_id').references(
+      (): AnyPgColumn => invoicePayments.id,
+      { onDelete: 'set null' },
+    ),
     version: integer('version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

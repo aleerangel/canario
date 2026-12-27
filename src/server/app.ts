@@ -3,6 +3,12 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z, ZodError } from 'zod';
 import { sanitizeReturnToPath } from '../domain/auth';
+import {
+  createCreditCardSchema,
+  createInvoicePaymentSchema,
+  listCardInvoicesQuerySchema,
+  updateCreditCardSchema,
+} from '../domain/contracts/cards';
 import { createCategorySchema, listCategoriesQuerySchema } from '../domain/contracts/categories';
 import { dashboardQuerySchema } from '../domain/contracts/dashboard';
 import { updatePreferencesSchema } from '../domain/contracts/me';
@@ -43,6 +49,15 @@ import {
 import { createDatabase, type Database } from './db/client';
 import { isSecureOrigin, resolveServerEnv, type ServerEnv } from './env';
 import { requireAuth, requireIdempotencyKey, type HonoAppEnv } from './middleware/auth';
+import {
+  createCard,
+  deleteCard,
+  getInvoiceDetail,
+  listCardInvoices,
+  listCards,
+  payInvoice,
+  updateCard,
+} from './modules/cards/service';
 import { createCategory, listCategories } from './modules/categories/service';
 import { getDashboardOverview } from './modules/dashboard/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
@@ -413,6 +428,58 @@ export function createApp(options: CreateAppOptions = {}) {
         idempotencyKey,
         query.expectedVersion,
       );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    // ---- MOD-004: Cartoes de Credito, Faturas e Pagamentos ----
+    .get('/api/v1/cards', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const payload = await listCards(db, user.id);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/cards', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createCreditCardSchema.parse(await parseJsonBody(c));
+      const result = await createCard(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/cards/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const cardId = parseUuidParam(c.req.param('id'), 'cardId');
+      const parsed = updateCreditCardSchema.parse(await parseJsonBody(c));
+      const result = await updateCard(db, user.id, cardId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/cards/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const cardId = parseUuidParam(c.req.param('id'), 'cardId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteCard(
+        db,
+        user.id,
+        cardId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/cards/:id/invoices', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const cardId = parseUuidParam(c.req.param('id'), 'cardId');
+      const query = listCardInvoicesQuerySchema.parse(c.req.query());
+      const payload = await listCardInvoices(db, user.id, cardId, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/invoices/:id', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const invoiceId = parseUuidParam(c.req.param('id'), 'invoiceId');
+      const payload = await getInvoiceDetail(db, user.id, invoiceId);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/invoices/:id/payments', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const invoiceId = parseUuidParam(c.req.param('id'), 'invoiceId');
+      const parsed = createInvoicePaymentSchema.parse(await parseJsonBody(c));
+      const result = await payInvoice(db, user.id, invoiceId, idempotencyKey, parsed);
       return c.json(result.body, result.status as ContentfulStatusCode);
     })
     // ---- MOD-002: Livro-Razao, Extrato e Acoes em Lote ----

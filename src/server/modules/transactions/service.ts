@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { resolveInstallmentInvoiceCycles } from '../../../domain/cards';
 import {
   decodeTransactionCursor,
   encodeTransactionCursor,
@@ -46,6 +47,12 @@ import {
   lockAccountsForUpdate,
   toTransactionDto,
 } from '../wallet/pocket-helpers';
+import {
+  getOrCreateInvoiceForCycle,
+  lockCreditCardForUpdate,
+  lockInvoiceForUpdate,
+  recalculateAndSyncInvoiceState,
+} from '../cards/invoice-helpers';
 
 export interface ListTransactionsResponse {
   transactions: TransactionDto[];
@@ -105,6 +112,14 @@ export async function listTransactions(
 
   if (query.accountId) {
     conditions.push(eq(transactions.accountId, query.accountId));
+  }
+
+  if (query.creditCardId) {
+    conditions.push(eq(transactions.creditCardId, query.creditCardId));
+  }
+
+  if (query.invoiceId) {
+    conditions.push(eq(transactions.invoiceId, query.invoiceId));
   }
 
   if (query.categoryId) {
@@ -224,7 +239,82 @@ export async function createTransaction(
       now,
     },
     async (tx) => {
-      const account = await lockAccountForUpdate(tx, userId, input.accountId, 'accountId');
+      await assertCategoryOwnership(tx, userId, input.categoryId);
+      const direction = resolveDirectionForKind(input.kind);
+      const todayIsoDate = getTodayInSaoPaulo(now);
+
+      // Fluxo de lancamento em Cartao de Credito (a vista, parcelado ou estorno — BR-008)
+      if (input.creditCardId) {
+        const card = await lockCreditCardForUpdate(tx, userId, input.creditCardId, 'creditCardId');
+        if (card.archivedAt) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Nao e possivel lancar em um cartao arquivado. Nenhum dado foi alterado.',
+            stateMutated: false,
+            details: { fieldErrors: { creditCardId: ['Cartao arquivado.'] } },
+          });
+        }
+
+        const installmentTotal = input.installmentTotal;
+        const installmentAmounts = splitInstallmentsCents(input.amountCents, installmentTotal);
+        const cycles = resolveInstallmentInvoiceCycles(
+          input.dueDate,
+          card.closingDay,
+          card.dueDay,
+          installmentTotal,
+        );
+        const installmentGroupId = installmentTotal > 1 ? crypto.randomUUID() : null;
+
+        const insertedRows: TransactionRow[] = [];
+        for (let idx = 0; idx < installmentTotal; idx += 1) {
+          const cycle = cycles[idx]!;
+          const invoice = await getOrCreateInvoiceForCycle(tx, userId, card, cycle, now);
+
+          const [inserted] = await tx
+            .insert(transactions)
+            .values({
+              userId,
+              kind: input.kind,
+              direction,
+              scope: input.scope,
+              status: 'pending',
+              amountCents: installmentAmounts[idx]!,
+              description:
+                installmentTotal > 1
+                  ? `${input.description} (${idx + 1}/${installmentTotal})`
+                  : input.description,
+              notes: input.notes ?? null,
+              dueDate: invoice.dueDate,
+              paidDate: null,
+              paidAt: null,
+              accountId: null,
+              creditCardId: card.id,
+              invoiceId: invoice.id,
+              categoryId: input.categoryId ?? null,
+              installmentGroupId,
+              installmentNumber: installmentTotal > 1 ? idx + 1 : null,
+              installmentTotal: installmentTotal > 1 ? installmentTotal : null,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .returning();
+
+          insertedRows.push(inserted!);
+          await recalculateAndSyncInvoiceState(tx, userId, invoice, todayIsoDate, now);
+        }
+
+        const dtos = insertedRows.map((row) => toTransactionDto(row, 0));
+        return {
+          status: 201,
+          body: {
+            transaction: dtos[0]!,
+            transactions: dtos,
+          },
+        };
+      }
+
+      const account = await lockAccountForUpdate(tx, userId, input.accountId!, 'accountId');
       if (account.archivedAt) {
         throw new AppError({
           code: 'VALIDATION_ERROR',
@@ -233,10 +323,6 @@ export async function createTransaction(
           details: { fieldErrors: { accountId: ['Conta arquivada.'] } },
         });
       }
-
-      await assertCategoryOwnership(tx, userId, input.categoryId);
-
-      const direction = resolveDirectionForKind(input.kind);
 
       if (input.status === 'paid' && direction === 'out') {
         await assertPocketCanCoverDebit(
@@ -519,6 +605,16 @@ export async function updateTransaction(
         await assertCategoryOwnership(tx, userId, input.categoryId);
       }
 
+      if (existing.creditCardId !== null && input.accountId !== undefined) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message:
+            'Lancamentos de cartao de credito nao podem ser movidos para conta bancaria diretamente. Nenhum dado foi alterado.',
+          stateMutated: false,
+          details: { fieldErrors: { accountId: ['Lancamento pertence a um cartao de credito.'] } },
+        });
+      }
+
       const targetAccountId = input.accountId ?? existing.accountId;
       const newAmountCents = input.amountCents ?? existing.amountCents;
 
@@ -607,7 +703,17 @@ export async function updateTransaction(
       let reservedTotal = 0;
       let releasedReservationCents = 0;
 
-      if (updated!.status === 'pending' && updated!.kind === 'expense') {
+      if (updated!.invoiceId) {
+        const invoice = await lockInvoiceForUpdate(tx, userId, updated!.invoiceId, 'invoiceId');
+        const synced = await recalculateAndSyncInvoiceState(
+          tx,
+          userId,
+          invoice,
+          getTodayInSaoPaulo(now),
+          now,
+        );
+        releasedReservationCents = synced.releasedReservationCents;
+      } else if (updated!.status === 'pending' && updated!.kind === 'expense') {
         const rebalanced = await rebalanceReservationsForTransaction(
           tx,
           userId,
@@ -734,10 +840,20 @@ export async function deleteTransaction(
         }
       }
 
+      const affectedInvoiceIds = [
+        ...new Set(targets.map((t) => t.invoiceId).filter((id): id is string => id !== null)),
+      ];
+
       const deletedIds = targets.map((t) => t.id);
       await tx
         .delete(transactions)
         .where(and(eq(transactions.userId, userId), inArray(transactions.id, deletedIds)));
+
+      const todayIsoDate = getTodayInSaoPaulo(now);
+      for (const invId of affectedInvoiceIds) {
+        const invoice = await lockInvoiceForUpdate(tx, userId, invId, 'invoiceId');
+        await recalculateAndSyncInvoiceState(tx, userId, invoice, todayIsoDate, now);
+      }
 
       return {
         status: 200,
@@ -758,6 +874,20 @@ async function settleSingleTransactionInTx(
   },
 ): Promise<SettleTransactionResponse> {
   const { userId, existing, now } = params;
+
+  if (existing.creditCardId !== null && existing.invoiceId !== null) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message:
+        'Lancamentos de cartao de credito devem ser quitados pelo pagamento da fatura. Nenhum saldo foi alterado.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          invoiceId: ['Use o pagamento de fatura para quitar itens do cartao.'],
+        },
+      },
+    });
+  }
 
   if (existing.status !== 'pending') {
     throw new AppError({

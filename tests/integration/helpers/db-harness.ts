@@ -7,9 +7,12 @@ import type { Database } from '../../../src/server/db/client';
 import {
   accounts,
   categories,
+  creditCardInvoices,
+  creditCards,
   economicIndicators,
   expenseReservations,
   idempotencyKeys,
+  invoicePayments,
   sessions,
   transactions,
   users,
@@ -47,7 +50,10 @@ export async function acquireIntegrationDbLock(
 
 export async function resetDatabase(db: Database): Promise<void> {
   await db.delete(expenseReservations);
+  await db.delete(invoicePayments);
   await db.delete(transactions);
+  await db.delete(creditCardInvoices);
+  await db.delete(creditCards);
   await db.delete(categories);
   await db.delete(accounts);
   await db.delete(economicIndicators);

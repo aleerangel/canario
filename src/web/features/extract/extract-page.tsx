@@ -11,6 +11,7 @@ import {
   Card,
   Checkbox,
   CloseIcon,
+  CreditCardIcon,
   ExtractIcon,
   FilePdfIcon,
   FilterIcon,
@@ -32,6 +33,7 @@ import {
   type ListRowValueTone,
 } from '@web/components/ui';
 import { useMeQuery } from '@web/features/auth/use-session';
+import { useCardsQuery } from '@web/features/cards/use-cards';
 import {
   useBatchTransactionsMutation,
   useTransactionsInfiniteQuery,
@@ -90,6 +92,12 @@ function getTransactionIcon(tx: TransactionDto): {
   if (tx.kind === 'transfer' || tx.kind === 'balance_adjustment') {
     return {
       icon: <TransferIcon size={17} />,
+      tone: 'neutral',
+    };
+  }
+  if (tx.creditCardId) {
+    return {
+      icon: <CreditCardIcon size={17} />,
       tone: 'neutral',
     };
   }
@@ -195,6 +203,7 @@ export function ExtractPage() {
   });
 
   const accountsQuery = useAccountsQuery();
+  const cardsQuery = useCardsQuery();
   const categoriesQuery = useCategoriesQuery();
   const batchMutation = useBatchTransactionsMutation();
   const batchGuard = useSubmissionGuard();
@@ -202,6 +211,10 @@ export function ExtractPage() {
   const accounts = useMemo(
     () => accountsQuery.data?.accounts ?? [],
     [accountsQuery.data],
+  );
+  const cards = useMemo(
+    () => cardsQuery.data?.cards ?? [],
+    [cardsQuery.data],
   );
   const categories = useMemo(
     () => categoriesQuery.data?.categories ?? [],
@@ -220,6 +233,14 @@ export function ExtractPage() {
     }
     return map;
   }, [accounts]);
+
+  const cardNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const card of cards) {
+      map.set(card.id, card.name);
+    }
+    return map;
+  }, [cards]);
 
   const categoryNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -734,7 +755,9 @@ export function ExtractPage() {
                       const { status, badge, valueTone } = getRowVisualState(tx, todayIso);
                       const accountName = tx.accountId
                         ? (accountNames.get(tx.accountId) ?? 'Conta')
-                        : 'Cartão';
+                        : tx.creditCardId
+                          ? (cardNames.get(tx.creditCardId) ?? 'Cartão')
+                          : 'Cartão';
                       const categoryName = tx.categoryId
                         ? categoryNames.get(tx.categoryId)
                         : null;
@@ -752,7 +775,8 @@ export function ExtractPage() {
                       const formattedAmount = `${signedPrefix}${formatCentsToBRL(tx.amountCents)}`;
 
                       const isSelected = selectedIds.has(tx.id);
-                      const canSelect = selectPendingMode && tx.status === 'pending';
+                      const canSelect =
+                        selectPendingMode && tx.status === 'pending' && !tx.creditCardId;
 
                       return (
                         <ListRow
@@ -947,6 +971,7 @@ export function ExtractPage() {
         initialKind={txSheetKind}
         transaction={editingTx}
         accounts={accounts}
+        cards={cards}
         categories={categories}
         commercialEnabled={commercialEnabled}
         onRequestReserve={handleRequestReserve}

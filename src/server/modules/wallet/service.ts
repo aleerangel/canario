@@ -57,12 +57,17 @@ import {
 import {
   assertPocketCanCoverDebit,
   getAccountCurrentBalanceCents,
+  getInvoiceReservedTotalCents,
   getPocketTotalReservedCents,
   getTransactionReservedTotalCents,
   lockAccountForUpdate,
   lockAccountsForUpdate,
   toTransactionDto,
 } from './pocket-helpers';
+import {
+  computeInvoiceFinancialsInExecutor,
+  lockInvoiceForUpdate,
+} from '../cards/invoice-helpers';
 
 export interface WalletEvolutionPoint {
   month: string;
@@ -1105,10 +1110,123 @@ export async function createReservation(
         });
       }
 
+      if (input.invoiceId) {
+        const invoice = await lockInvoiceForUpdate(tx, userId, input.invoiceId, 'invoiceId');
+        const todayIsoDate = getTodayInSaoPaulo(now);
+        const financials = await computeInvoiceFinancialsInExecutor(
+          tx,
+          userId,
+          invoice,
+          todayIsoDate,
+        );
+
+        if (financials.remainingCents <= 0) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message:
+              'Somente faturas com saldo em aberto podem receber reserva em Caixinha de Contas. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                invoiceId: ['Fatura ja esta quitada ou zerada.'],
+              },
+            },
+          });
+        }
+
+        const existingPair = await tx
+          .select()
+          .from(expenseReservations)
+          .where(
+            and(
+              eq(expenseReservations.userId, userId),
+              eq(expenseReservations.billsPocketAccountId, pocket.id),
+              eq(expenseReservations.invoiceId, invoice.id),
+            ),
+          )
+          .limit(1);
+
+        if (existingPair.length > 0) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message:
+              'Ja existe uma reserva desta caixinha para esta fatura. Atualize a reserva existente. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                invoiceId: ['Ja existe reserva desta caixinha para esta fatura.'],
+              },
+            },
+          });
+        }
+
+        const currentReservedOnInvoice = await getInvoiceReservedTotalCents(tx, userId, invoice.id);
+        if (currentReservedOnInvoice + input.reservedAmountCents > financials.remainingCents) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message:
+              'O valor reservado excede o saldo em aberto da fatura. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                reservedAmountCents: ['Reserva excede o saldo em aberto da fatura.'],
+              },
+              remainingUncoveredCents: Math.max(
+                0,
+                financials.remainingCents - currentReservedOnInvoice,
+              ),
+            },
+          });
+        }
+
+        const currentBalanceCents = await getAccountCurrentBalanceCents(tx, userId, pocket);
+        const totalReservedInPocket = await getPocketTotalReservedCents(tx, userId, pocket.id);
+
+        assertPocketFreeBalanceAvailable({
+          currentBalanceCents,
+          totalReservedCents: totalReservedInPocket,
+          requestedCents: input.reservedAmountCents,
+          actionLabel: 'reservar fatura de cartao',
+        });
+
+        const [inserted] = await tx
+          .insert(expenseReservations)
+          .values({
+            userId,
+            billsPocketAccountId: pocket.id,
+            transactionId: null,
+            invoiceId: invoice.id,
+            reservedAmountCents: input.reservedAmountCents,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+
+        const newInvoiceReservedTotal = currentReservedOnInvoice + input.reservedAmountCents;
+        const newPocketFreeBalance = calculatePocketFreeBalanceCents(
+          currentBalanceCents,
+          totalReservedInPocket + input.reservedAmountCents,
+        );
+
+        return {
+          status: 201,
+          body: {
+            reservation: toReservationDto(inserted!),
+            transactionCoverageStatus: calculateCoverageStatus(
+              financials.remainingCents,
+              newInvoiceReservedTotal,
+            ),
+            transactionReservedTotalCents: newInvoiceReservedTotal,
+            pocketFreeBalanceCents: newPocketFreeBalance,
+          },
+        };
+      }
+
       const txRows = await tx
         .select()
         .from(transactions)
-        .where(and(eq(transactions.id, input.transactionId), eq(transactions.userId, userId)))
+        .where(and(eq(transactions.id, input.transactionId!), eq(transactions.userId, userId)))
         .for('update')
         .limit(1);
 
@@ -1273,36 +1391,57 @@ export async function updateReservation(
         'billsPocketAccountId',
       );
 
-      const txRows = existing.transactionId
-        ? await tx
-            .select()
-            .from(transactions)
-            .where(and(eq(transactions.id, existing.transactionId), eq(transactions.userId, userId)))
-            .for('update')
-            .limit(1)
-        : [];
-      const targetTx = txRows[0];
-      if (!targetTx) {
-        throw new AppError({
-          code: 'VALIDATION_ERROR',
-          message: 'Lancamento vinculado a reserva nao encontrado.',
-          stateMutated: false,
-        });
+      let targetAmountCents = 0;
+      let currentReservedOnTarget = 0;
+
+      if (existing.invoiceId) {
+        const invoice = await lockInvoiceForUpdate(tx, userId, existing.invoiceId, 'invoiceId');
+        const financials = await computeInvoiceFinancialsInExecutor(
+          tx,
+          userId,
+          invoice,
+          getTodayInSaoPaulo(now),
+        );
+        targetAmountCents = financials.remainingCents;
+        currentReservedOnTarget = await getInvoiceReservedTotalCents(tx, userId, invoice.id);
+      } else {
+        const txRows = existing.transactionId
+          ? await tx
+              .select()
+              .from(transactions)
+              .where(and(eq(transactions.id, existing.transactionId), eq(transactions.userId, userId)))
+              .for('update')
+              .limit(1)
+          : [];
+        const targetTx = txRows[0];
+        if (!targetTx) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Lancamento vinculado a reserva nao encontrado.',
+            stateMutated: false,
+          });
+        }
+        targetAmountCents = targetTx.amountCents;
+        currentReservedOnTarget = await getTransactionReservedTotalCents(tx, userId, targetTx.id);
       }
 
       const deltaCents = input.reservedAmountCents - existing.reservedAmountCents;
-      const currentReservedOnTx = await getTransactionReservedTotalCents(tx, userId, targetTx.id);
-      const newTransactionReservedTotal = currentReservedOnTx + deltaCents;
+      const newTransactionReservedTotal = currentReservedOnTarget + deltaCents;
 
-      if (newTransactionReservedTotal > targetTx.amountCents) {
+      if (newTransactionReservedTotal > targetAmountCents) {
         throw new AppError({
           code: 'VALIDATION_ERROR',
-          message:
-            'O valor reservado excede o valor pendente da despesa. Nenhum saldo foi alterado.',
+          message: existing.invoiceId
+            ? 'O valor reservado excede o saldo em aberto da fatura. Nenhum saldo foi alterado.'
+            : 'O valor reservado excede o valor pendente da despesa. Nenhum saldo foi alterado.',
           stateMutated: false,
           details: {
             fieldErrors: {
-              reservedAmountCents: ['Reserva excede o valor total da despesa.'],
+              reservedAmountCents: [
+                existing.invoiceId
+                  ? 'Reserva excede o saldo em aberto da fatura.'
+                  : 'Reserva excede o valor total da despesa.',
+              ],
             },
           },
         });
@@ -1345,7 +1484,7 @@ export async function updateReservation(
         body: {
           reservation: toReservationDto(updated!),
           transactionCoverageStatus: calculateCoverageStatus(
-            targetTx.amountCents,
+            targetAmountCents,
             newTransactionReservedTotal,
           ),
           transactionReservedTotalCents: newTransactionReservedTotal,

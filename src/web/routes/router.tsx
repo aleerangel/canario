@@ -32,6 +32,7 @@ import {
   TransactionSheet,
   type TransactionFormKind,
 } from '@web/features/transactions/transaction-sheet';
+import { useCardsQuery } from '@web/features/cards/use-cards';
 import {
   useAccountsQuery,
   useCategoriesQuery,
@@ -58,15 +59,16 @@ const WalletPage = lazy(() =>
   })),
 );
 
+const CardsPage = lazy(() =>
+  import('@web/features/cards/cards-page').then((m) => ({
+    default: m.CardsPage,
+  })),
+);
+
 export interface LoginSearchParams {
   error?: string;
   returnTo?: string;
 }
-
-const WALLET_SUB_TABS: SubTabLink[] = [
-  { path: '/carteira', label: 'Contas & Caixinhas' },
-  { path: '/carteira/cartoes', label: 'Cartões & Faturas' },
-];
 
 const COMMERCIAL_SUB_TABS: SubTabLink[] = [
   { path: '/comercial', label: 'Raio-X' },
@@ -164,6 +166,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
 
       const meQuery = useMeQuery();
       const accountsQuery = useAccountsQuery({ enabled: globalTxOpen });
+      const cardsQuery = useCardsQuery({ enabled: globalTxOpen });
       const categoriesQuery = useCategoriesQuery({ enabled: globalTxOpen });
       const redirectedRef = useRef(false);
 
@@ -274,6 +277,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
             onOpenChange={setGlobalTxOpen}
             initialKind={globalTxKind}
             accounts={accountsQuery.data?.accounts ?? []}
+            cards={cardsQuery.data?.cards ?? []}
             categories={categoriesQuery.data?.categories ?? []}
             commercialEnabled={user.businessModeEnabled}
           />
@@ -357,18 +361,17 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function CarteiraCartoesRouteComponent() {
       const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Cartões"
-          subtitle="Wallet de cartões, faturas por competência e pagamentos parciais."
-          currentPath="/carteira/cartoes"
-          icon="cards"
-          subTabs={WALLET_SUB_TABS}
-          onNavigate={go}
-          emptyTitle="Nenhum cartão cadastrado"
-          emptyDescription="Acompanhe limites disponíveis, faturas fechadas e reservas sem perder o controle das parcelas."
-          emptyActionLabel="Voltar para Carteira"
-          onEmptyAction={() => go('/carteira')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="card" className="h-56 w-full" />
+              <Skeleton rounded="card" className="h-64 w-full" />
+            </div>
+          }
+        >
+          <CardsPage onNavigate={go} />
+        </Suspense>
       );
     },
   });
