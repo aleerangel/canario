@@ -27,7 +27,6 @@ last_updated: 2026-12-26
 | **Caixinha de Reserva de Emergência** | Conta dedicada exclusivamente ao colchão de segurança financeira (`emergency_reserve`), com rendimento em % do CDI e meta optativa (valor-alvo ou referência de meses de custo de vida). Seu saldo é patrimônio protegido e nunca entra no Livre para Gastar. |
 | **Lançamento (Transação)** | Registro financeiro atômico tipado explicitamente por natureza (`income`, `expense`, `refund`, `transfer`, `balance_adjustment`, `yield`) e escopo (`personal` ou `business`), nunca dependendo de tags textuais em observações (`notes`). |
 | **Estorno / Reembolso (`refund`)** | Entrada de valor que reverte ou abate uma despesa (em conta corrente ou como crédito em fatura de cartão), reduzindo o total líquido da despesa/categoria sem inflar receitas nem Taxa de Economia. |
-| **Tag Livre (`Tag`)** | Rótulo estruturado transversal a categorias (ex.: `#casamento`, `#viagem`), associável N:N a lançamentos para filtragem e totalização independente da categoria. |
 | **Reserva de Despesa** | Alocação explícita de parte ou totalidade do saldo de uma *Caixinha de Contas* para cobrir uma despesa futura ou fatura de cartão, sem marcá-la como paga. |
 | **Livre para Gastar** | Maior valor que pode ser gasto hoje sem deixar o saldo operacional negativo em nenhum ponto futuro da linha do tempo de receitas confiáveis e despesas previstas. |
 | **Consolidado vs. Previsto** | **Consolidado** considera apenas movimentações efetivamente pagas/recebidas (`paid_at`) no período; **Previsto** soma o consolidado aos lançamentos pendentes do período (`due_date`). |
@@ -45,30 +44,28 @@ last_updated: 2026-12-26
    - `kind`: `income` | `expense` | `refund` | `transfer` | `balance_adjustment` | `yield`.
    - `scope`: `personal` | `business` (obrigatório e explícito).
    - `status`: `pending` | `paid` (com `paid_at` obrigatório quando `paid`).
-   - Relacionamentos estruturais opcionais: `account_id`, `transfer_group_id`, `category_id`, `credit_card_id`, `invoice_id`, `recurrence_id`, `installment_group_id`, `sale_id`, `sale_amortization_id`, `tags` (N:N).
-3. **`Tag` (Tag Livre):**
-   - Entidade estruturada (`name`, `slug` único por titular) vinculada N:N a `Transaction`.
-4. **`ExpenseReservation` (Reserva em Caixinha de Contas):**
+   - Relacionamentos estruturais opcionais: `account_id`, `transfer_group_id`, `category_id`, `credit_card_id`, `invoice_id`, `recurrence_id`, `installment_group_id`, `sale_id`, `sale_amortization_id`.
+3. **`ExpenseReservation` (Reserva em Caixinha de Contas):**
    - Vincula uma `bills_pocket` a uma despesa pendente (ou fatura de cartão) com `reserved_amount > 0`.
    - Estado derivado na despesa/fatura: `unreserved` (`0`), `partially_reserved` (`0 < reserved < total`), `reserved` (`reserved = total`).
-5. **`CreditCard`, `CreditCardInvoice` e `InvoicePayment` (Cartão, Fatura e Pagamento):**
+4. **`CreditCard`, `CreditCardInvoice` e `InvoicePayment` (Cartão, Fatura e Pagamento):**
    - Fatura como entidade/ciclo explícito (`YYYY-MM` + cartão), eliminando agrupamento frágil por igualdade de `due_date`.
    - Estados da fatura: `open` | `closed` | `partially_paid` | `paid`.
    - Suporte tanto a quitação de itens específicos quanto a **pagamento parcial genérico** vinculado estruturalmente à fatura (`InvoicePayment`).
-6. **`Recurrence` (Recorrência / Conta Fixa):**
+5. **`Recurrence` (Recorrência / Conta Fixa):**
    - `kind`: `income` | `expense`; `frequency`: `monthly` | `yearly`; `active`: booleano.
    - Para receitas recorrentes: `expected_day` e `pessimistic_day` + `allocation_rules` (regras em valor fixo ou `%`, apontando para caixinhas e/ou vinculadas a despesas recorrentes).
-7. **`Category` e `Budget` (Categoria, Teto de Despesa e Meta de Dinheiro Guardado):**
+6. **`Category` e `Budget` (Categoria, Teto de Despesa e Meta de Dinheiro Guardado):**
    - `Category` com `type`: `income` | `expense` | `both` e `scope`: `personal` | `business`.
    - `Budget`:
      - **Teto de Despesa** (por categoria ou escopo): em valor fixo (R\$) ou `%` da **Receita Mensal Prevista**;
      - **Meta de Dinheiro Guardado** (aportes em caixinhas de meta/reserva): em valor fixo (R\$) ou `%` da **Receita Mensal Prevista**;
      - Repete-se automaticamente todos os meses até ser editado pelo usuário.
-8. **`CatalogItem`, `Client`, `Sale` e `SaleAmortization` (Comercial Enxuto):**
+7. **`CatalogItem`, `Client`, `Sale` e `SaleAmortization` (Comercial Enxuto):**
    - `CatalogItem`: `name`, `item_type` (`product` | `service`), `default_price`, `active`.
    - `Client`: `name`, `phone` (opcional), `notes` (opcional), histórico completo de vendas e fiados.
    - `Sale`: `status` (`paid` | `partially_paid` | `pending`), `total_amount`, `paid_amount`, `remaining_amount`, `due_date` (quando fiado), lista de itens.
-9. **`NotificationPreference` e `Notification`:**
+8. **`NotificationPreference` e `Notification`:**
    - Preferências personalizáveis por tipo de alerta, antecedência em dias e canal (in-app e Web Push).
 
 ---

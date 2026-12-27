@@ -71,7 +71,6 @@ Mesmo com o PWA fechado no iPhone (instalado na Tela de Início), o usuário rec
 | Estornos e Reembolsos (Cartão de Crédito e Conta Corrente) | `1.0-core` | Abatem fatura ou categoria de despesa sem inflar receita nem Taxa de Economia. |
 | "Bater Saldo com o Banco" em Contas Operacionais | `1.0-core` | Informa saldo real do banco, exibe pendências abertas e permite ajuste atômico. |
 | Quitação Rápida / Ações em Lote no Extrato e Radar | `1.0-core` | Selecionar múltiplas pendências e quitar ou reservar em lote atomicamente. |
-| Tags Livres transversais a Categorias (ex.: `#casamento`, `#viagem`) | `1.0-core` | Entidade estruturada (nunca texto em `notes`), com filtro e totalização no extrato. |
 | Comercial Enxuto (Catálogo de produtos/serviços, Clientes com histórico, Vendas/Atendimentos, Fiados, Raio-X com Faturamento, Despesas e Lucro Comercial) | `1.0-core` | Top clientes e top itens por valor efetivamente recebido no caixa. |
 | Retrospectiva Mensal (*Monthly Wrapped* em formato *Wrapped*) | `1.0-core` | Conteúdo mínimo verificável em `REQ-013`, 100% consistente com os painéis. |
 | Notificações In-App + Web Push (PWA/iOS) com lembretes personalizáveis | `1.0-core` | Foco especial em alertas de despesas futuras e vencimentos. |
@@ -88,6 +87,7 @@ Mesmo com o PWA fechado no iPhone (instalado na Tela de Início), o usuário rec
 | Links/Templates de WhatsApp e configuração de Chave Pix de cobrança | `discarded` | Removido no 1.0. |
 | Motor de 7 segmentos de negócio e presets de barbearia | `discarded` | Removido no 1.0. |
 | Pré-preenchimento automático de última conta/categoria ("lançamento inteligente") | `discarded` | Descartado pelo decisor. |
+| Tags livres transversais a categorias | `discarded` | Removido no 1.0 por decisão do decisor durante a validação do Bloco 3. |
 
 ---
 
@@ -98,7 +98,7 @@ Mesmo com o PWA fechado no iPhone (instalado na Tela de Início), o usuário rec
 | `AUD-DOM-005` | Dashboards (Geral e Negócio) | **Redesenhar (`1.0-core`)** | Unificar sob fórmula única; consolidado + previsto com filtro de escopo, card retrátil do dia, "Livre para Gastar" e visão comercial com lucro líquido. |
 | `AUD-DOM-006` | Contas, Caixinhas, Reserva e Rendimentos | **Evoluir (`1.0-core`)** | Reserva parcial/total para contas futuras; "bater saldo"; CDI automático líquido por prazo, média de aportes e meta com prazo. |
 | `AUD-DOM-007` | Cartões de Crédito e Faturas | **Manter e corrigir (`1.0-core`)** | Corrigir ciclo, pagamentos parciais (por item ou genérico), estornos e reserva de fatura em caixinha. |
-| `AUD-DOM-008` | Extrato de Transações + Exportação | **Evoluir e unificar (`1.0-core`)** | Fluxo único, filtros consistentes, estornos/reembolsos, tags livres, ações em lote, bloqueio de duplo clique e exportação PDF. |
+| `AUD-DOM-008` | Extrato de Transações + Exportação | **Evoluir e unificar (`1.0-core`)** | Fluxo único, filtros consistentes, estornos/reembolsos, ações em lote, bloqueio de duplo clique e exportação PDF. |
 | `AUD-DOM-009` | Recorrências (Contas Fixas) | **Evoluir (`1.0-core`)** | Projeção/materialização de 60 dias, regras de distribuição em entradas recorrentes e propagação segura apenas a pendentes. |
 | `AUD-DOM-010` | Categorias | **Manter e limpar (`1.0-core`)** | Remover recriação hardcoded de barbearia; suportar tetos de despesa e metas de dinheiro guardado. |
 | `AUD-DOM-011` | Catálogo de Produtos/Serviços e Estoque | **Simplificar (`1.0-core`)** | Manter apenas cadastro simples de produtos e serviços (nome, tipo, preço padrão); remover estoque e peças. |

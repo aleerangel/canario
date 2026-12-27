@@ -33,11 +33,11 @@ Para eliminar 100% das divergências entre Mobile e Desktop observadas no legado
 | `/carteira` | **Carteira** | Aba 3 (Barra Inferior) | Grupo *Finanças* (Item 3) | `REQ-005`, `REQ-006`, `REQ-007`, `REQ-015` |
 | `/carteira/cartoes` | **Cartões** | Sub-aba de *Carteira* + toque na *Wallet* do Painel | Grupo *Finanças* (Item 4) | `REQ-003`, `REQ-008` |
 | `/planejar` | **Planejar** | Aba 4 (Barra Inferior) | Grupo *Finanças* (Item 5) | `REQ-010`, `REQ-011` |
-| `/comercial` | **Comercial** | Atalho fixo no Cabeçalho + link no escopo *Comercial* do Painel | Grupo *Comercial* (Raio-X) | `REQ-013` |
+| `/comercial` | **Comercial** | Atalho **`Vendas`** (ícone loja) no Cabeçalho Mobile | Grupo *Comercial* (Raio-X) | `REQ-013` |
 | `/comercial/vendas` | **Vendas & Fiados** | Sub-aba de *Comercial* | Grupo *Comercial* | `REQ-012` |
 | `/comercial/clientes` | **Clientes** | Sub-aba de *Comercial* | Grupo *Comercial* | `REQ-012` |
 | `/comercial/catalogo` | **Catálogo** | Sub-aba de *Comercial* | Grupo *Comercial* | `REQ-012` |
-| `/retrospectiva` | **Retrospectiva** | Pílula no Cabeçalho do Painel | Pílula no Cabeçalho / *Finanças* | `REQ-013` |
+| `/retrospectiva` | **Retrospectiva** | Pílula no Cabeçalho do Painel *(apenas em meses anteriores fechados)* | Pílula no Cabeçalho *(apenas em meses anteriores fechados)* | `REQ-013` |
 | `/notificacoes` | **Notificações** | Ícone sino global no Cabeçalho | Ícone sino global no Cabeçalho | `REQ-014` |
 | `/configuracoes` | **Configurações** | Ícone/perfil no Cabeçalho | Rodapé da Sidebar (único local) | `REQ-001`, `REQ-002` |
 | `/entrar` | **Entrar** | Tela pública dedicada (Google OAuth) | Tela pública dedicada (Google OAuth) | `REQ-001` |
@@ -74,7 +74,7 @@ Para eliminar 100% das divergências entre Mobile e Desktop observadas no legado
 Todas as jornadas respeitam os **6 princípios de UX/UI (`DS-PRIN-001`)** e eliminam qualquer duplicação entre Mobile e Desktop (`AUD-UX-008`, `009`, `010`):
 
 ### `UX-FLOW-001` — Confirmação do Dia e Distribuição Inteligente de Salário (`PRD-001` Narrativa 1)
-1. Usuário abre `/painel` → vê no topo o card retrátil (`X hoje · Y atrasada`) exibindo título, data/status, **conta afetada**, valor e verbo explícito (`Pagar` ou `Receber`).
+1. Usuário abre `/painel` → vê no topo o card retrátil (**`N pendências`** no título e **`M atrasada(s)`** no subtítulo quando houver atraso) exibindo título, data/status, **conta afetada**, valor e verbo explícito (`Pagar` ou `Receber`).
 2. Toque em **`Receber`** no salário → feedback imediato (`≤ 50 ms`, botão travado contra duplo clique, `NFR-PERF-002`) → consolida a entrada no caixa (`paid_at`).
 3. Como a recorrência possui `allocation_rules` (`REQ-010`), abre automaticamente uma folha única de **Sugestão de Separação** listando as transferências e reservas propostas (ex.: *Reserva de Emergência*, *Casamento*, *Caixinha de Contas* vinculada à fatura e ao financiamento), permitindo ajustar valores e executar tudo em **1 confirmação atômica** (ou dispensar sem efeitos colaterais).
 
@@ -83,8 +83,8 @@ Todas as jornadas respeitam os **6 princípios de UX/UI (`DS-PRIN-001`)** e elim
 2. Em caso de gargalo futuro (`BR-005`), o valor exibe `R$ 0,00` em Coral, a curva cruza a linha tracejada e o badge superior informa a data e o déficit exato (ex.: `Déficit -R$ 340 · 01/Nov`). Toque no card abre o detalhamento cronológico dos eventos gargalo.
 
 ### `UX-FLOW-003` — Fluxo Único de Lançamento, Estorno e Quitação em Lote (`REQ-008`, `REQ-009`)
-1. Acionado pelo botão global `+` ou pelo botão de ação em `/extrato`, abre **o mesmo formulário unificado** em Mobile e Desktop (eliminando `AUD-UX-008`): seletor de tipo (`Despesa | Entrada | Estorno`), valor com input monetário mascarado, escopo (`Pessoal | Comercial`), conta/cartão, categoria (aceitando `both`), data, `#tags` livres e observação opcional.
-2. Em `/extrato` ou no *Radar*, tocar em **Selecionar** habilita checkboxes nas pendências e fixa uma barra inferior com contagem, soma total selecionada e dois botões explícitos: **`Quitar selecionadas`** e **`Reservar em caixinha`**.
+1. Acionado pelo botão global `+` ou pelo botão de ação em `/extrato`, abre **o mesmo formulário unificado** em Mobile e Desktop (eliminando `AUD-UX-008`): seletor de tipo (`Despesa | Entrada | Estorno | Transferência`), valor com input monetário de separador decimal fixo, escopo (`Pessoal | Comercial`), conta/cartão, categoria (aceitando `both`), data e campos secundários recolhidos (`+ Recorrência`, `+ Observação`).
+2. Em `/extrato`, tocar em **Selecionar pendentes** filtra automaticamente a lista para exibir **somente os pendentes**, habilita checkboxes e fixa uma barra inferior com contagem, soma total selecionada e dois botões explícitos: **`Reservar`** e **`Quitar lote`** (no *Radar*, o mesmo mecanismo atua sobre as pendências listadas).
 
 ### `UX-FLOW-004` — Gestão de Caixinhas, Reservas, "Bater Saldo" e CDI (`PRD-001` Narrativa 3)
 1. Em `/carteira`, as contas são organizadas por papel (`Contas Operacionais`, `Caixinha de Contas`, `Caixinhas de Meta` e `Reserva de Emergência`) + cabeçalho de **Patrimônio Total** e evolução mensal (`REQ-015`).

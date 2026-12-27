@@ -32,7 +32,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 | :--- | :--- | :--- |
 | **Primário** | Fundo `accent.interactive`, texto `text.on-accent` (`≥ 600`), raio `10px–11px` | CTA principal de formulário/diálogo (`Confirmar`, `Salvar`, `Quitar lote`). Máximo 1 por superfície visível. |
 | **Operacional de Linha** | Fundo `surface.elevated`, borda `border.strong`, texto `text.primary`, raio `8px` | Ações diretas em listas/pendências com verbo explícito (**`Pagar`**, **`Receber`**, **`Amortizar`**, **`Bater saldo`**). **Proibido usar `semantic.positive` em botão de pagar.** |
-| **Secundário / Fantasma** | Fundo transparente ou `surface.subtle`, borda `border.strong` (ou sem borda), texto `text.secondary` | Ações de apoio (`Cancelar`, `Selecionar`, `Ver faturas`, `+ Tag`, `+ Observação`). |
+| **Secundário / Fantasma** | Fundo transparente ou `surface.subtle`, borda `border.strong` (ou sem borda), texto `text.secondary` | Ações de apoio (`Cancelar`, `Selecionar`, `Ver faturas`, `+ Recorrência`, `+ Observação`). |
 | **Destrutivo** | Fundo `semantic.danger-soft` ou `semantic.danger`, texto contrastado `≥ 4.5:1` | Exclusão confirmada (`Excluir só esta`, `Excluir todas`) e revogação/encerramento irreversível. |
 | **FAB Global `+`** | Fundo `accent.interactive`, ícone vetorial `+` em `text.on-accent`, raio `14px`, área `≥ 44×44px` | Atalho global central da barra inferior mobile e botão fixo de ação rápida no desktop (`UX-IA-003`). |
 
@@ -54,16 +54,16 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
   - Todo campo possui `<label>` semanticamente associado (proibido depender apenas de `placeholder`, `NFR-UX-001`).
 - **Validação Inline e Expansão Sob Demanda:**
   - Erros aparecem imediatamente abaixo do campo afetado em `semantic.danger` com instrução acionável (ex.: bloqueio de saque acima do saldo livre em *Caixinha de Contas* com atalho direto para **desreservar** `BR-004`, ou saldo bancário inferior ao saldo no app em *Lançar rendimento* `BR-009`);
-  - Campos secundários no lançamento único (**`+ Tag`** para `#tags` livres e **`+ Observação`**) iniciam recolhidos sob demanda (`UX-SCR-002`).
+  - Campos secundários no lançamento único (**`+ Recorrência`** e **`+ Observação`**) iniciam recolhidos sob demanda (`UX-SCR-002`).
 
 ### `DS-COMP-003` — Controles de Seleção, Filtros e Ações em Lote
-- **Controle Segmentado (*Segmented Control*):** Superfície `surface.subtle`, item ativo em `surface.elevated` ou `accent.interactive-soft` com texto `text.primary` (`Todos | Pessoal | Comercial`, `Despesa | Entrada | Estorno`, `6m | 12m`).
+- **Controle Segmentado (*Segmented Control*):** Superfície `surface.subtle`, item ativo em `surface.elevated` ou `accent.interactive-soft` com texto `text.primary` (`Todos | Pessoal | Comercial`, `Despesa | Entrada | Estorno | Transferência`, `6m | 12m`).
 - **Pílulas de Filtro e Seletor Mensal:** Raio `999px`, altura `≥ 36px` (área de toque `≥ 44px`), estado ativo destacado em `accent.interactive-soft` + borda `accent.interactive`.
 - **Checkbox de Seleção Múltipla + Barra Fixa de Lote (`UX-IA-003`):** Habilitados em `/extrato` e no *Radar de Vencimentos*; ao selecionar `≥ 1` pendência, fixa barra flutuante acima da barra inferior (mobile) ou rodapé da lista (desktop) exibindo contagem, soma total em `tabular-nums` e ações **`Reservar`** e **`Quitar lote`**.
 
 ### `DS-COMP-004` — Superfícies, Listas *Hairline* e Badges Semânticos
 - **Card Unificado:** Fundo `surface.card`, borda `1px` em `border.hairline`, raio `20px` e `highlight.specular`. Proibido aninhar cards dentro de cards; subdivisões internas usam apenas divisores *hairline* de `1px`.
-- **Linha de Lista *Hairline*:** Ícone vetorial SVG (`16px–20px`, traço `1.8px`) em *squircle* `surface.subtle` + título (`type.body`) + metadados (`type.meta` com data, conta afetada e `#tag`) + valor `tabular-nums` sem truncamento (`DS-TOK-006`) + ação contextual opcional.
+- **Linha de Lista *Hairline* Limpa:** Ícone vetorial SVG (`16px–20px`, traço `1.8px`) em *squircle* `surface.subtle` + título (`type.body`) + metadados (`type.meta` com data, conta afetada e categoria) + valor `tabular-nums` sem truncamento (`DS-TOK-006`). Em listas de Extrato, Carteira, Planejar e Comercial, evitar botões repetidos por linha — clicar no item abre suas ações contextuais; itens pendentes ou fiados em aberto usam barra lateral de `3px` + fundo suave + badge alinhado sob o valor (`Atrasada`/`Vencido` em coral, `Pendente`/`Em aberto` em âmbar, `Reservada` em azul-info).
 - **Badges de Exceção e Cobertura:** Raio `6px`, `type.meta` (`12px`, peso `600`). Aplicados **apenas** quando agregam estado crítico:
   - `Atrasada` / `Vencido` / `Déficit`: `semantic.danger` sobre `semantic.danger-soft`;
   - `Hoje` / `X% reservada` / `Pendente`: `semantic.warning` sobre `semantic.warning-soft`;
@@ -77,18 +77,18 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 - **Gráfico de Evolução (`6m | 12m`):** Séries claras para Entradas (`semantic.positive`), Despesas (`semantic.neutral-bar` / `semantic.danger` no déficit) e Balanço, com tooltip acessível por toque ou teclado.
 
 ### `DS-COMP-006` — Componentes de Domínio do Canário 1.0
-- **Card Retrátil do Dia (`REQ-016`):** Banner/card no topo de `/painel` visível apenas com pendências `due_date <= hoje`. Cabeçalho clicável (`aria-expanded`) com contagem exata (`X hoje · Y atrasada`), transição `160–180 ms` e linhas com verbo explícito (`Pagar` / `Receber`) e conta afetada.
-- ***Wallet* de Cartões (`REQ-003`, `BR-013`):** Pilha física sobreposta sem caixa *wrapper*, raio `18px`, ordenada pelo próximo vencimento. Cartão ativo expande limite disponível, barra de uso e estado da fatura; cartões recolhidos mantêm nome, vencimento e valor total sempre visíveis e sem truncamento.
+- **Card Retrátil de Pendências (`REQ-016`):** Banner/card no topo de `/painel` visível apenas com pendências `due_date <= hoje`. Cabeçalho clicável (`aria-expanded`) com título **`N pendências`** e subtítulo **`M atrasada(s)`** (oculto quando zero atrasadas), transição `160–180 ms` e linhas com verbo explícito (`Pagar` / `Receber`) e conta afetada.
+- ***Wallet* de Cartões (`REQ-003`, `BR-013`):** Pilha física sobreposta sem caixa *wrapper*, raio `18px`, com cartões recolhidos acima e o **cartão em destaque (próximo vencimento / selecionado) aberto na posição mais inferior** da pilha. Cartão ativo expande limite disponível, barra de uso e estado da fatura; cartões recolhidos mantêm nome, vencimento e valor total sempre visíveis e sem truncamento.
 - **Deck *Wrapped* (`REQ-013`):** Sequência de 4 cards imersivos com barra de progresso segmentada no topo e navegação por toque/setas de teclado (`Anterior` / `Próximo`).
 
 ### `DS-COMP-007` — Diálogos, Folhas (*Bottom Sheet*), *Popovers* e Exclusões Seguras
-- **Adaptação Única Responsiva:** O mesmo conteúdo e as mesmas validações renderizam como *bottom sheet* com `safe-area-inset-bottom` no Mobile (`390px`) e diálogo centralizado (ou *popover* no menu `+`) no Desktop (`≥ 1024px`). **Proibido manter formulários ou modais duplicados (`AUD-UX-008/009`).**
+- **Adaptação Única Responsiva e Encaixe Mobile:** O mesmo conteúdo e as mesmas validações renderizam como *bottom sheet* com `safe-area-inset-bottom` no Mobile (`390px`) e diálogo centralizado (ou *popover* no menu `+`) no Desktop (`≥ 1024px`). **Proibido manter formulários ou modais duplicados (`AUD-UX-008/009`).** Todos os diálogos e formulários mobile devem aplicar contenção horizontal estrita (`overflow-x: hidden`, colunas `minmax(0, 1fr)`, `min-width: 0` em inputs/selects e foco inicial com `preventScroll: true`), além de ocultar barras de rolagem nativas permanentes em mobile para impedir deslocamento lateral ou efeito de zoom indesejado.
 - **Proibição de Empilhamento de Modais (`AUD-UX-010`):** Fluxos como criação de cliente durante nova venda ou distribuição de salário acontecem inline ou em etapas sequenciais na mesma folha — nunca empilhando 2+ overlays.
 - **Semântica e Cancelamento Seguro (`NFR-UX-001`, `AUD-UX-018`):** Todo overlay aplica `role="dialog"`, `aria-modal="true"`, título associado (`aria-labelledby`), *focus trap* e retorno de foco ao controle disparador. Pressionar `Escape` ou clicar no *backdrop* **sempre cancela sem efeitos colaterais**; exclusão de parcelados oferece 3 escolhas explícitas (`Cancelar`, `Excluir só esta`, `Excluir todas`).
 
 ### `DS-COMP-008` — Feedback, Estados Transversais e Navegação
 - **Banner Offline PWA (`NFR-PLAT-002`):** Faixa fixa não bloqueante em `semantic.warning-soft` com texto `semantic.warning` informando `Offline · Última sinc. há X min` e `N na fila segura` (quando houver escritas pendentes).
-- **Toast / Faixa de Status (`NFR-PERF-002`):** `role="status"` / `aria-live="polite"` para confirmações (`<Item> pago na conta <Conta> · R$ X`) e `role="alert"` para erros confirmando que nenhum saldo foi alterado + botão `Tentar novamente`.
+- **Toast de Feedback (`NFR-PERF-002`):** Aviso rápido e não bloqueante exibido no topo da tela (`role="status"` / `aria-live="polite"` para confirmações como `<Item> pago na conta <Conta> · R$ X`; `role="alert"` para erros confirmando que nenhum saldo foi alterado + botão `Tentar novamente`), com **fechamento automático** (~3 s em confirmações) e **barra regressiva de tempo na borda inferior** indicando visualmente quanto falta até desaparecer (sem animação agressiva sob `prefers-reduced-motion`).
 - ***Skeletons* e Estado Vazio:** *Skeletons* respeitam a altura/grade exata da tela em `≤ 100 ms`; estados vazios exibem ícone SVG, título curto e 1 CTA primário.
 - **Navegação (`UX-IA-002`):** Barra inferior mobile em `surface.chrome` (`backdrop-filter: blur(20px)`) com `env(safe-area-inset-bottom)`; Sidebar desktop `232px` em `surface.card` com altura total `≤ 680px` sem rolagem interna.
 
@@ -112,4 +112,5 @@ Para preservar a prioridade nº 1 do Canário 1.0 durante os Blocos 4, 5 e 6, é
 2. Usar `semantic.positive` (verde) em botões de pagar despesa ou `accent.interactive` (azul cobalto) em barras passivas de orçamento;
 3. Duplicar fluxos/formulários entre Mobile e Desktop ou ocultar rotas em estado local sem URL canônica (`UX-IA-001`);
 4. Entregar qualquer tela ou mutação sem os 6 estados transversais (`UX-SCR-000`), sem feedback `≤ 50 ms` ou sem trava de duplo clique (`NFR-PERF-002`);
-5. Introduzir componentes de módulos descartados (`PRD-001`: estoque, WhatsApp, Pix, clube, onboarding de 7 segmentos).
+5. Introduzir componentes de módulos descartados (`PRD-001`: tags livres, estoque, WhatsApp, Pix, clube, onboarding de 7 segmentos);
+6. Exibir textos didáticos redundantes (ex.: *"Digite apenas números..."*) ou códigos internos de especificação (`BR-*`, `REQ-*`, `AUD-*`) na interface do usuário final.
