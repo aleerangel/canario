@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canário 1.0 — Laboratório Tela 1: Dashboard Principal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface-canvas: #090A0D;
+    --surface-chrome: rgba(15, 17, 22, 0.88);
+    --surface-card: #14161B;
+    --surface-subtle: #1C1F26;
+    --surface-elevated: #252932;
+    --surface-btn-row: #242934;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    --text-primary: #FAFAFC;
+    --text-secondary: #B2B7C4;
+    --text-muted: #9399A8;
+    --text-on-accent: #FFFFFF;
+
+    --accent-interactive: #4C8DFF;
+    --accent-interactive-soft: rgba(76, 141, 255, 0.14);
+    --semantic-positive: #34D399;
+    --semantic-positive-soft: rgba(52, 211, 153, 0.13);
+    --semantic-warning: #F5B027;
+    --semantic-warning-soft: rgba(245, 176, 39, 0.14);
+    --semantic-danger: #FB7185;
+    --semantic-danger-soft: rgba(251, 113, 133, 0.14);
+    --semantic-info: #93C5FD;
+    --semantic-info-soft: rgba(147, 197, 253, 0.14);
+    --semantic-neutral-bar: #949DB2;
+
+    --radius-card: 20px;
+    --radius-wallet: 18px;
+    --radius-fab: 14px;
+    --radius-control: 10px;
+    --radius-btn-row: 8px;
+    --radius-badge: 6px;
+    --radius-pill: 999px;
+
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050608;
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-interactive);
+    outline-offset: 2px;
+  }
+
+  /* ==================== LAB INSPECTION BAR ==================== */
+  .lab-bar {
+    position: sticky; top: 0; z-index: 1000;
+    background: rgba(12, 14, 19, 0.96);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 10px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px;
+    font-size: 12px;
+  }
+  .lab-brand {
+    display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text-primary);
+    padding-right: 12px; border-right: 1px solid var(--border-hairline);
+  }
+  .lab-tag {
+    background: var(--accent-interactive-soft); color: var(--accent-interactive);
+    padding: 2px 7px; border-radius: 6px; font-weight: 600; font-size: 12px;
+  }
+  .lab-group { display: flex; align-items: center; gap: 6px; }
+  .lab-label { color: var(--text-muted); font-weight: 600; margin-right: 2px; }
+  .lab-seg {
+    display: inline-flex; background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .lab-seg button {
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    color: var(--text-secondary); transition: background 120ms var(--ease), color 120ms var(--ease);
+  }
+  .lab-seg button.active { background: var(--accent-interactive); color: var(--text-on-accent); }
+  .lab-seg button:hover:not(.active) { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .lab-reset {
+    margin-left: auto; padding: 5px 10px; border-radius: 8px;
+    border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 600;
+  }
+  .lab-reset:hover { color: var(--text-primary); background: var(--surface-subtle); }
+
+  /* ==================== STAGE / VIEWPORT SHELL ==================== */
+  .stage {
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 24px 16px 48px; min-height: calc(100vh - 54px);
+  }
+  .stage.mode-desktop { padding: 0; }
+
+  .device-frame {
+    position: relative;
+    background: var(--surface-canvas);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  /* iPhone 390px Frame */
+  .stage.mode-mobile .device-frame {
+    width: 390px; height: 844px;
+    border-radius: 46px;
+    border: 8px solid #222630;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  /* Desktop 1280+ Frame */
+  .stage.mode-desktop .device-frame {
+    width: 100%; max-width: 1440px; min-height: calc(100vh - 54px);
+    flex-direction: row;
+  }
+
+  /* iOS Safe Area Top */
+  .ios-status {
+    display: none;
+    height: 48px; padding: 14px 26px 0;
+    align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; color: var(--text-primary);
+    background: var(--surface-canvas); flex-shrink: 0; position: relative; z-index: 20;
+  }
+  .stage.mode-mobile .ios-status { display: flex; }
+  .dynamic-island {
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    width: 112px; height: 28px; background: #000; border-radius: 20px;
+  }
+
+  /* ==================== DESKTOP SIDEBAR (232px, <= 680px height) ==================== */
+  .sidebar {
+    display: none; width: 232px; flex-shrink: 0;
+    background: var(--surface-card); border-right: 1px solid var(--border-hairline);
+    padding: 20px 14px 16px; flex-direction: column; justify-content: space-between;
+    position: sticky; top: 54px; height: calc(100vh - 54px); max-height: 760px;
+  }
+  .stage.mode-desktop .sidebar { display: flex; }
+  .sb-logo {
+    display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px;
+    font-size: 16px; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .sb-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #4C8DFF, #34D399);
+    display: grid; place-items: center; color: #090A0D; font-weight: 800;
+  }
+  .sb-cta {
+    width: 100%; height: 40px; border-radius: var(--radius-control);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 16px; transition: transform 40ms var(--ease), filter 120ms;
+  }
+  .sb-cta:active { transform: scale(0.96); }
+  .sb-group-title {
+    font-size: 12px; font-weight: 600; color: var(--text-muted);
+    padding: 10px 10px 6px; letter-spacing: 0.02em;
+  }
+  .sb-item {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 10px; color: var(--text-secondary);
+    font-size: 13.5px; font-weight: 500; text-align: left;
+    transition: background 120ms, color 120ms;
+  }
+  .sb-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+  .sb-item.active { background: var(--surface-subtle); color: var(--text-primary); font-weight: 600; }
+  .sb-item.active svg { color: var(--accent-interactive); }
+  .sb-footer {
+    border-top: 1px solid var(--border-hairline); padding-top: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .sb-user { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .sb-avatar {
+    width: 30px; height: 30px; border-radius: 50%; background: var(--surface-elevated);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--text-primary); flex-shrink: 0;
+  }
+  .sb-user-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .sb-user-sub { font-size: 12px; color: var(--text-muted); }
+
+  /* ==================== MAIN SCROLLABLE AREA ==================== */
+  .app-main {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    background: var(--surface-canvas);
+    position: relative;
+  }
+  .stage.mode-mobile .app-main {
+    padding: 6px 16px 104px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .stage.mode-mobile .app-main::-webkit-scrollbar { display: none; }
+  .stage.mode-mobile .dialog {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .stage.mode-mobile .dialog::-webkit-scrollbar { display: none; }
+  .stage.mode-desktop .app-main { padding: 24px 32px 48px; }
+
+  /* Offline Banner */
+  .offline-banner {
+    display: none;
+    background: var(--semantic-warning-soft);
+    border: 1px solid rgba(245, 176, 39, 0.32);
+    color: var(--semantic-warning);
+    border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
+    font-size: 12.5px; font-weight: 600;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .offline-banner.visible { display: flex; }
+  .offline-left { display: flex; align-items: center; gap: 8px; }
+  .queue-pill {
+    background: rgba(245, 176, 39, 0.22); color: #FDE68A;
+    padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* ==================== HEADER ==================== */
+  .top-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 16px;
+  }
+  .month-switcher {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-pill); padding: 4px;
+  }
+  .month-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--text-secondary);
+  }
+  .month-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .month-label { font-size: 14px; font-weight: 700; padding: 0 8px; min-width: 84px; text-align: center; }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 36px; padding: 0 12px; border-radius: var(--radius-pill);
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    color: var(--text-secondary); font-size: 12px; font-weight: 600;
+    transition: background 120ms, color 120ms;
+  }
+  .pill-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .pill-btn.wrapped-pill { color: var(--semantic-positive); border-color: rgba(52, 211, 153, 0.25); background: var(--semantic-positive-soft); }
+  .icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    display: grid; place-items: center; color: var(--text-secondary);
+  }
+  .icon-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .notif-dot {
+    position: absolute; top: 9px; right: 10px; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--semantic-danger);
+    box-shadow: 0 0 0 2px var(--surface-card);
+  }
+  .stage.mode-mobile .month-btn { width: 28px; height: 28px; }
+  .stage.mode-mobile .month-label { font-size: 13px; padding: 0 4px; min-width: 68px; }
+  .stage.mode-mobile .pill-btn { height: 34px; padding: 0 10px; }
+  .stage.mode-mobile .icon-btn { width: 36px; height: 36px; }
+  .stage.mode-mobile .header-actions { gap: 6px; }
+  .stage.mode-mobile .wrapped-label-desktop { display: none; }
+  .stage.mode-desktop .wrapped-label-mobile { display: none; }
+  .mobile-only { display: inline-flex; }
+  .stage.mode-desktop .mobile-only { display: none; }
+
+  /* ==================== CARD DO DIA (RETRÁTIL - REQ-016) ==================== */
+  .today-card {
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    box-shadow: var(--highlight-specular);
+    border-radius: var(--radius-card); margin-bottom: 16px; overflow: hidden;
+  }
+  .today-head {
+    width: 100%; padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    text-align: left;
+  }
+  .today-head-left { display: flex; align-items: center; gap: 10px; }
+  .today-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-warning); flex-shrink: 0; }
+  .today-dot.has-overdue { background: var(--semantic-danger); }
+  .today-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .today-sub { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+  .chevron { transition: transform 170ms var(--ease); color: var(--text-secondary); }
+  .today-card.collapsed .chevron { transform: rotate(-90deg); }
+  .today-body {
+    border-top: 1px solid var(--border-hairline);
+    transition: max-height 180ms var(--ease);
+  }
+  .today-card.collapsed .today-body { display: none; }
+
+  /* ==================== GRID DESKTOP 1.32fr : 1fr ==================== */
+  .dash-grid { display: flex; flex-direction: column; gap: 16px; }
+  .col-main, .col-side { display: contents; }
+  .m-ord-1 { order: 1; }
+  .m-ord-2 { order: 2; }
+  .m-ord-3 { order: 3; }
+  .m-ord-4 { order: 4; }
+  .m-ord-5 { order: 5; }
+  .m-ord-6 { order: 6; }
+  .m-ord-7 { order: 7; }
+  .stage.mode-desktop .dash-grid { display: grid; grid-template-columns: 1.32fr 1fr; gap: 24px; align-items: start; }
+  .stage.mode-desktop .col-main, .stage.mode-desktop .col-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .stage.mode-desktop [class*="m-ord-"] { order: initial; }
+
+  /* ==================== UNIFIED CARD & HAIRLINE ROWS ==================== */
+  .card {
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    box-shadow: var(--highlight-specular);
+    border-radius: var(--radius-card); overflow: hidden;
+  }
+  .card-pad { padding: 18px; }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+  .card-link { font-size: 12px; font-weight: 600; color: var(--accent-interactive); }
+  .card-link:hover { text-decoration: underline; }
+  .hairline { height: 1px; background: var(--border-hairline); width: 100%; }
+
+  /* List rows */
+  .list-row {
+    display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .list-row:last-child { border-bottom: none; }
+  .squircle {
+    width: 36px; height: 36px; border-radius: 10px; background: var(--surface-subtle);
+    display: grid; place-items: center; color: var(--text-secondary); flex-shrink: 0;
+  }
+  .squircle.pos { color: var(--semantic-positive); background: var(--semantic-positive-soft); }
+  .squircle.danger { color: var(--semantic-danger); background: var(--semantic-danger-soft); }
+  .row-info { flex: 1; min-width: 0; }
+  .row-title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .row-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .stage.mode-desktop .row-right { flex-direction: row; align-items: center; gap: 14px; }
+  .row-amount { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .row-amount.pos { color: var(--semantic-positive); }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-badge);
+    font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+  }
+  .badge.danger { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .badge.warning { background: var(--semantic-warning-soft); color: var(--semantic-warning); }
+  .badge.info { background: var(--semantic-info-soft); color: var(--semantic-info); }
+  .badge.positive { background: var(--semantic-positive-soft); color: var(--semantic-positive); }
+  .badge.neutral { background: var(--surface-elevated); color: var(--text-secondary); }
+
+  /* Row Action Buttons (DS-COMP-001: Operational Row NEVER Green) */
+  .btn-row {
+    height: 34px; padding: 0 12px; border-radius: var(--radius-btn-row);
+    background: var(--surface-btn-row); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-size: 12.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: transform 40ms var(--ease), background 120ms;
+    min-width: 78px;
+  }
+  .btn-row:hover:not(:disabled) { background: #2D3342; }
+  .btn-row:active:not(:disabled) { transform: scale(0.96); }
+  .btn-row:disabled { opacity: 0.65; cursor: not-allowed; }
+  .btn-primary {
+    height: 44px; padding: 0 18px; border-radius: var(--radius-control);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform 40ms var(--ease), filter 120ms;
+  }
+  .btn-primary:active:not(:disabled) { transform: scale(0.96); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary {
+    height: 44px; padding: 0 16px; border-radius: var(--radius-control);
+    background: var(--surface-subtle); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-size: 13.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-secondary:active:not(:disabled) { transform: scale(0.96); }
+
+  /* ==================== HERO: LIVRE PARA GASTAR (REQ-004) ==================== */
+  .hero-card {
+    background:
+      radial-gradient(120% 90% at 12% 0%, rgba(52, 211, 153, 0.14), transparent 55%),
+      radial-gradient(90% 80% at 92% 100%, rgba(76, 141, 255, 0.06), transparent 60%),
+      var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--highlight-specular);
+    border-radius: var(--radius-card);
+    padding: 20px; cursor: pointer;
+    transition: border-color 140ms var(--ease);
+  }
+  .hero-card.deficit {
+    background:
+      radial-gradient(120% 90% at 12% 0%, rgba(251, 113, 133, 0.16), transparent 58%),
+      var(--surface-card);
+  }
+  .hero-card:hover { border-color: var(--border-strong); }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hero-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .hero-value {
+    font-size: 36px; font-weight: 800; letter-spacing: -0.038em; line-height: 1.12;
+    margin: 10px 0 14px; color: var(--text-primary);
+  }
+  .stage.mode-desktop .hero-value { font-size: 42px; }
+  .hero-card.deficit .hero-value { color: var(--semantic-danger); }
+  .curve-wrap { position: relative; height: 74px; margin-bottom: 14px; }
+  .curve-svg { width: 100%; height: 100%; overflow: visible; }
+  .hero-foot {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    padding-top: 14px; border-top: 1px solid var(--border-hairline);
+  }
+  .hero-stat-label { font-size: 12px; color: var(--text-secondary); }
+  .hero-stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; color: var(--text-primary); }
+
+  /* ==================== SCOPE SEGMENTED CONTROL ==================== */
+  .scope-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-top: 2px;
+  }
+  .scope-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); flex: 1;
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    border-radius: 12px; padding: 3px; gap: 3px;
+  }
+  .scope-seg button {
+    height: 36px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    color: var(--text-muted); transition: background 140ms var(--ease), color 140ms var(--ease);
+  }
+  .scope-seg button.active { background: var(--surface-elevated); color: var(--text-primary); box-shadow: var(--highlight-specular); }
+
+  /* ==================== RESUMO MENSAL (HAIRLINE GRID) ==================== */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .stage.mode-desktop .kpi-grid { grid-template-columns: 1fr 1fr 1fr; }
+  .kpi-cell { padding: 16px 18px; border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); }
+  .kpi-cell:nth-child(2) { border-right: none; }
+  .stage.mode-desktop .kpi-cell { border-bottom: none; border-right: 1px solid var(--border-hairline); }
+  .stage.mode-desktop .kpi-cell:last-child { border-right: none; }
+  .kpi-wide {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 15px 18px;
+  }
+  .stage.mode-desktop .kpi-wide { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 18px; }
+  .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .kpi-val { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-top: 4px; white-space: nowrap; }
+  .kpi-val.pos { color: var(--semantic-positive); }
+  .kpi-prev { font-size: 12px; color: var(--text-muted); margin-top: 3px; white-space: nowrap; }
+  .eco-box { text-align: right; }
+  .stage.mode-desktop .eco-box { text-align: left; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+
+  /* ==================== TETOS & META DE APORTE (DS-TOK-005) ==================== */
+  .prog-item { margin-bottom: 14px; }
+  .prog-item:last-child { margin-bottom: 0; }
+  .prog-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .prog-name { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .prog-right { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .prog-vals { font-size: 12px; color: var(--text-secondary); }
+  .prog-pct { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+  .prog-pct.warn { color: var(--semantic-warning); }
+  .prog-pct.danger { color: var(--semantic-danger); }
+  .prog-pct.pos { color: var(--semantic-positive); }
+  .prog-track { height: 7px; border-radius: 999px; background: var(--surface-elevated); overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 999px; background: var(--semantic-neutral-bar); transition: width 220ms var(--ease); }
+  .prog-fill.danger { background: var(--semantic-danger); }
+  .prog-fill.pos { background: var(--semantic-positive); }
+
+  /* ==================== EVOLUÇÃO MENSAL (6m | 12m) ==================== */
+  .mini-seg {
+    display: inline-flex; background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .mini-seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .mini-seg button.active { background: var(--surface-elevated); color: var(--text-primary); }
+  .evo-chart { display: flex; align-items: flex-end; gap: 6px; height: 132px; padding-top: 12px; }
+  .evo-col {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: pointer; padding: 4px 2px; border-radius: 8px;
+  }
+  .evo-col:hover, .evo-col.selected { background: rgba(255,255,255,0.04); }
+  .evo-bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; width: 100%; justify-content: center; }
+  .evo-bar { width: 8px; border-radius: 4px 4px 2px 2px; transition: height 200ms var(--ease); }
+  .evo-bar.inc { background: var(--semantic-positive); }
+  .evo-bar.exp { background: var(--semantic-neutral-bar); }
+  .evo-bar.exp.over { background: var(--semantic-danger); }
+  .evo-lbl { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+  .evo-col.selected .evo-lbl { color: var(--text-primary); }
+  .evo-tooltip {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: var(--surface-subtle); border: 1px solid var(--border-hairline);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px;
+  }
+
+  /* ==================== WALLET DE CARTÕES (GLOBAL, SEM WRAPPER) ==================== */
+  .wallet-section-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 0 2px; margin-bottom: -6px;
+  }
+  .wallet-stack { position: relative; display: flex; flex-direction: column; }
+  .wallet-card {
+    position: relative; border-radius: var(--radius-wallet);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 -6px 20px rgba(0,0,0,0.45), var(--highlight-specular);
+    padding: 16px 18px; cursor: pointer;
+    transition: transform 170ms var(--ease), margin 170ms var(--ease);
+  }
+  .wallet-card + .wallet-card { margin-top: -12px; }
+  .wallet-card.collapsed { padding: 13px 18px 22px; }
+  .wallet-card.collapsed .wallet-details { display: none; }
+  .wallet-card.theme-uv { background: linear-gradient(135deg, #271E3E 0%, #151424 100%); }
+  .wallet-card.theme-black { background: linear-gradient(135deg, #202634 0%, #11141C 100%); }
+  .wallet-card.theme-inter { background: linear-gradient(135deg, #2E2318 0%, #161414 100%); }
+  .wallet-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .wallet-name { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .wallet-due { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .wallet-bill { font-size: 17px; font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+  .wallet-details { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); }
+  .wallet-meta-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+  .wallet-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .wallet-bar-fill { height: 100%; border-radius: 999px; background: var(--text-primary); }
+
+  /* ==================== RADAR + BATCH SELECTION ==================== */
+  .radar-check {
+    width: 22px; height: 22px; border-radius: 6px;
+    border: 1.5px solid var(--border-strong); background: var(--surface-subtle);
+    display: none; place-items: center; flex-shrink: 0; color: var(--text-on-accent);
+  }
+  .selecting .radar-check { display: grid; }
+  .radar-check.checked { background: var(--accent-interactive); border-color: var(--accent-interactive); }
+
+  .batch-bar {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: 24px; z-index: 400;
+    background: var(--surface-elevated); border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+    border-radius: 16px; padding: 12px 14px;
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    width: calc(100% - 32px); max-width: 540px;
+  }
+  .stage.mode-mobile .batch-bar {
+    position: absolute; bottom: 88px; width: calc(100% - 28px);
+  }
+  .batch-bar.visible { display: flex; }
+  .batch-info { font-size: 12.5px; color: var(--text-secondary); }
+  .batch-info strong { color: var(--text-primary); font-size: 14px; display: block; }
+  .batch-actions { display: flex; gap: 8px; }
+
+  /* ==================== MOBILE BOTTOM NAV (iOS SAFE AREA) ==================== */
+  .bottom-nav {
+    display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 50;
+    background: var(--surface-chrome); backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border-hairline);
+    padding: 8px 8px 24px; /* safe-area-inset-bottom simulada iOS */
+    grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center;
+  }
+  .stage.mode-mobile .bottom-nav { display: grid; }
+  .nav-tab {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 4px 0;
+  }
+  .nav-tab.active { color: var(--accent-interactive); }
+  .fab-btn {
+    width: 48px; height: 48px; border-radius: var(--radius-fab);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    display: grid; place-items: center; margin: 0 8px;
+    box-shadow: 0 8px 20px rgba(76, 141, 255, 0.35);
+    transition: transform 40ms var(--ease);
+  }
+  .fab-btn:active { transform: scale(0.94); }
+
+  /* ==================== MODALS / BOTTOM SHEETS (DS-COMP-007) ==================== */
+  .overlay {
+    position: fixed; inset: 0; z-index: 800;
+    background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .stage.mode-mobile .overlay {
+    position: absolute; align-items: flex-end; padding: 0;
+  }
+  .overlay.open { display: flex; }
+  .dialog {
+    width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto;
+    background: var(--surface-card); border: 1px solid var(--border-strong);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75);
+    border-radius: 20px; padding: 20px;
+  }
+  .stage.mode-mobile .dialog {
+    max-width: 100%; max-height: 82%; border-radius: 24px 24px 0 0;
+    border-bottom: none; padding: 16px 18px 34px;
+  }
+  .sheet-handle {
+    display: none; width: 38px; height: 4px; border-radius: 99px;
+    background: rgba(255,255,255,0.2); margin: 0 auto 14px;
+  }
+  .stage.mode-mobile .sheet-handle { display: block; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .dialog-title { font-size: 16px; font-weight: 700; }
+  .close-btn {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--surface-subtle);
+    display: grid; place-items: center; color: var(--text-secondary);
+  }
+
+  /* Quick Actions 4 items */
+  .qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .qa-item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    padding: 14px; border-radius: 14px; background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline); text-align: left;
+    transition: transform 40ms var(--ease), border-color 120ms;
+  }
+  .qa-item:hover { border-color: var(--border-strong); }
+  .qa-item:active { transform: scale(0.96); }
+  .qa-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .qa-sub { font-size: 12px; color: var(--text-secondary); }
+
+  /* Form controls & Fixed-Decimal Money Input (DS-COMP-002) */
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+  .input-box {
+    width: 100%; height: 44px; padding: 0 12px; border-radius: 10px;
+    background: var(--surface-subtle); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-size: 14px;
+  }
+  .money-wrap {
+    display: flex; align-items: center; gap: 8px;
+    height: 52px; padding: 0 14px; border-radius: 12px;
+    background: var(--surface-subtle); border: 1px solid var(--border-strong);
+  }
+  .money-wrap:focus-within { border-color: var(--accent-interactive); box-shadow: 0 0 0 2px var(--accent-interactive-soft); }
+  .money-prefix { font-size: 16px; font-weight: 700; color: var(--text-muted); }
+  .money-input {
+    flex: 1; background: none; border: none; outline: none;
+    font-size: 24px; font-weight: 800; color: var(--text-primary);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .money-hint { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
+  .field-err { font-size: 12px; color: var(--semantic-danger); margin-top: 5px; display: none; }
+  .field-err.show { display: block; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .optional-toggles { display: flex; gap: 8px; margin-bottom: 14px; }
+  .opt-btn {
+    padding: 6px 12px; border-radius: 8px; border: 1px dashed var(--border-strong);
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  }
+  .opt-btn:hover { color: var(--text-primary); border-color: var(--accent-interactive); }
+  .dialog-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .dialog-actions > * { flex: 1; }
+
+  /* ==================== STATES: SKELETON, EMPTY, ERROR ==================== */
+  .state-view { display: none; }
+  .state-view.active { display: block; }
+  .skel {
+    background: linear-gradient(90deg, var(--surface-subtle) 25%, #232732 50%, var(--surface-subtle) 75%);
+    background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 10px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .center-state {
+    background: var(--surface-card); border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-card); padding: 42px 24px; text-align: center;
+    max-width: 440px; margin: 40px auto;
+  }
+  .center-icon {
+    width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px;
+    display: grid; place-items: center; background: var(--surface-subtle); color: var(--accent-interactive);
+  }
+  .center-icon.err { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .center-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .center-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+
+  /* ==================== TOAST (ARIA-LIVE) ==================== */
+  .toast {
+    position: fixed; top: 68px; right: 20px; z-index: 950;
+    background: var(--surface-elevated); border: 1px solid var(--border-strong);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.6);
+    border-radius: 12px; padding: 12px 14px; max-width: 340px;
+    display: none; align-items: center; gap: 10px; font-size: 13px; font-weight: 500;
+  }
+  .stage.mode-mobile .toast { position: absolute; top: 56px; left: 16px; right: 16px; max-width: none; }
+  .toast.show { display: flex; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-positive); flex-shrink: 0; }
+  .toast.warn .toast-dot { background: var(--semantic-warning); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== BARRA DE INSPEÇÃO DO LABORATÓRIO ==================== -->
+<header class="lab-bar" aria-label="Controles do Laboratório Visual">
+  <div class="lab-brand">
+    <span>Canário 1.0</span>
+    <span class="lab-tag">Tela 1/7 · Dashboard</span>
+  </div>
+
+  <div class="lab-group">
+    <span class="lab-label">Viewport:</span>
+    <div class="lab-seg" role="group" aria-label="Viewport">
+      <button id="vpMobile" class="active" onclick="setViewport('mobile')">iPhone 390px</button>
+      <button id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+    </div>
+  </div>
+
+  <div class="lab-group">
+    <span class="lab-label">Estado:</span>
+    <div class="lab-seg" role="group" aria-label="Estado da tela">
+      <button id="stNormal" class="active" onclick="setScreenState('normal')">Normal</button>
+      <button id="stLoading" onclick="setScreenState('loading')">Carregando</button>
+      <button id="stEmpty" onclick="setScreenState('empty')">Vazio</button>
+      <button id="stError" onclick="setScreenState('error')">Erro</button>
+      <button id="stOffline" onclick="setScreenState('offline')">Offline</button>
+    </div>
+  </div>
+
+  <div class="lab-group">
+    <span class="lab-label">Livre p/ Gastar:</span>
+    <div class="lab-seg" role="group" aria-label="Cenário Livre para Gastar">
+      <button id="scHealthy" class="active" onclick="setLiquidityMode('healthy')">Saudável</button>
+      <button id="scDeficit" onclick="setLiquidityMode('deficit')">Déficit / Gargalo</button>
+    </div>
+  </div>
+
+  <button class="lab-reset" onclick="resetDemo()">Reiniciar dados</button>
+</header>
+
+<!-- ==================== PALCO DO PROTÓTIPO ==================== -->
+<main id="stage" class="stage mode-mobile">
+  <div class="device-frame" id="deviceFrame">
+
+    <!-- iOS Status Bar + Safe Area Top -->
+    <div class="ios-status" aria-hidden="true">
+      <span class="num">21:58</span>
+      <div class="dynamic-island"></div>
+      <span style="display:flex;gap:6px;align-items:center;">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 9h2v3H1V9zm4-3h2v6H5V6zm4-3h2v9H9V3zm4-3h2v12h-2V0z" fill="#FAFAFC"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="2.5" stroke="#FAFAFC" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="#34D399"/><path d="M20.5 4v4" stroke="#FAFAFC" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <!-- Desktop Sidebar (232px compacta <= 680px) -->
+    <aside class="sidebar" aria-label="Navegação principal desktop">
+      <div>
+        <div class="sb-logo">
+          <div class="sb-mark">C</div>
+          <span>Canário</span>
+        </div>
+        <button class="sb-cta" onclick="openQuickActions()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Ação rápida
+        </button>
+
+        <div class="sb-group-title">Finanças</div>
+        <button class="sb-item active" onclick="showToast('Você está em /painel (Tela 1)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          Painel
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /extrato (Tela 2 da fila)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Extrato
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /carteira (Tela 3 da fila)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>
+          Carteira
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /carteira/cartoes (Tela 4 da fila)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg>
+          Cartões
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /planejar (Tela 5 da fila)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          Planejar
+        </button>
+
+        <div class="sb-group-title">Comercial</div>
+        <button class="sb-item" onclick="showToast('Navegação para /comercial (Tela 6 da fila)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>
+          Raio-X &amp; Vendas
+        </button>
+      </div>
+
+      <div class="sb-footer">
+        <div class="sb-user">
+          <div class="sb-avatar">AR</div>
+          <div>
+            <div class="sb-user-name">Alexandre</div>
+            <div class="sb-user-sub">Configurações</div>
+          </div>
+        </div>
+        <button class="icon-btn" style="width:32px;height:32px;" aria-label="Configurações" onclick="showToast('Abre /configuracoes (Tela 7)')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <section class="app-main" id="appMain">
+      <!-- Offline Banner (NFR-PLAT-002) -->
+      <div id="offlineBanner" class="offline-banner" role="status">
+        <div class="offline-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.8a10 10 0 0 1 5.2-2.6M16.2 10.6a10 10 0 0 1 2.8 2.2"/></svg>
+          <span>Offline · Última sinc. há 4 min</span>
+        </div>
+        <span id="queuePill" class="queue-pill num">0 na fila segura</span>
+      </div>
+
+      <!-- Cabeçalho Estável -->
+      <div class="top-header">
+        <div class="month-switcher" aria-label="Seletor de mês">
+          <button class="month-btn" aria-label="Mês anterior" onclick="changeMonth(-1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <span id="monthLabel" class="month-label num">Out 2026</span>
+          <button class="month-btn" aria-label="Próximo mês" onclick="changeMonth(1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <button id="wrappedPill" class="pill-btn wrapped-pill" style="display:none;" onclick="showToast('Abre /retrospectiva — Wrapped de ' + MONTHS[S.monthIdx] + ' (Tela 7)')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+            <span class="wrapped-label-desktop">Retrospectiva</span>
+            <span class="wrapped-label-mobile">Wrapped</span>
+          </button>
+          <button class="pill-btn mobile-only" aria-label="Abrir módulo de Vendas e Fiados" onclick="showToast('Navega para /comercial — Raio-X, Vendas & Fiados (Tela 6)')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>
+            <span>Vendas</span>
+          </button>
+          <button class="icon-btn" aria-label="Notificações (2 não lidas)" onclick="openNotifModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-dot" id="notifDot"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== ESTADO: NORMAL / OFFLINE ==================== -->
+      <div id="viewNormal" class="state-view active">
+        <!-- Card Retrátil do Dia (REQ-016) -->
+        <section id="todayCard" class="today-card" aria-label="Pendências de hoje e atrasadas">
+          <button class="today-head" id="todayToggle" aria-expanded="true" onclick="toggleTodayCard()">
+            <div class="today-head-left">
+              <span id="todayDot" class="today-dot has-overdue"></span>
+              <div>
+                <div id="todayTitle" class="today-title num">3 pendências</div>
+                <div id="todaySummary" class="today-sub num">1 atrasada</div>
+              </div>
+            </div>
+            <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="today-body" id="todayList"></div>
+        </section>
+
+        <!-- Grade Principal -->
+        <div class="dash-grid">
+          <!-- COLUNA PRINCIPAL -->
+          <div class="col-main">
+            <!-- Hero: Livre para Gastar (Global, REQ-004, BR-005) -->
+            <section id="heroCard" class="hero-card m-ord-1" tabindex="0" role="button" aria-label="Livre para gastar — abrir detalhamento de 60 dias" onclick="openLiquidityModal()" onkeydown="if(event.key==='Enter') openLiquidityModal()">
+              <div class="hero-top">
+                <span class="hero-label">
+                  Livre para gastar
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+                </span>
+                <span id="heroBadge" class="badge positive num">Próx. 60 dias</span>
+              </div>
+              <div id="heroValue" class="hero-value num">R$ 2.140,80</div>
+              <div class="curve-wrap" id="heroCurve"></div>
+              <div class="hero-foot">
+                <div>
+                  <div class="hero-stat-label">Operacional</div>
+                  <div id="heroOperational" class="hero-stat-val num">R$ 5.420,00</div>
+                </div>
+                <div>
+                  <div class="hero-stat-label">A vencer (descoberto)</div>
+                  <div id="heroUpcoming" class="hero-stat-val num">R$ 3.279,20</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Seletor de Escopo (UX-IA-003: ancora a zona filtrável) -->
+            <div class="scope-bar m-ord-2">
+              <div class="scope-seg" role="tablist" aria-label="Filtro de escopo do painel">
+                <button id="scopeTodos" class="active" role="tab" aria-selected="true" onclick="setScope('todos')">Todos</button>
+                <button id="scopePessoal" role="tab" aria-selected="false" onclick="setScope('pessoal')">Pessoal</button>
+                <button id="scopeComercial" role="tab" aria-selected="false" onclick="setScope('comercial')">Comercial</button>
+              </div>
+            </div>
+
+            <!-- Resumo Mensal (REQ-003) -->
+            <section class="card m-ord-3" aria-label="Resumo mensal">
+              <div class="kpi-grid">
+                <div class="kpi-cell">
+                  <div class="kpi-label">Entradas</div>
+                  <div id="kpiInc" class="kpi-val pos num">R$ 9.450,00</div>
+                  <div id="kpiIncPrev" class="kpi-prev num">Prev. R$ 16.250,00</div>
+                </div>
+                <div class="kpi-cell">
+                  <div class="kpi-label">Despesas</div>
+                  <div id="kpiExp" class="kpi-val num">R$ 5.820,40</div>
+                  <div id="kpiExpPrev" class="kpi-prev num">Prev. R$ 8.919,30</div>
+                </div>
+                <div class="kpi-wide">
+                  <div>
+                    <div class="kpi-label">Balanço realizado</div>
+                    <div id="kpiBal" class="kpi-val num">R$ 3.629,60</div>
+                  </div>
+                  <div class="eco-box">
+                    <div class="kpi-label">Economia</div>
+                    <span id="kpiEco" class="badge positive num" style="margin-top:4px;">38,4%</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Despesas por Categoria (ordenadas por maior valor / fatia do total) & Meta de Aporte -->
+            <section class="card m-ord-5" aria-label="Despesas por categoria e meta de aporte">
+              <div class="card-pad">
+                <div class="card-header">
+                  <h2 class="card-title">Despesas por categoria</h2>
+                  <button class="card-link" onclick="showToast('Abre /planejar para ver tetos (Tela 5)')">Ver tetos</button>
+                </div>
+                <div id="capsList"></div>
+              </div>
+              <div id="goalDivider" class="hairline"></div>
+              <div id="goalSection" class="card-pad">
+                <div class="card-header">
+                  <h2 class="card-title">Meta de aporte</h2>
+                  <span class="badge positive num" id="goalBadge">72%</span>
+                </div>
+                <div class="prog-item">
+                  <div class="prog-top">
+                    <span class="prog-name">Dinheiro guardado no mês</span>
+                    <span class="prog-vals num" id="goalVals">R$ 1.800,00 / R$ 2.500,00</span>
+                  </div>
+                  <div class="prog-track">
+                    <div id="goalFill" class="prog-fill pos" style="width:72%"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Evolução Mensal (6m | 12m) -->
+            <section class="card card-pad m-ord-6" aria-label="Evolução mensal">
+              <div class="card-header">
+                <h2 class="card-title">Evolução mensal</h2>
+                <div class="mini-seg" role="group" aria-label="Janela de evolução">
+                  <button id="evo6" class="active" onclick="setEvoRange(6)">6m</button>
+                  <button id="evo12" onclick="setEvoRange(12)">12m</button>
+                </div>
+              </div>
+              <div id="evoChart" class="evo-chart"></div>
+              <div id="evoTooltip" class="evo-tooltip num"></div>
+            </section>
+          </div>
+
+          <!-- COLUNA SECUNDÁRIA -->
+          <div class="col-side">
+            <!-- Wallet de Cartões (Global, REQ-003, BR-013) -->
+            <div class="m-ord-4" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="wallet-section-head" style="margin-bottom:0;">
+                <h2 class="card-title">Cartões · Próx. vencimento</h2>
+                <button class="card-link" onclick="showToast('Abre /carteira/cartoes (Tela 4)')">Ver faturas</button>
+              </div>
+              <section id="walletStack" class="wallet-stack" aria-label="Wallet de cartões de crédito"></section>
+            </div>
+
+            <!-- Radar de Próximos Vencimentos (Filtrado + Seleção Múltipla em Lote) -->
+            <section id="radarCard" class="card m-ord-7" aria-label="Radar de próximos vencimentos">
+              <div class="card-pad" style="padding-bottom:10px;">
+                <div class="card-header" style="margin-bottom:0;">
+                  <h2 class="card-title">Radar de vencimentos</h2>
+                  <button id="radarSelectBtn" class="card-link" onclick="toggleRadarSelect()">Selecionar</button>
+                </div>
+              </div>
+              <div class="hairline"></div>
+              <div id="radarList"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ESTADO: CARREGANDO (SKELETON) ==================== -->
+      <div id="viewLoading" class="state-view" aria-busy="true" aria-label="Carregando painel">
+        <div class="skel" style="height:62px;margin-bottom:16px;border-radius:20px;"></div>
+        <div class="dash-grid">
+          <div class="col-main">
+            <div class="skel" style="height:220px;border-radius:20px;"></div>
+            <div class="skel" style="height:42px;border-radius:12px;"></div>
+            <div class="skel" style="height:130px;border-radius:20px;"></div>
+            <div class="skel" style="height:190px;border-radius:20px;"></div>
+          </div>
+          <div class="col-side">
+            <div class="skel" style="height:210px;border-radius:20px;"></div>
+            <div class="skel" style="height:220px;border-radius:20px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ESTADO: VAZIO ==================== -->
+      <div id="viewEmpty" class="state-view">
+        <div class="center-state">
+          <div class="center-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <h2 class="center-title">Seu painel começa aqui</h2>
+          <p class="center-desc">Adicione sua primeira conta ou lançamento para acompanhar o Livre para Gastar em tempo real.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); openQuickActions()">Criar primeiro lançamento</button>
+        </div>
+      </div>
+
+      <!-- ==================== ESTADO: ERRO ==================== -->
+      <div id="viewError" class="state-view" role="alert">
+        <div class="center-state">
+          <div class="center-icon err">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          </div>
+          <h2 class="center-title">Não foi possível carregar o painel</h2>
+          <p class="center-desc">Nenhum saldo foi alterado. Verifique sua conexão e tente novamente.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); showToast('Painel recarregado com sucesso')">Tentar novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra Fixa de Ações em Lote do Radar -->
+    <div id="batchBar" class="batch-bar" role="region" aria-label="Ações em lote">
+      <div class="batch-info">
+        <span id="batchCount" class="num">0 selecionadas</span>
+        <strong id="batchSum" class="num">R$ 0,00</strong>
+      </div>
+      <div class="batch-actions">
+        <button id="btnBatchReserve" class="btn-row" onclick="executeBatch('reserve')">Reservar</button>
+        <button id="btnBatchPay" class="btn-primary" style="height:36px;padding:0 14px;font-size:12.5px;" onclick="executeBatch('pay')">Quitar lote</button>
+      </div>
+    </div>
+
+    <!-- Barra Inferior Mobile (iOS PWA + Safe Area) -->
+    <nav class="bottom-nav" aria-label="Navegação inferior mobile">
+      <button class="nav-tab active" onclick="showToast('Você está em /painel')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        <span>Painel</span>
+      </button>
+      <button class="nav-tab" onclick="showToast('Abre /extrato (Tela 2)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Extrato</span>
+      </button>
+      <button class="fab-btn" aria-label="Abrir ações rápidas" onclick="openQuickActions()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="nav-tab" onclick="showToast('Abre /carteira (Tela 3)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>
+        <span>Carteira</span>
+      </button>
+      <button class="nav-tab" onclick="showToast('Abre /planejar (Tela 5)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Planejar</span>
+      </button>
+    </nav>
+
+    <!-- Toast Feedback -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <span class="toast-dot"></span>
+      <span id="toastMsg"></span>
+    </div>
+
+    <!-- ==================== OVERLAYS / SHEETS ==================== -->
+    <!-- 1. Atalho Global + (4 ações exatas - UX-IA-003) -->
+    <div id="modalQA" class="overlay" role="dialog" aria-modal="true" aria-labelledby="qaTitle" onclick="backdropClose(event, 'modalQA')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="qaTitle" class="dialog-title">Ações rápidas</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalQA')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="qa-grid">
+          <button class="qa-item" onclick="openLaunchForm('expense')">
+            <div class="squircle danger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></div>
+            <div><div class="qa-title">Despesa</div><div class="qa-sub">Conta ou cartão</div></div>
+          </button>
+          <button class="qa-item" onclick="openLaunchForm('income')">
+            <div class="squircle pos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div><div class="qa-title">Entrada</div><div class="qa-sub">Receita no caixa</div></div>
+          </button>
+          <button class="qa-item" onclick="openLaunchForm('transfer')">
+            <div class="squircle" style="color:var(--semantic-info);background:var(--semantic-info-soft);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/></svg></div>
+            <div><div class="qa-title">Transferência</div><div class="qa-sub">Contas e caixinhas</div></div>
+          </button>
+          <button class="qa-item" onclick="openLaunchForm('sale')">
+            <div class="squircle" style="color:var(--accent-interactive);background:var(--accent-interactive-soft);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/></svg></div>
+            <div><div class="qa-title">Nova Venda</div><div class="qa-sub">À vista ou fiado</div></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Formulário Único Rápido (com Input Monetário Separador Decimal Fixo) -->
+    <div id="modalLaunch" class="overlay" role="dialog" aria-modal="true" aria-labelledby="launchTitle" onclick="backdropClose(event, 'modalLaunch')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="launchTitle" class="dialog-title">Nova despesa</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalLaunch')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <form id="launchForm" onsubmit="submitLaunch(event)" novalidate>
+          <div class="field">
+            <label for="moneyInput">Valor (separador decimal fixo)</label>
+            <div class="money-wrap">
+              <span class="money-prefix">R$</span>
+              <input id="moneyInput" class="money-input" type="text" inputmode="numeric" value="0,00" autocomplete="off" aria-describedby="moneyHint">
+            </div>
+            <div id="moneyHint" class="money-hint">Digite apenas números: ex. 100 → 1,00 · 125050 → 1.250,50</div>
+            <div id="moneyErr" class="field-err">Informe um valor maior que R$ 0,00.</div>
+          </div>
+
+          <div class="field">
+            <label for="descInput">Descrição</label>
+            <input id="descInput" class="input-box" type="text" placeholder="Ex.: Supermercado, Corte + Barba...">
+            <div id="descErr" class="field-err">Informe uma descrição curta.</div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="scopeInput">Escopo</label>
+              <select id="scopeInput" class="input-box">
+                <option value="pessoal">Pessoal</option>
+                <option value="comercial">Comercial</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="accInput">Conta / Cartão</label>
+              <select id="accInput" class="input-box">
+                <option value="Itaú Conta">Itaú Conta</option>
+                <option value="Nubank Ultravioleta">Nubank Ultravioleta</option>
+                <option value="Caixinha de Contas">Caixinha de Contas</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Campos secundários recolhidos sob demanda (UX-SCR-002) -->
+          <div class="optional-toggles">
+            <button type="button" class="opt-btn" onclick="toggleOptField('tagField')">+ Tag</button>
+            <button type="button" class="opt-btn" onclick="toggleOptField('noteField')">+ Observação</button>
+          </div>
+          <div id="tagField" class="field" style="display:none;">
+            <label for="tagInput">Tags livres</label>
+            <input id="tagInput" class="input-box" type="text" placeholder="#viagem #reforma">
+          </div>
+          <div id="noteField" class="field" style="display:none;">
+            <label for="noteInput">Observação</label>
+            <input id="noteInput" class="input-box" type="text" placeholder="Nota opcional">
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" class="btn-secondary" onclick="closeModal('modalLaunch')">Cancelar</button>
+            <button type="submit" id="launchSubmitBtn" class="btn-primary">Confirmar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 3. Folha de Sugestão de Distribuição de Salário (UX-FLOW-001 / REQ-010) -->
+    <div id="modalAlloc" class="overlay" role="dialog" aria-modal="true" aria-labelledby="allocTitle" onclick="backdropClose(event, 'modalAlloc')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <div>
+            <h3 id="allocTitle" class="dialog-title">Separar salário recebido</h3>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Salário Mensal · R$ 6.800,00 confirmado no Itaú Conta</div>
+          </div>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalAlloc')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="allocItems" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-hairline);display:flex;justify-content:space-between;font-size:13px;">
+          <span style="color:var(--text-secondary);">Total a separar agora</span>
+          <strong id="allocTotal" class="num" style="color:var(--semantic-positive);">R$ 3.950,00</strong>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalAlloc'); showToast('Separação dispensada — saldo mantido no Itaú Conta')">Dispensar</button>
+          <button type="button" id="allocConfirmBtn" class="btn-primary" onclick="confirmAllocation()">Executar separação</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Detalhamento 60 Dias do Livre para Gastar (UX-FLOW-002 / BR-005) -->
+    <div id="modalLiquidity" class="overlay" role="dialog" aria-modal="true" aria-labelledby="liqTitle" onclick="backdropClose(event, 'modalLiquidity')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="liqTitle" class="dialog-title">Projeção sequencial · 60 dias</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalLiquidity')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div id="liqEvents"></div>
+      </div>
+    </div>
+
+    <!-- 5. Preview Rápido de Notificações -->
+    <div id="modalNotif" class="overlay" role="dialog" aria-modal="true" aria-labelledby="notifTitle" onclick="backdropClose(event, 'modalNotif')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="notifTitle" class="dialog-title">Notificações</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalNotif')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="list-row" style="padding:10px 0;">
+          <div class="squircle danger"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+          <div class="row-info">
+            <div class="row-title">Aluguel Apartamento atrasado</div>
+            <div class="row-meta">Venceu ontem · R$ 1.850,00</div>
+          </div>
+        </div>
+        <div class="list-row" style="padding:10px 0;">
+          <div class="squircle" style="color:var(--semantic-warning);background:var(--semantic-warning-soft);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></div>
+          <div class="row-info">
+            <div class="row-title">Fatura Nubank Ultravioleta fechada</div>
+            <div class="row-meta">Vence 05/Nov · R$ 2.340,50</div>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="document.getElementById('notifDot').style.display='none'; closeModal('modalNotif'); showToast('Notificações marcadas como lidas')">Marcar lidas</button>
+          <button class="btn-primary" onclick="closeModal('modalNotif'); showToast('Abre /notificacoes (Tela 7)')">Ver central</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  // ==================== HELPERS MONETÁRIOS (CENTAVOS INTEIROS) ====================
+  function fmtBRL(cents) {
+    const neg = cents < 0;
+    const abs = Math.abs(Math.round(cents));
+    const str = (abs / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (neg ? '-R$ ' : 'R$ ') + str;
+  }
+
+  function attachFixedDecimalInput(el, initialCents, onChange) {
+    let cents = initialCents || 0;
+    const render = () => {
+      el.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      el.dataset.cents = String(cents);
+      if (onChange) onChange(cents);
+    };
+    el.onkeydown = (e) => {
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        if (cents < 999999999) { cents = cents * 10 + Number(e.key); render(); }
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        cents = Math.floor(cents / 10); render();
+      } else if (['Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        return;
+      } else if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'a'].includes(e.key.toLowerCase())) {
+        return;
+      } else {
+        e.preventDefault();
+      }
+    };
+    el.onpaste = (e) => {
+      e.preventDefault();
+      const raw = (e.clipboardData.getData('text') || '').replace(/[^\d]/g, '');
+      if (raw) { cents = Number(raw.slice(0, 11)); render(); }
+    };
+    render();
+    return { setCents(v) { cents = v; render(); }, getCents() { return cents; } };
+  }
+
+  // ==================== DADOS REALISTAS ====================
+  const MONTHS = ['Set 2026', 'Out 2026', 'Nov 2026'];
+  const INITIAL_STATE = () => ({
+    viewport: 'mobile',
+    screenState: 'normal',
+    liquidityMode: 'healthy',
+    monthIdx: 1,
+    scope: 'todos',
+    evoRange: 6,
+    evoSelectedIdx: 5,
+    todayCollapsed: false,
+    activeCardId: 'uv',
+    radarSelecting: false,
+    selectedRadarIds: new Set(),
+    offlineQueue: 0,
+    launchMode: 'expense',
+    operationalCents: 542000,
+    upcomingUncoveredCents: 327920,
+    todayItems: [
+      { id: 't1', title: 'Aluguel Apartamento', status: 'overdue', dateLabel: '25/Out', account: 'Itaú Conta', amount: 185000, kind: 'expense', scope: 'pessoal', reserved: false },
+      { id: 't2', title: 'Energia Elétrica (Enel)', status: 'today', dateLabel: 'Hoje', account: 'Caixinha de Contas', amount: 24890, kind: 'expense', scope: 'pessoal', reserved: true },
+      { id: 't3', title: 'Salário Mensal', status: 'today', dateLabel: 'Hoje', account: 'Itaú Conta', amount: 680000, kind: 'income', scope: 'pessoal', hasAllocRules: true }
+    ],
+    allocDraft: [
+      { id: 'a1', label: 'Reserva de Emergência', target: 'Caixinha Reserva', cents: 100000 },
+      { id: 'a2', label: 'Meta Casamento', target: 'Caixinha Meta', cents: 80000 },
+      { id: 'a3', label: 'Caixinha de Contas (Fatura + Financ.)', target: 'Caixinha de Contas', cents: 215000 }
+    ],
+    kpis: {
+      todos:     { inc: 945000, incPrev: 1625000, exp: 582040, expPrev: 891930, goalSaved: 180000, goalTarget: 250000 },
+      pessoal:   { inc: 520000, incPrev: 1200000, exp: 431040, expPrev: 695930, goalSaved: 180000, goalTarget: 250000 },
+      comercial: { inc: 425000, incPrev: 425000,  exp: 151000, expPrev: 196000, goalSaved: 0,      goalTarget: 0 }
+    },
+    caps: {
+      todos: [
+        { name: 'Moradia', spent: 210000, limit: null },
+        { name: 'Alimentação', spent: 128000, limit: 200000 },
+        { name: 'Insumos Comerciais', spent: 92000, limit: 150000 },
+        { name: 'Lazer & Saídas', spent: 70400, limit: 80000 },
+        { name: 'Transporte & Combustível', spent: 64800, limit: 60000 },
+        { name: 'Outros', spent: 16840, limit: null }
+      ],
+      pessoal: [
+        { name: 'Moradia', spent: 210000, limit: null },
+        { name: 'Alimentação', spent: 128000, limit: 200000 },
+        { name: 'Lazer & Saídas', spent: 70400, limit: 80000 },
+        { name: 'Transporte & Combustível', spent: 64800, limit: 60000 }
+      ],
+      comercial: [
+        { name: 'Insumos Comerciais', spent: 92000, limit: 150000 },
+        { name: 'Marketing & Anúncios', spent: 59000, limit: 70000 }
+      ]
+    },
+    cards: [
+      { id: 'uv', name: 'Nubank Ultravioleta', theme: 'theme-uv', due: 'Vence 05/Nov', closing: 'Fechada 28/Out', bill: 234050, limit: 1200000, status: 'Fechada' },
+      { id: 'black', name: 'Itaú Black', theme: 'theme-black', due: 'Vence 12/Nov', closing: 'Fecha 05/Nov', bill: 89000, limit: 1800000, status: 'Aberta' },
+      { id: 'inter', name: 'Inter Prime', theme: 'theme-inter', due: 'Vence 20/Nov', closing: 'Fecha 13/Nov', bill: 41230, limit: 750000, status: 'Aberta' }
+    ],
+    radar: [
+      { id: 'r1', title: 'Financiamento Imóvel', due: '01/Nov', account: 'Itaú Conta', amount: 192000, scope: 'pessoal', coverage: 'partial', coveragePct: 50 },
+      { id: 'r2', title: 'Fatura Nubank Ultravioleta', due: '05/Nov', account: 'Itaú Conta', amount: 234050, scope: 'pessoal', coverage: 'reserved', coveragePct: 100 },
+      { id: 'r3', title: 'Aluguel Sala Comercial', due: '08/Nov', account: 'Itaú Conta', amount: 110000, scope: 'comercial', coverage: 'uncovered', coveragePct: 0 },
+      { id: 'r4', title: 'Internet Fibra + Celular', due: '10/Nov', account: 'Itaú Conta', amount: 18990, scope: 'pessoal', coverage: 'uncovered', coveragePct: 0 }
+    ],
+    evo12: [
+      { m: 'Nov', inc: 13200, exp: 8400 }, { m: 'Dez', inc: 17500, exp: 11200 },
+      { m: 'Jan', inc: 12800, exp: 9100 }, { m: 'Fev', inc: 13400, exp: 8200 },
+      { m: 'Mar', inc: 14100, exp: 8900 }, { m: 'Abr', inc: 13900, exp: 9500 },
+      { m: 'Mai', inc: 14600, exp: 8700 }, { m: 'Jun', inc: 15200, exp: 9100 },
+      { m: 'Jul', inc: 14800, exp: 10400 }, { m: 'Ago', inc: 15500, exp: 8800 },
+      { m: 'Set', inc: 16100, exp: 9200 }, { m: 'Out', inc: 16250, exp: 8919 }
+    ]
+  });
+
+  let S = INITIAL_STATE();
+  let moneyController = null;
+  let toastTimer = null;
+
+  // ==================== CONTROLES DO LABORATÓRIO ====================
+  function setViewport(vp) {
+    S.viewport = vp;
+    document.getElementById('stage').className = 'stage mode-' + vp;
+    document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+    document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+  }
+
+  function setScreenState(st) {
+    S.screenState = st;
+    ['Normal', 'Loading', 'Empty', 'Error', 'Offline'].forEach(k => {
+      document.getElementById('st' + k).classList.toggle('active', st === k.toLowerCase());
+    });
+    document.getElementById('viewNormal').classList.toggle('active', st === 'normal' || st === 'offline');
+    document.getElementById('viewLoading').classList.toggle('active', st === 'loading');
+    document.getElementById('viewEmpty').classList.toggle('active', st === 'empty');
+    document.getElementById('viewError').classList.toggle('active', st === 'error');
+    document.getElementById('offlineBanner').classList.toggle('visible', st === 'offline');
+    updateQueuePill();
+  }
+
+  function setLiquidityMode(mode) {
+    S.liquidityMode = mode;
+    document.getElementById('scHealthy').classList.toggle('active', mode === 'healthy');
+    document.getElementById('scDeficit').classList.toggle('active', mode === 'deficit');
+    renderHero();
+  }
+
+  function resetDemo() {
+    const vp = S.viewport;
+    S = INITIAL_STATE();
+    S.viewport = vp;
+    setScreenState('normal');
+    setLiquidityMode('healthy');
+    renderAll();
+    showToast('Dados do laboratório reiniciados');
+  }
+
+  // ==================== RENDERIZAÇÃO ====================
+  function renderAll() {
+    document.getElementById('monthLabel').textContent = MONTHS[S.monthIdx];
+    // Retrospectiva aparece somente ao navegar para um mês anterior fechado (monthIdx < 1)
+    document.getElementById('wrappedPill').style.display = S.monthIdx < 1 ? 'inline-flex' : 'none';
+    renderToday();
+    renderHero();
+    renderKpis();
+    renderCapsAndGoal();
+    renderEvo();
+    renderWallet();
+    renderRadar();
+    updateQueuePill();
+  }
+
+  function renderToday() {
+    const card = document.getElementById('todayCard');
+    if (S.todayItems.length === 0) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = 'block';
+    const total = S.todayItems.length;
+    const overdue = S.todayItems.filter(i => i.status === 'overdue').length;
+    document.getElementById('todayTitle').textContent = `${total} ${total === 1 ? 'pendência' : 'pendências'}`;
+    const subEl = document.getElementById('todaySummary');
+    if (overdue > 0) {
+      subEl.style.display = 'block';
+      subEl.textContent = `${overdue} ${overdue === 1 ? 'atrasada' : 'atrasadas'}`;
+    } else {
+      subEl.style.display = 'none';
+    }
+    document.getElementById('todayDot').classList.toggle('has-overdue', overdue > 0);
+    card.classList.toggle('collapsed', S.todayCollapsed);
+    document.getElementById('todayToggle').setAttribute('aria-expanded', String(!S.todayCollapsed));
+
+    const list = document.getElementById('todayList');
+    list.innerHTML = S.todayItems.map(item => {
+      const isInc = item.kind === 'income';
+      const badge = item.status === 'overdue'
+        ? '<span class="badge danger">Atrasada</span>'
+        : (item.reserved ? '<span class="badge info">Reservada</span>' : '');
+      const verb = isInc ? 'Receber' : 'Pagar';
+      return `
+        <div class="list-row">
+          <div class="squircle ${isInc ? 'pos' : (item.status === 'overdue' ? 'danger' : '')}">
+            ${isInc
+              ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'
+              : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>'}
+          </div>
+          <div class="row-info">
+            <div class="row-title-line">
+              <span class="row-title">${item.title}</span>
+              ${badge}
+            </div>
+            <div class="row-meta">${item.dateLabel} · ${item.account}</div>
+          </div>
+          <div class="row-right">
+            <span class="row-amount num ${isInc ? 'pos' : ''}">${isInc ? '+ ' : ''}${fmtBRL(item.amount)}</span>
+            <button class="btn-row" id="btn-${item.id}" onclick="confirmTodayItem('${item.id}')">${verb}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderHero() {
+    const hero = document.getElementById('heroCard');
+    const isDeficit = S.liquidityMode === 'deficit';
+    hero.classList.toggle('deficit', isDeficit);
+
+    const op = isDeficit ? 218000 : S.operationalCents;
+    const up = isDeficit ? 252000 : S.upcomingUncoveredCents;
+    const free = Math.max(0, op - up);
+
+    document.getElementById('heroValue').textContent = isDeficit ? 'R$ 0,00' : fmtBRL(free);
+    document.getElementById('heroOperational').textContent = fmtBRL(op);
+    document.getElementById('heroUpcoming').textContent = fmtBRL(up);
+
+    const badge = document.getElementById('heroBadge');
+    if (isDeficit) {
+      badge.className = 'badge danger num';
+      badge.textContent = 'Déficit -R$ 340,00 · 01/Nov';
+    } else {
+      badge.className = 'badge positive num';
+      badge.textContent = 'Próx. 60 dias';
+    }
+
+    const svgHealthy = `
+      <svg class="curve-svg" viewBox="0 0 320 72" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="gPos" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34D399" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="62" x2="320" y2="62" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4"/>
+        <path d="M0,26 C40,24 65,44 108,46 C152,48 184,18 228,22 C268,26 294,16 320,14 L320,72 L0,72 Z" fill="url(#gPos)"/>
+        <path d="M0,26 C40,24 65,44 108,46 C152,48 184,18 228,22 C268,26 294,16 320,14" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="108" cy="46" r="4.5" fill="#14161B" stroke="#34D399" stroke-width="2.4"/>
+        <text x="116" y="42" fill="#B2B7C4" font-size="11" font-weight="600">Vale 01/Nov</text>
+      </svg>`;
+    const svgDeficit = `
+      <svg class="curve-svg" viewBox="0 0 320 72" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="gNeg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FB7185" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="#FB7185" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="0" y1="42" x2="320" y2="42" stroke="rgba(251,113,133,0.45)" stroke-dasharray="4 4"/>
+        <path d="M0,24 C45,26 78,60 116,62 C158,64 190,26 238,24 C274,22 296,18 320,16 L320,72 L0,72 Z" fill="url(#gNeg)"/>
+        <path d="M0,24 C45,26 78,60 116,62 C158,64 190,26 238,24 C274,22 296,18 320,16" fill="none" stroke="#FB7185" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="116" cy="62" r="4.5" fill="#14161B" stroke="#FB7185" stroke-width="2.4"/>
+        <text x="125" y="59" fill="#FB7185" font-size="11" font-weight="700">-R$ 340 · 01/Nov</text>
+      </svg>`;
+    document.getElementById('heroCurve').innerHTML = isDeficit ? svgDeficit : svgHealthy;
+  }
+
+  function renderKpis() {
+    const mult = S.monthIdx === 0 ? 0.94 : (S.monthIdx === 2 ? 1.05 : 1);
+    const k = S.kpis[S.scope];
+    const inc = Math.round(k.inc * mult);
+    const incPrev = Math.round(k.incPrev * mult);
+    const exp = Math.round(k.exp * mult);
+    const expPrev = Math.round(k.expPrev * mult);
+    const bal = inc - exp;
+    const eco = inc > 0 ? ((bal / inc) * 100) : 0;
+
+    document.getElementById('kpiInc').textContent = fmtBRL(inc);
+    document.getElementById('kpiIncPrev').textContent = 'Prev. ' + fmtBRL(incPrev);
+    document.getElementById('kpiExp').textContent = fmtBRL(exp);
+    document.getElementById('kpiExpPrev').textContent = 'Prev. ' + fmtBRL(expPrev);
+    document.getElementById('kpiBal').textContent = fmtBRL(bal);
+    const ecoEl = document.getElementById('kpiEco');
+    ecoEl.textContent = eco.toFixed(1).replace('.', ',') + '%';
+    ecoEl.className = 'badge num ' + (eco >= 20 ? 'positive' : (eco >= 0 ? 'warning' : 'danger'));
+  }
+
+  function renderCapsAndGoal() {
+    const items = [...S.caps[S.scope]].sort((a, b) => b.spent - a.spent);
+    const totalSpent = items.reduce((acc, c) => acc + c.spent, 0) || 1;
+    document.getElementById('capsList').innerHTML = items.map(c => {
+      const sharePct = Math.round((c.spent / totalSpent) * 100);
+      let capHtml = '';
+      let barCls = '';
+      if (c.limit) {
+        const capPct = Math.round((c.spent / c.limit) * 100);
+        const capColor = capPct >= 100 ? 'var(--semantic-danger)' : (capPct >= 80 ? 'var(--semantic-warning)' : 'var(--text-muted)');
+        if (capPct >= 100) barCls = 'danger';
+        capHtml = `<div class="num" style="font-size:12px;color:var(--text-muted);text-align:right;margin-top:2px;">Teto ${fmtBRL(c.limit)} · <span style="color:${capColor};font-weight:600;">${capPct}%</span></div>`;
+      }
+      return `
+        <div class="prog-item">
+          <div class="prog-top" style="align-items:flex-start;">
+            <span class="prog-name">${c.name}</span>
+            <div>
+              <div class="prog-right" style="justify-content:flex-end;">
+                <span class="prog-vals num" style="color:var(--text-primary);font-weight:600;">${fmtBRL(c.spent)}</span>
+                <span class="prog-pct num">${sharePct}%</span>
+              </div>
+              ${capHtml}
+            </div>
+          </div>
+          <div class="prog-track">
+            <div class="prog-fill ${barCls}" style="width:${Math.max(3, sharePct)}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const showGoal = S.scope !== 'comercial';
+    document.getElementById('goalDivider').style.display = showGoal ? 'block' : 'none';
+    document.getElementById('goalSection').style.display = showGoal ? 'block' : 'none';
+    if (showGoal) {
+      const k = S.kpis[S.scope];
+      const pct = Math.round((k.goalSaved / k.goalTarget) * 100);
+      document.getElementById('goalBadge').textContent = pct + '%';
+      document.getElementById('goalVals').textContent = `${fmtBRL(k.goalSaved)} / ${fmtBRL(k.goalTarget)}`;
+      document.getElementById('goalFill').style.width = Math.min(100, pct) + '%';
+    }
+  }
+
+  function renderEvo() {
+    const mult = S.scope === 'comercial' ? 0.34 : (S.scope === 'pessoal' ? 0.66 : 1);
+    const slice = S.evoRange === 6 ? S.evo12.slice(6) : S.evo12;
+    if (S.evoSelectedIdx >= slice.length) S.evoSelectedIdx = slice.length - 1;
+    const maxVal = Math.max(...slice.map(d => Math.max(d.inc, d.exp) * mult));
+
+    document.getElementById('evoChart').innerHTML = slice.map((d, idx) => {
+      const inc = Math.round(d.inc * mult);
+      const exp = Math.round(d.exp * mult);
+      const hInc = Math.max(8, Math.round((inc / maxVal) * 88));
+      const hExp = Math.max(8, Math.round((exp / maxVal) * 88));
+      return `
+        <div class="evo-col ${idx === S.evoSelectedIdx ? 'selected' : ''}" tabindex="0" onclick="selectEvo(${idx})" onkeydown="if(event.key==='Enter') selectEvo(${idx})">
+          <div class="evo-bars">
+            <div class="evo-bar inc" style="height:${hInc}px" title="Entradas"></div>
+            <div class="evo-bar exp ${exp > inc ? 'over' : ''}" style="height:${hExp}px" title="Despesas"></div>
+          </div>
+          <span class="evo-lbl">${d.m}</span>
+        </div>
+      `;
+    }).join('');
+
+    const cur = slice[S.evoSelectedIdx];
+    const incC = Math.round(cur.inc * mult) * 100;
+    const expC = Math.round(cur.exp * mult) * 100;
+    document.getElementById('evoTooltip').innerHTML = `
+      <strong>${cur.m} 2026</strong>
+      <span style="color:var(--semantic-positive)">Entradas ${fmtBRL(incC)}</span>
+      <span style="color:var(--text-secondary)">Despesas ${fmtBRL(expC)}</span>
+      <span style="color:var(--text-primary);font-weight:700;">Balanço ${fmtBRL(incC - expC)}</span>
+    `;
+  }
+
+  function renderWallet() {
+    const stack = document.getElementById('walletStack');
+    // Cartão em destaque (próximo vencimento / selecionado) na posição mais inferior da pilha
+    const others = S.cards.filter(c => c.id !== S.activeCardId).reverse();
+    const activeCard = S.cards.find(c => c.id === S.activeCardId);
+    const ordered = activeCard ? [...others, activeCard] : others;
+    stack.innerHTML = ordered.map(c => {
+      const active = c.id === S.activeCardId;
+      const avail = c.limit - c.bill;
+      const pct = Math.round((c.bill / c.limit) * 100);
+      return `
+        <article class="wallet-card ${c.theme} ${active ? '' : 'collapsed'}" tabindex="0" role="button" aria-expanded="${active}" onclick="selectCard('${c.id}')" onkeydown="if(event.key==='Enter') selectCard('${c.id}')">
+          <div class="wallet-top">
+            <div>
+              <div class="wallet-name">${c.name}</div>
+              <div class="wallet-due">${c.due} · ${c.status}</div>
+            </div>
+            <div class="wallet-bill num">${fmtBRL(c.bill)}</div>
+          </div>
+          <div class="wallet-details">
+            <div class="wallet-meta-row num">
+              <span>${c.closing}</span>
+              <span>Disponível ${fmtBRL(avail)}</span>
+            </div>
+            <div class="wallet-bar"><div class="wallet-bar-fill" style="width:${pct}%"></div></div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderRadar() {
+    const items = S.radar.filter(r => S.scope === 'todos' || r.scope === S.scope);
+    const card = document.getElementById('radarCard');
+    card.classList.toggle('selecting', S.radarSelecting);
+    document.getElementById('radarSelectBtn').textContent = S.radarSelecting ? 'Cancelar' : 'Selecionar';
+
+    const list = document.getElementById('radarList');
+    if (items.length === 0) {
+      list.innerHTML = `<div style="padding:20px;text-align:center;font-size:13px;color:var(--text-muted);">Nenhum vencimento pendente neste escopo.</div>`;
+    } else {
+      list.innerHTML = items.map(r => {
+        const checked = S.selectedRadarIds.has(r.id);
+        const covBadge = r.coverage === 'reserved'
+          ? '<span class="badge info">Reservada</span>'
+          : (r.coverage === 'partial'
+            ? `<span class="badge warning num">${r.coveragePct}% reservada</span>`
+            : '<span class="badge neutral">Descoberta</span>');
+        return `
+          <div class="list-row" ${S.radarSelecting ? `style="cursor:pointer;" onclick="toggleRadarItem('${r.id}')"` : ''}>
+            <div class="radar-check ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}">
+              ${checked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>' : ''}
+            </div>
+            <div class="row-info">
+              <div class="row-title-line">
+                <span class="row-title">${r.title}</span>
+                ${covBadge}
+              </div>
+              <div class="row-meta">${r.due} · ${r.account}</div>
+            </div>
+            <div class="row-right">
+              <span class="row-amount num">${fmtBRL(r.amount)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    updateBatchBar();
+  }
+
+  // ==================== INTERAÇÕES REAIS ====================
+  function changeMonth(delta) {
+    S.monthIdx = Math.max(0, Math.min(MONTHS.length - 1, S.monthIdx + delta));
+    renderAll();
+  }
+
+  function setScope(sc) {
+    S.scope = sc;
+    ['Todos', 'Pessoal', 'Comercial'].forEach(k => {
+      const btn = document.getElementById('scope' + k);
+      const act = sc === k.toLowerCase();
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-selected', String(act));
+    });
+    S.selectedRadarIds.clear();
+    renderKpis();
+    renderCapsAndGoal();
+    renderEvo();
+    renderRadar();
+  }
+
+  function setEvoRange(r) {
+    S.evoRange = r;
+    document.getElementById('evo6').classList.toggle('active', r === 6);
+    document.getElementById('evo12').classList.toggle('active', r === 12);
+    S.evoSelectedIdx = r - 1;
+    renderEvo();
+  }
+
+  function selectEvo(idx) { S.evoSelectedIdx = idx; renderEvo(); }
+  function selectCard(id) { S.activeCardId = id; renderWallet(); }
+  function toggleTodayCard() { S.todayCollapsed = !S.todayCollapsed; renderToday(); }
+
+  // Confirmação rápida <= 50 ms + trava duplo clique + distribuição de salário
+  function confirmTodayItem(id) {
+    const btn = document.getElementById('btn-' + id);
+    if (!btn || btn.disabled) return;
+    const item = S.todayItems.find(i => i.id === id);
+    if (!item) return;
+
+    // Feedback síncrono <= 50ms + trava duplo clique (NFR-PERF-002)
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.textContent = 'Salvando…';
+
+    setTimeout(() => {
+      S.todayItems = S.todayItems.filter(i => i.id !== id);
+      if (S.screenState === 'offline') {
+        S.offlineQueue += 1;
+        updateQueuePill();
+        renderToday();
+        showToast(`${item.title} enfileirado na fila segura (offline)`, true);
+        return;
+      }
+
+      if (item.kind === 'income') {
+        S.operationalCents += item.amount;
+        S.kpis.todos.inc += item.amount;
+        S.kpis.pessoal.inc += item.amount;
+        renderAll();
+        showToast(`${item.title} recebido em ${item.account} · ${fmtBRL(item.amount)}`);
+        if (item.hasAllocRules) openAllocModal();
+      } else {
+        if (!item.reserved) S.operationalCents = Math.max(0, S.operationalCents - item.amount);
+        S.upcomingUncoveredCents = Math.max(0, S.upcomingUncoveredCents - (item.reserved ? 0 : item.amount));
+        S.kpis.todos.exp += item.amount;
+        S.kpis.pessoal.exp += item.amount;
+        renderAll();
+        showToast(`${item.title} pago via ${item.account} · ${fmtBRL(item.amount)}`);
+      }
+    }, 280);
+  }
+
+  // Sugestão de separação de salário (UX-FLOW-001)
+  function openAllocModal() {
+    const wrap = document.getElementById('allocItems');
+    wrap.innerHTML = S.allocDraft.map((a, idx) => `
+      <div style="background:var(--surface-subtle);border:1px solid var(--border-hairline);border-radius:12px;padding:12px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:2px;">${a.label}</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Destino: ${a.target}</div>
+        <div class="money-wrap" style="height:40px;background:var(--surface-card);">
+          <span class="money-prefix" style="font-size:14px;">R$</span>
+          <input id="allocIn-${idx}" class="money-input" style="font-size:16px;" type="text" inputmode="numeric">
+        </div>
+      </div>
+    `).join('');
+
+    S.allocDraft.forEach((a, idx) => {
+      const inp = document.getElementById('allocIn-' + idx);
+      attachFixedDecimalInput(inp, a.cents, (c) => {
+        S.allocDraft[idx].cents = c;
+        const tot = S.allocDraft.reduce((acc, x) => acc + x.cents, 0);
+        document.getElementById('allocTotal').textContent = fmtBRL(tot);
+      });
+    });
+    openModal('modalAlloc');
+  }
+
+  function confirmAllocation() {
+    const btn = document.getElementById('allocConfirmBtn');
+    btn.disabled = true; btn.textContent = 'Separando…';
+    setTimeout(() => {
+      const tot = S.allocDraft.reduce((acc, x) => acc + x.cents, 0);
+      S.operationalCents = Math.max(0, S.operationalCents - tot);
+      S.kpis.todos.goalSaved += S.allocDraft[0].cents + S.allocDraft[1].cents;
+      S.kpis.pessoal.goalSaved += S.allocDraft[0].cents + S.allocDraft[1].cents;
+      btn.disabled = false; btn.textContent = 'Executar separação';
+      closeModal('modalAlloc');
+      renderAll();
+      showToast(`Separação executada atomicamente · ${fmtBRL(tot)}`);
+    }, 260);
+  }
+
+  // Seleção múltipla em lote no Radar (UX-IA-003)
+  function toggleRadarSelect() {
+    S.radarSelecting = !S.radarSelecting;
+    if (!S.radarSelecting) S.selectedRadarIds.clear();
+    renderRadar();
+  }
+  function toggleRadarItem(id) {
+    if (S.selectedRadarIds.has(id)) S.selectedRadarIds.delete(id);
+    else S.selectedRadarIds.add(id);
+    renderRadar();
+  }
+  function updateBatchBar() {
+    const bar = document.getElementById('batchBar');
+    const selected = S.radar.filter(r => S.selectedRadarIds.has(r.id));
+    if (!S.radarSelecting || selected.length === 0) {
+      bar.classList.remove('visible');
+      return;
+    }
+    const sum = selected.reduce((a, b) => a + b.amount, 0);
+    document.getElementById('batchCount').textContent = `${selected.length} selecionada${selected.length > 1 ? 's' : ''}`;
+    document.getElementById('batchSum').textContent = fmtBRL(sum);
+    bar.classList.add('visible');
+  }
+
+  function executeBatch(action) {
+    const btn = document.getElementById(action === 'reserve' ? 'btnBatchReserve' : 'btnBatchPay');
+    if (btn.disabled) return;
+    const orig = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Salvando…';
+    setTimeout(() => {
+      const count = S.selectedRadarIds.size;
+      if (S.screenState === 'offline') {
+        S.offlineQueue += count;
+        updateQueuePill();
+      } else if (action === 'reserve') {
+        S.radar.forEach(r => { if (S.selectedRadarIds.has(r.id)) { r.coverage = 'reserved'; r.coveragePct = 100; } });
+      } else {
+        S.radar = S.radar.filter(r => !S.selectedRadarIds.has(r.id));
+      }
+      S.selectedRadarIds.clear();
+      S.radarSelecting = false;
+      btn.disabled = false; btn.textContent = orig;
+      renderAll();
+      showToast(
+        S.screenState === 'offline'
+          ? `${count} ações em lote adicionadas à fila segura`
+          : (action === 'reserve' ? `${count} pendências reservadas na Caixinha de Contas` : `${count} pendências quitadas atomicamente`),
+        S.screenState === 'offline'
+      );
+    }, 280);
+  }
+
+  // Ações Rápidas + Formulário Único
+  function openQuickActions() { openModal('modalQA'); }
+
+  function openLaunchForm(mode) {
+    closeModal('modalQA');
+    S.launchMode = mode;
+    const titles = { expense: 'Nova despesa', income: 'Nova entrada', transfer: 'Transferência / Caixinha', sale: 'Nova venda' };
+    document.getElementById('launchTitle').textContent = titles[mode];
+    document.getElementById('scopeInput').value = mode === 'sale' ? 'comercial' : 'pessoal';
+    document.getElementById('descInput').value = '';
+    document.getElementById('moneyErr').classList.remove('show');
+    document.getElementById('descErr').classList.remove('show');
+    document.getElementById('tagField').style.display = 'none';
+    document.getElementById('noteField').style.display = 'none';
+    moneyController.setCents(0);
+    openModal('modalLaunch');
+    setTimeout(() => document.getElementById('moneyInput').focus(), 40);
+  }
+
+  function toggleOptField(id) {
+    const el = document.getElementById(id);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function submitLaunch(e) {
+    e.preventDefault();
+    const cents = moneyController.getCents();
+    const desc = document.getElementById('descInput').value.trim();
+    const sc = document.getElementById('scopeInput').value;
+    const acc = document.getElementById('accInput').value;
+
+    document.getElementById('moneyErr').classList.toggle('show', cents <= 0);
+    document.getElementById('descErr').classList.toggle('show', !desc);
+    if (cents <= 0 || !desc) return;
+
+    const btn = document.getElementById('launchSubmitBtn');
+    btn.disabled = true; btn.textContent = 'Salvando…';
+
+    setTimeout(() => {
+      if (S.screenState === 'offline') {
+        S.offlineQueue += 1;
+        updateQueuePill();
+      } else if (S.launchMode === 'income' || S.launchMode === 'sale') {
+        S.operationalCents += cents;
+        S.kpis.todos.inc += cents;
+        S.kpis[sc].inc += cents;
+      } else if (S.launchMode === 'expense') {
+        S.operationalCents = Math.max(0, S.operationalCents - cents);
+        S.kpis.todos.exp += cents;
+        S.kpis[sc].exp += cents;
+      }
+      btn.disabled = false; btn.textContent = 'Confirmar';
+      closeModal('modalLaunch');
+      renderAll();
+      showToast(
+        S.screenState === 'offline'
+          ? `${desc} (${fmtBRL(cents)}) enfileirado na fila segura`
+          : `${desc} registrado em ${acc} · ${fmtBRL(cents)}`,
+        S.screenState === 'offline'
+      );
+    }, 260);
+  }
+
+  // Detalhamento 60 dias
+  function openLiquidityModal() {
+    const isDef = S.liquidityMode === 'deficit';
+    const events = isDef ? [
+      { d: 'Hoje', t: 'Saldo operacional inicial', v: '+R$ 2.180,00', bal: 'R$ 2.180,00', neg: false },
+      { d: '01/Nov', t: 'Financiamento Imóvel (parcela descoberta)', v: '-R$ 1.920,00', bal: 'R$ 260,00', neg: false },
+      { d: '01/Nov', t: 'Condomínio (vale mínimo / gargalo)', v: '-R$ 600,00', bal: '-R$ 340,00', neg: true },
+      { d: '05/Nov', t: 'Salário Mensal (data pessimista)', v: '+R$ 6.800,00', bal: 'R$ 6.460,00', neg: false }
+    ] : [
+      { d: 'Hoje', t: 'Saldo operacional inicial', v: fmtBRL(S.operationalCents), bal: fmtBRL(S.operationalCents), neg: false },
+      { d: '01/Nov', t: 'Financiamento Imóvel (50% descoberto)', v: '-R$ 960,00', bal: fmtBRL(S.operationalCents - 96000), neg: false },
+      { d: '01/Nov', t: 'Despesas previstas até 05/Nov (vale mínimo)', v: '-R$ 2.319,20', bal: fmtBRL(Math.max(0, S.operationalCents - 327920)), neg: false },
+      { d: '05/Nov', t: 'Salário Mensal (data pessimista)', v: '+R$ 6.800,00', bal: fmtBRL(S.operationalCents - 327920 + 680000), neg: false }
+    ];
+    document.getElementById('liqEvents').innerHTML = events.map(ev => `
+      <div class="list-row" style="padding:11px 0;">
+        <div class="row-info">
+          <div class="row-title">${ev.t}</div>
+          <div class="row-meta">${ev.d} · Fluxo ${ev.v}</div>
+        </div>
+        <div class="row-amount num" style="color:${ev.neg ? 'var(--semantic-danger)' : 'var(--text-primary)'};">${ev.bal}</div>
+      </div>
+    `).join('');
+    openModal('modalLiquidity');
+  }
+
+  function openNotifModal() { openModal('modalNotif'); }
+
+  // Modal & Escape seguro (DS-COMP-007)
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.overlay.open').forEach(el => el.classList.remove('open'));
+    }
+  });
+
+  function updateQueuePill() {
+    document.getElementById('queuePill').textContent = `${S.offlineQueue} na fila segura`;
+  }
+
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = 'toast show' + (isWarn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  // Boot
+  moneyController = attachFixedDecimalInput(document.getElementById('moneyInput'), 0);
+  renderAll();
+</script>
+</body>
+</html>

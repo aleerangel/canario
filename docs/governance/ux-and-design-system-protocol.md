@@ -51,15 +51,17 @@ Usabilidade e estética **não podem ser decididas apenas por tabelas de texto**
    - O decisor humano escolhe ou combina elementos visualmente no navegador antes de congelar a direção.
 2. **Movimento 2 — Arquitetura da Informação, Navegação Única e Jornadas (`UX-001`):**
    - Definir o mapa único de rotas/URLs (eliminando 100% das divergências Desktop vs. Mobile listadas como referência negativa em `AUD-002`), navegação iOS PWA + Desktop, catálogo de ações rápidas, escopo do filtro no Dashboard e o desenho de baixo atrito das jornadas críticas (`PRD-001` Narrativas 1 a 5).
-3. **Movimento 3 — Prototipação Interativa e Especificação de Telas (`UX-002`):**
-   - Produzir protótipos interativos clicáveis (Mobile 390px + Desktop) para as telas-chave: Dashboard + Card do Dia, Extrato + Fluxo Único de Lançamento, Contas/Caixinhas/Patrimônio/CDI, Cartões *Wallet*/Faturas, Comercial/Fiados e Retrospectiva *Wrapped*.
-   - Validar estados completos (vazio, carregamento, erro, offline/sincronização, sucesso, feedback ≤ 50 ms e prevenção destrutiva segura) e consolidar em `UX-002`.
+3. **Movimento 3 — Prototipação Interativa Tela a Tela e Especificação (`UX-002`):**
+   - Produzir **1 protótipo HTML/CSS/JS interativo dedicado por tela/módulo** (nunca um protótipo monolítico "com tudo junto"), validando e aprovando **uma tela de cada vez** em Mobile 390px + Desktop: Dashboard + Card do Dia + *Livre para Gastar*, Extrato + Fluxo Único de Lançamento, Contas/Caixinhas/Patrimônio/CDI, Cartões *Wallet*/Faturas, Recorrências/Categorias/Tetos, Comercial/Fiados e Retrospectiva *Wrapped*/Notificações/Configurações.
+   - Validar estados completos em cada tela (normal, carregando, vazio, erro, offline/sincronização, feedback ≤ 50 ms e prevenção destrutiva segura) e consolidar em `UX-002`.
 4. **Movimento 4 — Congelamento do Design System Agnóstico de Stack (`DS-001` e `DS-002`):**
    - Consolidar tokens semânticos, tipografia (com `tabular-nums` para valores monetários), escalas e contraste WCAG 2.1 AA em `DS-001`, e o catálogo verificável de componentes base (`DS-COMP-*`) e regras de acessibilidade em `DS-002`.
 
-### Regra de Quarentena de Protótipos Descartáveis
-- Os arquivos HTML/CSS/JS do Laboratório Visual devem ser salvos **fora do código-fonte do produto** (preferencialmente no diretório de *scratch*/artefatos da sessão) e **não** devem ser commitados na branch `main`.
-- Eles servem exclusivamente como **evidência empírica para aprovação humana**; a única fonte normativa vinculante para os Blocos 4 e 5 são os documentos aprovados em `docs/design/`, mantidos **100% agnósticos de framework CSS, biblioteca de UI ou stack tecnológica**.
+### Regra de Referências Visuais Aprovadas (`docs/design/prototypes/`)
+- Rascunhos exploratórios e direções visuais não escolhidas (Movimento 1) permanecem descartáveis no diretório de *scratch* da sessão e **não** entram no repositório.
+- Os **protótipos finais aprovados de cada tela do Movimento 3** devem ser versionados em **`docs/design/prototypes/`** (ex.: `01-dashboard.html`, `02-extract.html`, ...) e referenciados em `UX-002` como **Referências Visuais Aprovadas (*Golden Visual References*)**, obedecendo duas salvaguardas:
+  1. **Fidelidade visual máxima, implementação limpa:** o front-end (Bloco 5+) deve replicar com fidelidade visual e interativa os protótipos aprovados, porém construído de forma limpa usando a arquitetura, componentização e stack escolhidas no Bloco 4 (proibido copiar HTML/JS monolítico ou dados mockados do protótipo como código de produção).
+  2. **Hierarquia normativa:** os documentos em `docs/design/` permanecem **100% agnósticos de stack**; em caso de divergência pontual entre um protótipo HTML e um documento normativo (`PRD-*`, `DS-*`, `UX-*`), **os documentos normativos prevalecem**.
 
 ---
 
@@ -78,4 +80,4 @@ Usabilidade e estética **não podem ser decididas apenas por tabelas de texto**
 
 1. `DS-001`, `UX-001`, `UX-002` e `DS-002` validados empiricamente via protótipos interativos (Mobile 390px + Desktop), aprovados pelo decisor humano (`status: approved`), registrados em `docs/INDEX.md` (atualizando Bloco 3 para `completed`) e aprovados por `python3 scripts/validate-docs.py --strict-approved` + revisão do subagente `doc-guardian` (`AGT-GOV-001`).
 2. Cobertura integral dos 16 requisitos funcionais (`REQ-001` a `REQ-016`), das 3 pautas herdadas do Bloco 2 e dos requisitos de acessibilidade/offline/fluidez (`NFR-PERF-002`, `NFR-PLAT-001/002`, `NFR-UX-001`).
-3. Zero prescrição prematura de framework CSS, biblioteca de UI ou backend nos documentos normativos, e nenhum arquivo de protótipo descartável incluído no PR para `main`.
+3. Zero prescrição prematura de framework CSS, biblioteca de UI ou backend nos documentos normativos, e inclusão no PR apenas dos protótipos finais aprovados das telas em `docs/design/prototypes/` (sem rascunhos descartados).

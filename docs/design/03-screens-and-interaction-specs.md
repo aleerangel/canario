@@ -18,7 +18,7 @@ last_updated: 2026-12-26
 
 # Especificação de Telas, Anatomia e Estados de Interação (`UX-002`)
 
-> **Estado do documento:** Especificação normativa aprovada (`approved`) consolidando a validação empírica do **Movimento 3** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) após aprovação final do decisor humano no protótipo clicável em `iPhone 390px` e `Desktop 1280px`. Especificação **100% agnóstica de stack tecnológica**.
+> **Estado do documento:** Especificação normativa aprovada (`approved`) consolidando a validação empírica tela a tela do **Movimento 3** de [`GOV-004`](../governance/ux-and-design-system-protocol.md) nos 7 protótipos clicáveis aprovados em `iPhone 390px` e `Desktop`. Especificação **100% agnóstica de stack tecnológica**.
 
 ---
 
@@ -82,3 +82,19 @@ Toda tela autenticada do Canário 1.0 implementa obrigatoriamente os 6 estados a
 - `/entrar` (`REQ-001`): Tela única *dark-first* centralizada com marca Canário e botão único de acesso via **Google OAuth** (com estados de carregamento e erro claro de autenticação; sem cadastro multi-usuário ou onboarding de 7 segmentos).
 - `/notificacoes` (`REQ-014`): Lista de alertas com marcação individual/global de lida e seção de preferências por tipo de alerta, antecedência em dias e ativação de **Web Push (iOS PWA / Desktop)**.
 - `/configuracoes` (`REQ-002`): Exclusivamente preferências pessoais, ativação do modo comercial, nome comercial opcional e encerramento de sessão Google OAuth (sem 7 segmentos, Pix ou templates WhatsApp).
+
+---
+
+## 3. Referências Visuais Aprovadas (*Golden Visual References*)
+
+Conforme [`GOV-004`](../governance/ux-and-design-system-protocol.md), os protótipos interativos finais aprovados abaixo servem como referência visual fiel para a implementação limpa no Bloco 5+ (em caso de divergência pontual, os documentos normativos `PRD-*`, `DS-*` e `UX-*` prevalecem):
+
+| Tela / Especificação | Referência Visual Aprovada | Cobertura |
+| :--- | :--- | :--- |
+| `UX-SCR-001` — Painel Principal | [`01-dashboard.html`](./prototypes/01-dashboard.html) | Dashboard, Card de Pendências, *Livre para Gastar* (saudável/déficit), Filtro de Escopo, *Wallet* e Ações Rápidas |
+| `UX-SCR-002` — Extrato Unificado | [`02-extract.html`](./prototypes/02-extract.html) | Busca + Folha de Filtros, Fluxo Único de Lançamento, Reserva individual, Ações em Lote e PDF |
+| `UX-SCR-003` — Carteira & Patrimônio | [`03-wallet.html`](./prototypes/03-wallet.html) | Contas Operacionais, Bater Saldo, Caixinha de Contas, Reserva/Metas CDI, Rendimentos e Patrimônio |
+| `UX-SCR-003` — Cartões & Faturas | [`04-credit-cards.html`](./prototypes/04-credit-cards.html) | *Wallet* empilhada, Faturas por competência, Quitação, Pagamento Parcial (livre/por item), Estorno e Reserva |
+| `UX-SCR-004` — Planejar | [`05-planning.html`](./prototypes/05-planning.html) | Recorrências (com regras de distribuição), Tetos de Despesa, Metas de Aporte e Categorias |
+| `UX-SCR-005` — Comercial Enxuto | [`06-commercial.html`](./prototypes/06-commercial.html) | Raio-X Comercial, Vendas & Fiados, Amortizações, Ficha de Clientes e Catálogo |
+| `UX-SCR-006` / `UX-SCR-007` | [`07-wrapped-notifications-settings-login.html`](./prototypes/07-wrapped-notifications-settings-login.html) | Retrospectiva *Wrapped*, Central de Notificações + Web Push, Configurações e Login Google OAuth |

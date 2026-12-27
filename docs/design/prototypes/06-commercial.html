@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canário 1.0 — Laboratório Tela 6: Comercial Enxuto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface-canvas: #090A0D;
+    --surface-chrome: rgba(15, 17, 22, 0.88);
+    --surface-card: #14161B;
+    --surface-subtle: #1C1F26;
+    --surface-elevated: #252932;
+    --surface-btn-row: #242934;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    --text-primary: #FAFAFC;
+    --text-secondary: #B2B7C4;
+    --text-muted: #9399A8;
+    --text-on-accent: #FFFFFF;
+
+    --accent-interactive: #4C8DFF;
+    --accent-interactive-soft: rgba(76, 141, 255, 0.14);
+    --semantic-positive: #34D399;
+    --semantic-positive-soft: rgba(52, 211, 153, 0.13);
+    --semantic-warning: #F5B027;
+    --semantic-warning-soft: rgba(245, 176, 39, 0.14);
+    --semantic-danger: #FB7185;
+    --semantic-danger-soft: rgba(251, 113, 133, 0.14);
+    --semantic-info: #93C5FD;
+    --semantic-info-soft: rgba(147, 197, 253, 0.14);
+
+    --radius-card: 20px;
+    --radius-fab: 14px;
+    --radius-control: 10px;
+    --radius-btn-row: 8px;
+    --radius-badge: 6px;
+    --radius-pill: 999px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050608; color: var(--text-primary);
+    font-family: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-interactive); outline-offset: 2px;
+  }
+
+  /* LAB BAR */
+  .lab-bar { position: sticky; top: 0; z-index: 1000; background: rgba(12, 14, 19, 0.96); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-strong); padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; font-size: 12px; }
+  .lab-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; padding-right: 12px; border-right: 1px solid var(--border-hairline); }
+  .lab-tag { background: var(--accent-interactive-soft); color: var(--accent-interactive); padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .lab-group { display: flex; align-items: center; gap: 6px; }
+  .lab-label { color: var(--text-muted); font-weight: 600; }
+  .lab-seg { display: inline-flex; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px; }
+  .lab-seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .lab-seg button.active { background: var(--accent-interactive); color: var(--text-on-accent); }
+  .lab-reset { margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 600; }
+
+  /* STAGE */
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px 48px; min-height: calc(100vh - 54px); }
+  .stage.mode-desktop { padding: 0; }
+  .device-frame { position: relative; background: var(--surface-canvas); overflow: hidden; display: flex; flex-direction: column; }
+  .stage.mode-mobile .device-frame { width: 390px; height: 844px; border-radius: 46px; border: 8px solid #222630; box-shadow: 0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.1); }
+  .stage.mode-desktop .device-frame { width: 100%; max-width: 1440px; min-height: calc(100vh - 54px); flex-direction: row; }
+
+  .ios-status { display: none; height: 48px; padding: 14px 26px 0; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; background: var(--surface-canvas); flex-shrink: 0; position: relative; z-index: 20; }
+  .stage.mode-mobile .ios-status { display: flex; }
+  .dynamic-island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 112px; height: 28px; background: #000; border-radius: 20px; }
+
+  /* Sidebar */
+  .sidebar { display: none; width: 232px; flex-shrink: 0; background: var(--surface-card); border-right: 1px solid var(--border-hairline); padding: 20px 14px 16px; flex-direction: column; justify-content: space-between; position: sticky; top: 54px; height: calc(100vh - 54px); max-height: 760px; }
+  .stage.mode-desktop .sidebar { display: flex; }
+  .sb-logo { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+  .sb-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4C8DFF, #34D399); display: grid; place-items: center; color: #090A0D; font-weight: 800; }
+  .sb-cta { width: 100%; height: 40px; border-radius: var(--radius-control); background: var(--accent-interactive); color: var(--text-on-accent); font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .sb-group-title { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 6px; }
+  .sb-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--text-secondary); font-size: 13.5px; font-weight: 500; text-align: left; }
+  .sb-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+  .sb-item.active { background: var(--surface-subtle); color: var(--text-primary); font-weight: 600; }
+  .sb-item.active svg { color: var(--accent-interactive); }
+  .sb-footer { border-top: 1px solid var(--border-hairline); padding-top: 12px; display: flex; align-items: center; gap: 9px; }
+  .sb-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--surface-elevated); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+  /* Main */
+  .app-main { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--surface-canvas); position: relative; }
+  .stage.mode-mobile .app-main { padding: 6px 16px 110px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .app-main::-webkit-scrollbar { display: none; }
+  .stage.mode-desktop .app-main { padding: 24px 32px 64px; }
+
+  .offline-banner { display: none; background: var(--semantic-warning-soft); border: 1px solid rgba(245, 176, 39, 0.32); color: var(--semantic-warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; font-weight: 600; align-items: center; justify-content: space-between; gap: 10px; }
+  .offline-banner.visible { display: flex; }
+  .queue-pill { background: rgba(245, 176, 39, 0.22); color: #FDE68A; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  .top-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; }
+  .month-switcher { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-pill); padding: 3px; }
+  .month-btn { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text-secondary); }
+  .month-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .month-label { font-size: 13px; font-weight: 700; padding: 0 6px; min-width: 72px; text-align: center; }
+
+  .sub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 3px; margin-bottom: 16px; max-width: 540px; }
+  .sub-tabs button { height: 34px; border-radius: 9px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .sub-tabs button.active { background: var(--surface-elevated); color: var(--text-primary); box-shadow: var(--highlight-specular); }
+
+  /* Cards & KPIs */
+  .com-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .stage.mode-desktop .com-grid { grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
+
+  .card { background: var(--surface-card); border: 1px solid var(--border-hairline); box-shadow: var(--highlight-specular); border-radius: var(--radius-card); overflow: hidden; margin-bottom: 16px; }
+  .card-pad { padding: 18px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .hairline { height: 1px; background: var(--border-hairline); width: 100%; }
+
+  .kpi-2x2 { display: grid; grid-template-columns: 1fr 1fr; }
+  .kpi-cell { padding: 15px 16px; border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); }
+  .kpi-cell:nth-child(even) { border-right: none; }
+  .kpi-cell:nth-last-child(-n+2) { border-bottom: none; }
+  .kpi-lbl { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  .kpi-val { font-size: 18px; font-weight: 800; margin-top: 3px; white-space: nowrap; }
+  .kpi-val.pos { color: var(--semantic-positive); }
+  .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .search-box { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--surface-card); border: 1px solid var(--border-strong); margin-bottom: 12px; }
+  .search-box input { flex: 1; background: none; border: none; outline: none; font-size: 13.5px; color: var(--text-primary); min-width: 0; }
+
+  /* Rows com indicador lateral de status */
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--border-hairline); border-left: 3px solid transparent; cursor: pointer; transition: background 100ms; }
+  .list-row:last-child { border-bottom: none; }
+  .list-row:hover { background: rgba(255,255,255,0.03); }
+  .list-row.st-overdue { border-left-color: var(--semantic-danger); background: rgba(251, 113, 133, 0.04); }
+  .list-row.st-open { border-left-color: var(--semantic-warning); background: rgba(245, 176, 39, 0.035); }
+  .row-info { flex: 1; min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .row-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .row-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .row-amt.pos { color: var(--semantic-positive); }
+
+  /* Badges & Buttons */
+  .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-badge); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.positive { background: var(--semantic-positive-soft); color: var(--semantic-positive); }
+  .badge.warning { background: var(--semantic-warning-soft); color: var(--semantic-warning); }
+  .badge.danger { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .badge.info { background: var(--semantic-info-soft); color: var(--semantic-info); }
+  .badge.neutral { background: var(--surface-elevated); color: var(--text-secondary); }
+
+  .pill-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill-btn.active { background: var(--accent-interactive-soft); border-color: var(--accent-interactive); color: var(--accent-interactive); }
+  .btn-row { height: 34px; padding: 0 12px; border-radius: var(--radius-btn-row); background: var(--surface-btn-row); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-primary { height: 42px; padding: 0 16px; border-radius: var(--radius-control); background: var(--accent-interactive); color: var(--text-on-accent); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-secondary { height: 42px; padding: 0 16px; border-radius: var(--radius-control); background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+  /* Bottom Nav */
+  .bottom-nav { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--surface-chrome); backdrop-filter: blur(20px); border-top: 1px solid var(--border-hairline); padding: 8px 8px 24px; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center; }
+  .stage.mode-mobile .bottom-nav { display: grid; }
+  .nav-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 4px 0; }
+  .fab-btn { width: 48px; height: 48px; border-radius: var(--radius-fab); background: var(--accent-interactive); color: var(--text-on-accent); display: grid; place-items: center; margin: 0 8px; box-shadow: 0 8px 20px rgba(76, 141, 255, 0.35); }
+
+  /* Modals */
+  .overlay { position: fixed; inset: 0; z-index: 800; background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .stage.mode-mobile .overlay { position: absolute; align-items: flex-end; padding: 0; }
+  .overlay.open { display: flex; }
+  .dialog { width: 100%; max-width: 470px; max-height: 88vh; overflow-y: auto; overflow-x: hidden; background: var(--surface-card); border: 1px solid var(--border-strong); box-shadow: 0 24px 64px rgba(0,0,0,0.75); border-radius: 20px; padding: 20px; }
+  .stage.mode-mobile .dialog { width: 100%; max-width: 100%; max-height: 86%; border-radius: 24px 24px 0 0; border-bottom: none; padding: 16px 16px 32px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .dialog::-webkit-scrollbar { display: none; }
+  .sheet-handle { display: none; width: 38px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.2); margin: 0 auto 14px; }
+  .stage.mode-mobile .sheet-handle { display: block; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+  .dialog-title { font-size: 16px; font-weight: 700; }
+  .close-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-subtle); display: grid; place-items: center; color: var(--text-secondary); flex-shrink: 0; }
+
+  .seg-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .seg-2 button { height: 34px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .seg-2 button.active { background: var(--surface-elevated); color: var(--text-primary); }
+
+  .field { margin-bottom: 12px; min-width: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .input-box { width: 100%; max-width: 100%; min-width: 0; height: 42px; padding: 0 11px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; }
+  .money-wrap { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--surface-subtle); border: 1px solid var(--border-strong); max-width: 100%; }
+  .money-wrap:focus-within { border-color: var(--accent-interactive); box-shadow: 0 0 0 2px var(--accent-interactive-soft); }
+  .money-prefix { font-size: 15px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+  .money-input { flex: 1; min-width: 0; width: 100%; background: none; border: none; outline: none; font-size: 22px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums lining-nums; }
+  .field-err { font-size: 12px; color: var(--semantic-danger); margin-top: 6px; display: none; }
+  .field-err.show { display: block; }
+  .form-row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .dialog-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .dialog-actions > * { flex: 1; }
+
+  .sale-item-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border-hairline); margin-bottom: 6px; }
+
+  /* States */
+  .state-view { display: none; }
+  .state-view.active { display: block; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .skel { background: linear-gradient(90deg, var(--surface-subtle) 25%, #232732 50%, var(--surface-subtle) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 20px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .center-state { background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: 42px 24px; text-align: center; max-width: 440px; margin: 36px auto; }
+  .center-icon { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px; display: grid; place-items: center; background: var(--surface-subtle); color: var(--accent-interactive); }
+  .center-icon.err { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .center-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .center-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+
+  .toast { position: fixed; top: 68px; right: 20px; z-index: 950; background: var(--surface-elevated); border: 1px solid var(--border-strong); box-shadow: 0 14px 32px rgba(0,0,0,0.6); border-radius: 12px; padding: 12px 14px; max-width: 340px; display: none; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
+  .stage.mode-mobile .toast { position: absolute; top: 56px; left: 16px; right: 16px; max-width: none; }
+  .toast.show { display: flex; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-positive); flex-shrink: 0; }
+  .toast.warn .toast-dot { background: var(--semantic-warning); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="lab-bar" aria-label="Controles do Laboratório Visual">
+  <div class="lab-brand">
+    <span>Canário 1.0</span>
+    <span class="lab-tag">Tela 6/7 · Comercial</span>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Viewport:</span>
+    <div class="lab-seg">
+      <button id="vpMobile" class="active" onclick="setViewport('mobile')">iPhone 390px</button>
+      <button id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+    </div>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Estado:</span>
+    <div class="lab-seg">
+      <button id="stNormal" class="active" onclick="setScreenState('normal')">Normal</button>
+      <button id="stLoading" onclick="setScreenState('loading')">Carregando</button>
+      <button id="stEmpty" onclick="setScreenState('empty')">Vazio</button>
+      <button id="stError" onclick="setScreenState('error')">Erro</button>
+      <button id="stOffline" onclick="setScreenState('offline')">Offline</button>
+    </div>
+  </div>
+  <button class="lab-reset" onclick="resetDemo()">Reiniciar dados</button>
+</header>
+
+<main id="stage" class="stage mode-mobile">
+  <div class="device-frame">
+    <div class="ios-status" aria-hidden="true">
+      <span class="num">23:05</span>
+      <div class="dynamic-island"></div>
+      <span style="display:flex;gap:6px;align-items:center;">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 9h2v3H1V9zm4-3h2v6H5V6zm4-3h2v9H9V3zm4-3h2v12h-2V0z" fill="#FAFAFC"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="2.5" stroke="#FAFAFC" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="#34D399"/><path d="M20.5 4v4" stroke="#FAFAFC" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <aside class="sidebar" aria-label="Navegação desktop">
+      <div>
+        <div class="sb-logo"><div class="sb-mark">C</div><span>Canário</span></div>
+        <button class="sb-cta" onclick="openSaleModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nova venda
+        </button>
+        <div class="sb-group-title">Finanças</div>
+        <button class="sb-item" onclick="showToast('Volta para /painel (Tela 1)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Painel</button>
+        <button class="sb-item" onclick="showToast('Volta para /extrato (Tela 2)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Extrato</button>
+        <button class="sb-item" onclick="showToast('Volta para /carteira (Tela 3)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>Carteira</button>
+        <button class="sb-item" onclick="showToast('Volta para /carteira/cartoes (Tela 4)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg>Cartões</button>
+        <button class="sb-item" onclick="showToast('Volta para /planejar (Tela 5)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planejar</button>
+        <div class="sb-group-title">Comercial</div>
+        <button class="sb-item active" onclick="showToast('Você está em /comercial (Tela 6)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>Raio-X &amp; Vendas</button>
+      </div>
+      <div class="sb-footer">
+        <div class="sb-avatar">AR</div>
+        <div><div style="font-size:13px;font-weight:600;">Alexandre</div><div style="font-size:12px;color:var(--text-muted);">Configurações</div></div>
+      </div>
+    </aside>
+
+    <section class="app-main">
+      <div id="offlineBanner" class="offline-banner" role="status">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.8a10 10 0 0 1 5.2-2.6"/></svg>
+          <span>Offline · Última sinc. há 4 min</span>
+        </div>
+        <span id="queuePill" class="queue-pill num">0 na fila segura</span>
+      </div>
+
+      <div class="top-header">
+        <h1 class="page-title">Comercial</h1>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="month-switcher" aria-label="Seletor de mês">
+            <button class="month-btn" aria-label="Mês anterior" onclick="changeMonth(-1)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <span id="monthLabel" class="month-label num">Out 2026</span>
+            <button class="month-btn" aria-label="Próximo mês" onclick="changeMonth(1)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+          <button id="topComBtn" class="pill-btn active" onclick="openPrimaryAction()">+ Venda</button>
+        </div>
+      </div>
+
+      <div class="sub-tabs" role="tablist">
+        <button id="t-xray" class="active" onclick="setTab('xray')">Raio-X</button>
+        <button id="t-sales" onclick="setTab('sales')">Vendas</button>
+        <button id="t-clients" onclick="setTab('clients')">Clientes</button>
+        <button id="t-catalog" onclick="setTab('catalog')">Catálogo</button>
+      </div>
+
+      <!-- ==================== NORMAL / OFFLINE ==================== -->
+      <div id="viewNormal" class="state-view active">
+        <!-- ABA 1: RAIO-X -->
+        <div id="p-xray" class="tab-panel active">
+          <div class="com-grid">
+            <div>
+              <section class="card" aria-label="Indicadores comerciais">
+                <div class="kpi-2x2">
+                  <div class="kpi-cell">
+                    <div class="kpi-lbl">Faturamento</div>
+                    <div id="rxRev" class="kpi-val pos num">R$ 0,00</div>
+                    <div class="kpi-sub num" style="color:var(--semantic-positive);">+14,8% vs. mês ant.</div>
+                  </div>
+                  <div class="kpi-cell">
+                    <div class="kpi-lbl">Despesas</div>
+                    <div id="rxExp" class="kpi-val num">R$ 1.510,00</div>
+                    <div class="kpi-sub num">34,2% das entradas</div>
+                  </div>
+                  <div class="kpi-cell">
+                    <div class="kpi-lbl">Lucro líquido</div>
+                    <div id="rxProfit" class="kpi-val pos num">R$ 0,00</div>
+                    <div class="kpi-sub">Regime de caixa</div>
+                  </div>
+                  <div class="kpi-cell">
+                    <div class="kpi-lbl">Ticket médio</div>
+                    <div id="rxTicket" class="kpi-val num">R$ 0,00</div>
+                    <div id="rxSalesCount" class="kpi-sub num">0 vendas</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card card-pad" style="cursor:pointer;" onclick="setTab('sales'); setSalesFilter('open')">
+                <div class="card-head" style="margin-bottom:10px;">
+                  <h2 class="card-title">Fiados em aberto</h2>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <div style="background:var(--surface-subtle);border-radius:12px;padding:10px 12px;">
+                    <div class="kpi-lbl">A receber</div>
+                    <div id="rxFiadoOpen" class="num" style="font-size:16px;font-weight:800;color:var(--semantic-warning);margin-top:2px;">R$ 0,00</div>
+                  </div>
+                  <div style="background:var(--surface-subtle);border-radius:12px;padding:10px 12px;">
+                    <div class="kpi-lbl">Vencido</div>
+                    <div id="rxFiadoOverdue" class="num" style="font-size:16px;font-weight:800;color:var(--semantic-danger);margin-top:2px;">R$ 0,00</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div>
+              <section class="card" aria-label="Top clientes">
+                <div class="card-pad" style="padding-bottom:10px;"><h2 class="card-title">Top clientes (recebido)</h2></div>
+                <div class="hairline"></div>
+                <div id="rxTopClients"></div>
+              </section>
+
+              <section class="card" aria-label="Mais vendidos">
+                <div class="card-pad" style="padding-bottom:10px;"><h2 class="card-title">Mais vendidos</h2></div>
+                <div class="hairline"></div>
+                <div id="rxTopItems"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: VENDAS & FIADOS -->
+        <div id="p-sales" class="tab-panel">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="salesSearch" type="text" placeholder="Buscar cliente ou serviço..." oninput="renderAll()">
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button id="sf-all" class="pill-btn active" onclick="setSalesFilter('all')">Todas</button>
+            <button id="sf-open" class="pill-btn" onclick="setSalesFilter('open')">Fiados</button>
+            <button id="sf-overdue" class="pill-btn" onclick="setSalesFilter('overdue')">Vencidos</button>
+          </div>
+          <section class="card"><div id="salesList"></div></section>
+        </div>
+
+        <!-- ABA 3: CLIENTES -->
+        <div id="p-clients" class="tab-panel">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="clientSearch" type="text" placeholder="Buscar cliente..." oninput="renderAll()">
+          </div>
+          <section class="card"><div id="clientsList"></div></section>
+        </div>
+
+        <!-- ABA 4: CATÁLOGO -->
+        <div id="p-catalog" class="tab-panel">
+          <section class="card"><div id="catalogList"></div></section>
+        </div>
+      </div>
+
+      <!-- SKELETON / EMPTY / ERROR -->
+      <div id="viewLoading" class="state-view" aria-busy="true">
+        <div class="skel" style="height:170px;margin-bottom:16px;"></div>
+        <div class="skel" style="height:240px;"></div>
+      </div>
+
+      <div id="viewEmpty" class="state-view">
+        <div class="center-state">
+          <div class="center-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/></svg></div>
+          <h2 class="center-title">Nenhuma venda registrada</h2>
+          <p class="center-desc">Registre sua primeira venda à vista ou fiado para acompanhar seu faturamento.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); openSaleModal()">Registrar venda</button>
+        </div>
+      </div>
+
+      <div id="viewError" class="state-view" role="alert">
+        <div class="center-state">
+          <div class="center-icon err"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+          <h2 class="center-title">Erro ao carregar comercial</h2>
+          <p class="center-desc">Nenhum dado foi alterado. Tente novamente.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); showToast('Módulo comercial recarregado')">Tentar novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Nav Mobile -->
+    <nav class="bottom-nav" aria-label="Navegação mobile">
+      <button class="nav-tab" onclick="showToast('Volta para /painel (Tela 1)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Painel</span></button>
+      <button class="nav-tab" onclick="showToast('Volta para /extrato (Tela 2)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Extrato</span></button>
+      <button class="fab-btn" aria-label="Nova venda" onclick="openSaleModal()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="nav-tab" onclick="showToast('Volta para /carteira (Tela 3)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg><span>Carteira</span></button>
+      <button class="nav-tab" onclick="showToast('Volta para /planejar (Tela 5)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Planejar</span></button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toastMsg"></span></div>
+
+    <!-- ==================== MODAL 1: FORMULÁRIO ÚNICO DE VENDA (CRIAR / EDITAR + CLIENTE INLINE + AMORTIZAR) ==================== -->
+    <div id="modalSale" class="overlay" role="dialog" aria-modal="true" aria-labelledby="saleTitle" onclick="backdropClose(event, 'modalSale')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="saleTitle" class="dialog-title">Nova venda</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalSale')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+
+        <!-- Bloco de Amortização (só aparece editando fiado em aberto) -->
+        <div id="fiadoAmortBox" style="display:none;background:var(--surface-subtle);border:1px solid var(--border-hairline);border-radius:12px;padding:12px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div>
+              <div style="font-size:12.5px;font-weight:700;">Saldo em aberto (fiado)</div>
+              <div id="faPaidSub" class="num" style="font-size:12px;color:var(--text-secondary);"></div>
+            </div>
+            <strong id="faRemainVal" class="num" style="font-size:16px;color:var(--semantic-warning);">R$ 0,00</strong>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-primary" style="flex:1;height:36px;font-size:12.5px;" onclick="openAmortizeModal()">Amortizar fiado</button>
+          </div>
+        </div>
+
+        <!-- Cliente (com criação inline sem empilhar modais) -->
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <label for="saleClient" style="margin:0;">Cliente</label>
+            <button type="button" style="font-size:12px;font-weight:600;color:var(--accent-interactive);" onclick="toggleInlineClient()">+ Novo cliente</button>
+          </div>
+          <select id="saleClient" class="input-box"></select>
+          <div id="inlineClientWrap" style="display:none;margin-top:8px;gap:8px;">
+            <input id="inlineClientName" class="input-box" type="text" placeholder="Nome do novo cliente" style="flex:1;">
+            <button type="button" class="btn-row" style="height:42px;" onclick="addInlineClient()">Adicionar</button>
+          </div>
+        </div>
+
+        <!-- Adicionar item do catálogo -->
+        <div class="field">
+          <label for="saleAddCat">Itens do catálogo</label>
+          <div style="display:flex;gap:8px;">
+            <select id="saleAddCat" class="input-box" style="flex:1;"></select>
+            <button type="button" class="btn-row" style="height:42px;" onclick="addSaleItem()">+ Incluir</button>
+          </div>
+        </div>
+        <div id="saleItemsList" style="margin-bottom:10px;"></div>
+
+        <div class="field">
+          <label for="saleTotalMoney">Valor total da venda</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="saleTotalMoney" class="money-input" type="text" inputmode="numeric" value="0,00">
+          </div>
+          <div id="saleErr" class="field-err"></div>
+        </div>
+
+        <div class="seg-2">
+          <button type="button" id="sp-cash" class="active" onclick="setSalePayMode('cash')">À vista</button>
+          <button type="button" id="sp-fiado" onclick="setSalePayMode('fiado')">Fiado</button>
+        </div>
+
+        <div id="saleCashWrap" class="field">
+          <label for="saleAcc">Conta de recebimento</label>
+          <select id="saleAcc" class="input-box">
+            <option value="Itaú Conta">Itaú Conta</option>
+            <option value="Nubank Conta">Nubank Conta</option>
+          </select>
+        </div>
+
+        <div id="saleFiadoWrap" class="form-row-2" style="display:none;">
+          <div class="field">
+            <label for="saleDue">Vencimento</label>
+            <input id="saleDue" class="input-box" type="date" value="2026-11-10">
+          </div>
+          <div class="field">
+            <label for="saleDown">Entrada agora</label>
+            <div class="money-wrap" style="height:42px;">
+              <span class="money-prefix" style="font-size:13px;">R$</span>
+              <input id="saleDown" class="money-input" style="font-size:15px;" type="text" inputmode="numeric" value="0,00">
+            </div>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalSale')">Cancelar</button>
+          <button type="button" id="btnSaveSale" class="btn-primary" onclick="saveSale()">Salvar venda</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: AMORTIZAR FIADO ==================== -->
+    <div id="modalAmort" class="overlay" role="dialog" aria-modal="true" aria-labelledby="amTitle" onclick="backdropClose(event, 'modalAmort')">
+      <div class="dialog" style="max-width:410px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="amTitle" class="dialog-title">Registrar amortização</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalAmort')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="field">
+          <label for="amMoney">Valor recebido agora</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="amMoney" class="money-input" type="text" inputmode="numeric" value="0,00">
+          </div>
+          <div id="amErr" class="field-err"></div>
+        </div>
+        <div class="field">
+          <label for="amAcc">Conta de destino</label>
+          <select id="amAcc" class="input-box">
+            <option value="Itaú Conta">Itaú Conta</option>
+            <option value="Nubank Conta">Nubank Conta</option>
+          </select>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="closeModal('modalAmort')">Cancelar</button>
+          <button class="btn-primary" onclick="confirmAmortize()">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: FICHA DO CLIENTE ==================== -->
+    <div id="modalClient" class="overlay" role="dialog" aria-modal="true" aria-labelledby="clTitle" onclick="backdropClose(event, 'modalClient')">
+      <div class="dialog" style="max-width:450px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="clTitle" class="dialog-title">Cliente</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalClient')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+          <div style="background:var(--surface-subtle);border-radius:12px;padding:10px 12px;">
+            <div class="kpi-lbl">Recebido acumulado</div>
+            <div id="clPaid" class="num" style="font-size:16px;font-weight:800;color:var(--semantic-positive);margin-top:2px;">R$ 0,00</div>
+          </div>
+          <div style="background:var(--surface-subtle);border-radius:12px;padding:10px 12px;">
+            <div class="kpi-lbl">Fiado em aberto</div>
+            <div id="clOpen" class="num" style="font-size:16px;font-weight:800;color:var(--semantic-warning);margin-top:2px;">R$ 0,00</div>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">HISTÓRICO DE VENDAS</div>
+        <div id="clHistory" style="background:var(--surface-subtle);border-radius:12px;overflow:hidden;"></div>
+        <div class="dialog-actions">
+          <button class="btn-primary" id="btnNewSaleClient">Nova venda para este cliente</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: ITEM DO CATÁLOGO ==================== -->
+    <div id="modalCatalog" class="overlay" role="dialog" aria-modal="true" aria-labelledby="catItemTitle" onclick="backdropClose(event, 'modalCatalog')">
+      <div class="dialog" style="max-width:420px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="catItemTitle" class="dialog-title">Item do catálogo</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalCatalog')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="field">
+          <label for="ciName">Nome</label>
+          <input id="ciName" class="input-box" type="text" placeholder="Ex.: Consultoria, Produto X">
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="ciType">Tipo</label>
+            <select id="ciType" class="input-box">
+              <option value="service">Serviço</option>
+              <option value="product">Produto</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ciPrice">Preço padrão</label>
+            <div class="money-wrap" style="height:42px;">
+              <span class="money-prefix" style="font-size:13px;">R$</span>
+              <input id="ciPrice" class="money-input" style="font-size:16px;" type="text" inputmode="numeric" value="0,00">
+            </div>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="closeModal('modalCatalog')">Cancelar</button>
+          <button class="btn-primary" onclick="saveCatalogItem()">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  function fmtBRL(cents) {
+    const neg = cents < 0;
+    const str = (Math.abs(Math.round(cents)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (neg ? '-R$ ' : 'R$ ') + str;
+  }
+
+  function attachFixedDecimalInput(el, initialCents) {
+    let cents = initialCents || 0;
+    const render = () => { el.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    el.onkeydown = (e) => {
+      if (e.key >= '0' && e.key <= '9') { e.preventDefault(); if (cents < 999999999) { cents = cents * 10 + Number(e.key); render(); } }
+      else if (e.key === 'Backspace') { e.preventDefault(); cents = Math.floor(cents / 10); render(); }
+      else if (['Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      else if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'a'].includes(e.key.toLowerCase())) return;
+      else e.preventDefault();
+    };
+    el.onpaste = (e) => {
+      e.preventDefault();
+      const raw = (e.clipboardData.getData('text') || '').replace(/[^\d]/g, '');
+      if (raw) { cents = Number(raw.slice(0, 11)); render(); }
+    };
+    render();
+    return { setCents(v) { cents = v; render(); }, getCents() { return cents; } };
+  }
+
+  const MONTHS = ['Set 2026', 'Out 2026', 'Nov 2026'];
+  const INITIAL_STATE = () => ({
+    viewport: 'mobile',
+    screenState: 'normal',
+    offlineQueue: 0,
+    monthIdx: 1,
+    tab: 'xray',
+    salesFilter: 'all',
+    commercialExpenses: 151000,
+    editingSaleId: null,
+    editingCatId: null,
+    salePayMode: 'cash',
+    draftItems: [],
+    clients: [
+      { id: 'c1', name: 'João Silva', phone: '(11) 99812-3344' },
+      { id: 'c2', name: 'Marina Costa', phone: '(11) 98421-0091' },
+      { id: 'c3', name: 'Carlos Eduardo', phone: '(11) 97230-1188' },
+      { id: 'c4', name: 'Fernanda Lima', phone: '(11) 99102-4420' }
+    ],
+    catalog: [
+      { id: 'p1', name: 'Atendimento Completo', type: 'service', price: 18000 },
+      { id: 'p2', name: 'Pacote Mensal (4x)', type: 'service', price: 45000 },
+      { id: 'p3', name: 'Kit Manutenção', type: 'product', price: 12000 },
+      { id: 'p4', name: 'Consultoria Express', type: 'service', price: 25000 }
+    ],
+    sales: [
+      { id: 's1', clientId: 'c1', date: '25/Out', items: ['Pacote Mensal (4x)'], total: 45000, paid: 45000, overdue: false, due: null },
+      { id: 's2', clientId: 'c2', date: '22/Out', items: ['Atendimento Completo', 'Kit Manutenção'], total: 30000, paid: 15000, overdue: true, due: '24/Out' },
+      { id: 's3', clientId: 'c3', date: '20/Out', items: ['Consultoria Express', 'Pacote Mensal (4x)'], total: 70000, paid: 30000, overdue: false, due: '05/Nov' },
+      { id: 's4', clientId: 'c4', date: '18/Out', items: ['Pacote Mensal (4x)', 'Kit Manutenção'], total: 57000, paid: 57000, overdue: false, due: null },
+      { id: 's5', clientId: 'c1', date: '10/Out', items: ['Consultoria Express'], total: 25000, paid: 25000, overdue: false, due: null }
+    ]
+  });
+
+  let S = INITIAL_STATE();
+  let saleTotalCtrl, saleDownCtrl, amCtrl, ciPriceCtrl, toastTimer;
+
+  function setViewport(vp) {
+    S.viewport = vp;
+    document.getElementById('stage').className = 'stage mode-' + vp;
+    document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+    document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+  }
+
+  function setScreenState(st) {
+    S.screenState = st;
+    ['Normal', 'Loading', 'Empty', 'Error', 'Offline'].forEach(k => document.getElementById('st' + k).classList.toggle('active', st === k.toLowerCase()));
+    document.getElementById('viewNormal').classList.toggle('active', st === 'normal' || st === 'offline');
+    document.getElementById('viewLoading').classList.toggle('active', st === 'loading');
+    document.getElementById('viewEmpty').classList.toggle('active', st === 'empty');
+    document.getElementById('viewError').classList.toggle('active', st === 'error');
+    document.getElementById('offlineBanner').classList.toggle('visible', st === 'offline');
+    updateQueuePill();
+  }
+
+  function resetDemo() {
+    const vp = S.viewport;
+    S = INITIAL_STATE();
+    S.viewport = vp;
+    setScreenState('normal');
+    setTab('xray');
+    showToast('Dados do laboratório reiniciados');
+  }
+
+  function setTab(t) {
+    S.tab = t;
+    ['xray', 'sales', 'clients', 'catalog'].forEach(k => {
+      document.getElementById('t-' + k).classList.toggle('active', k === t);
+      document.getElementById('p-' + k).classList.toggle('active', k === t);
+    });
+    document.getElementById('topComBtn').textContent = t === 'catalog' ? '+ Item' : '+ Venda';
+    renderAll();
+  }
+  function openPrimaryAction() {
+    if (S.tab === 'catalog') openCatalogModal();
+    else openSaleModal();
+  }
+  function setSalesFilter(f) {
+    S.salesFilter = f;
+    ['all', 'open', 'overdue'].forEach(k => document.getElementById('sf-' + k).classList.toggle('active', k === f));
+    renderAll();
+  }
+
+  function clientName(id) { return (S.clients.find(c => c.id === id) || {}).name || 'Cliente'; }
+
+  function changeMonth(d) {
+    S.monthIdx = Math.max(0, Math.min(MONTHS.length - 1, S.monthIdx + d));
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById('monthLabel').textContent = MONTHS[S.monthIdx];
+    const mult = S.monthIdx === 0 ? 0.87 : (S.monthIdx === 2 ? 0.42 : 1);
+
+    // 1. Raio-X (regime de caixa)
+    const rev = Math.round(S.sales.reduce((a, s) => a + s.paid, 0) * mult);
+    const exp = Math.round(S.commercialExpenses * mult);
+    const profit = rev - exp;
+    const paidSales = S.sales.filter(s => s.paid > 0);
+    const ticket = paidSales.length ? Math.round(rev / paidSales.length) : 0;
+    const fiadoOpen = S.sales.reduce((a, s) => a + Math.max(0, s.total - s.paid), 0);
+    const fiadoOver = S.sales.filter(s => s.overdue && s.total > s.paid).reduce((a, s) => a + (s.total - s.paid), 0);
+
+    document.getElementById('rxRev').textContent = fmtBRL(rev);
+    document.getElementById('rxExp').textContent = fmtBRL(exp);
+    document.getElementById('rxProfit').textContent = fmtBRL(profit);
+    document.getElementById('rxTicket').textContent = fmtBRL(ticket);
+    document.getElementById('rxSalesCount').textContent = `${S.sales.length} vendas`;
+    document.getElementById('rxFiadoOpen').textContent = fmtBRL(fiadoOpen);
+    document.getElementById('rxFiadoOverdue').textContent = fmtBRL(fiadoOver);
+
+    // Top Clientes (por recebido no caixa)
+    const byClient = {};
+    S.sales.forEach(s => { byClient[s.clientId] = (byClient[s.clientId] || 0) + s.paid; });
+    const topC = Object.entries(byClient).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    document.getElementById('rxTopClients').innerHTML = topC.map(([cid, val]) => `
+      <div class="list-row" onclick="openClientModal('${cid}')">
+        <div class="row-info"><div class="row-title">${clientName(cid)}</div></div>
+        <span class="row-amt pos num">${fmtBRL(val)}</span>
+      </div>
+    `).join('');
+
+    // Top Itens
+    const byItem = {};
+    S.sales.forEach(s => {
+      const share = s.items.length ? Math.round(s.paid / s.items.length) : 0;
+      s.items.forEach(it => { byItem[it] = (byItem[it] || 0) + share; });
+    });
+    const topI = Object.entries(byItem).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    document.getElementById('rxTopItems').innerHTML = topI.map(([nm, val]) => `
+      <div class="list-row" style="cursor:default;">
+        <div class="row-info"><div class="row-title">${nm}</div></div>
+        <span class="row-amt num">${fmtBRL(val)}</span>
+      </div>
+    `).join('');
+
+    // 2. Vendas & Fiados
+    const qSales = (document.getElementById('salesSearch').value || '').trim().toLowerCase();
+    const salesFiltered = S.sales.filter(s => {
+      const rem = s.total - s.paid;
+      if (S.salesFilter === 'open' && rem <= 0) return false;
+      if (S.salesFilter === 'overdue' && !(rem > 0 && s.overdue)) return false;
+      if (qSales && !`${clientName(s.clientId)} ${s.items.join(' ')}`.toLowerCase().includes(qSales)) return false;
+      return true;
+    });
+    document.getElementById('salesList').innerHTML = salesFiltered.length === 0
+      ? `<div style="padding:28px;text-align:center;color:var(--text-muted);font-size:13px;">Nenhuma venda encontrada.</div>`
+      : salesFiltered.map(s => {
+        const rem = Math.max(0, s.total - s.paid);
+        const cls = rem > 0 ? (s.overdue ? 'st-overdue' : 'st-open') : '';
+        const badge = rem > 0
+          ? (s.overdue ? `<span class="badge danger num">Vencido · ${fmtBRL(rem)}</span>` : `<span class="badge warning num">Falta ${fmtBRL(rem)}</span>`)
+          : '<span class="badge positive">Quitada</span>';
+        return `
+          <div class="list-row ${cls}" onclick="openSaleModal('${s.id}')">
+            <div class="row-info">
+              <div class="row-title">${clientName(s.clientId)}</div>
+              <div class="row-meta">${s.date} · ${s.items.join(', ')}${rem > 0 && s.due ? ' · Vence ' + s.due : ''}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <span class="row-amt num">${fmtBRL(s.total)}</span>
+                ${badge}
+              </div>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    // 3. Clientes
+    const qCl = (document.getElementById('clientSearch').value || '').trim().toLowerCase();
+    const cls = S.clients.filter(c => !qCl || c.name.toLowerCase().includes(qCl));
+    document.getElementById('clientsList').innerHTML = cls.map(c => {
+      const cSales = S.sales.filter(s => s.clientId === c.id);
+      const paid = cSales.reduce((a, b) => a + b.paid, 0);
+      const open = cSales.reduce((a, b) => a + Math.max(0, b.total - b.paid), 0);
+      return `
+        <div class="list-row" onclick="openClientModal('${c.id}')">
+          <div class="row-info">
+            <div class="row-title">${c.name}</div>
+            <div class="row-meta num">${cSales.length} vendas · Recebido ${fmtBRL(paid)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            ${open > 0 ? `<span class="badge warning num">Fiado ${fmtBRL(open)}</span>` : '<span class="badge positive">Em dia</span>'}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // 4. Catálogo
+    document.getElementById('catalogList').innerHTML = S.catalog.map(it => `
+      <div class="list-row" onclick="openCatalogModal('${it.id}')">
+        <div class="row-info">
+          <div class="row-title">${it.name}</div>
+          <div class="row-meta">${it.type === 'service' ? 'Serviço' : 'Produto'}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <span class="row-amt num">${fmtBRL(it.price)}</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+    `).join('');
+
+    updateQueuePill();
+  }
+
+  // ==================== MODAL VENDA ====================
+  function openSaleModal(saleId = null, presetClientId = null) {
+    S.editingSaleId = saleId;
+    const s = saleId ? S.sales.find(x => x.id === saleId) : null;
+    document.getElementById('saleTitle').textContent = s ? 'Editar venda' : 'Nova venda';
+    document.getElementById('saleClient').innerHTML = S.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    document.getElementById('saleAddCat').innerHTML = S.catalog.map(p => `<option value="${p.id}">${p.name} (${fmtBRL(p.price)})</option>`).join('');
+    document.getElementById('inlineClientWrap').style.display = 'none';
+    document.getElementById('saleErr').classList.remove('show');
+
+    if (s) {
+      document.getElementById('saleClient').value = s.clientId;
+      S.draftItems = [...s.items];
+      saleTotalCtrl.setCents(s.total);
+      const rem = Math.max(0, s.total - s.paid);
+      setSalePayMode(rem > 0 ? 'fiado' : 'cash');
+      saleDownCtrl.setCents(s.paid);
+      const faBox = document.getElementById('fiadoAmortBox');
+      if (rem > 0) {
+        faBox.style.display = 'block';
+        document.getElementById('faRemainVal').textContent = fmtBRL(rem);
+        document.getElementById('faPaidSub').textContent = `Já amortizado: ${fmtBRL(s.paid)} de ${fmtBRL(s.total)}`;
+      } else { faBox.style.display = 'none'; }
+    } else {
+      if (presetClientId) document.getElementById('saleClient').value = presetClientId;
+      S.draftItems = [];
+      saleTotalCtrl.setCents(0);
+      saleDownCtrl.setCents(0);
+      setSalePayMode('cash');
+      document.getElementById('fiadoAmortBox').style.display = 'none';
+    }
+    renderDraftItems();
+    openModal('modalSale');
+  }
+
+  function toggleInlineClient() {
+    const w = document.getElementById('inlineClientWrap');
+    w.style.display = w.style.display === 'none' ? 'flex' : 'none';
+    if (w.style.display === 'flex') document.getElementById('inlineClientName').focus({ preventScroll: true });
+  }
+  function addInlineClient() {
+    const name = document.getElementById('inlineClientName').value.trim();
+    if (!name) return;
+    const id = 'c-' + Date.now();
+    S.clients.push({ id, name, phone: '' });
+    document.getElementById('saleClient').innerHTML = S.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    document.getElementById('saleClient').value = id;
+    document.getElementById('inlineClientName').value = '';
+    document.getElementById('inlineClientWrap').style.display = 'none';
+    showToast(`Cliente "${name}" adicionado`);
+  }
+
+  function addSaleItem() {
+    const p = S.catalog.find(x => x.id === document.getElementById('saleAddCat').value);
+    if (!p) return;
+    S.draftItems.push(p.name);
+    saleTotalCtrl.setCents(saleTotalCtrl.getCents() + p.price);
+    renderDraftItems();
+  }
+  function removeDraftItem(idx) {
+    S.draftItems.splice(idx, 1);
+    renderDraftItems();
+  }
+  function renderDraftItems() {
+    document.getElementById('saleItemsList').innerHTML = S.draftItems.map((it, idx) => `
+      <div class="sale-item-chip">
+        <span style="font-size:13px;font-weight:600;">${it}</span>
+        <button type="button" style="color:var(--text-muted);font-size:12px;" onclick="removeDraftItem(${idx})">Remover</button>
+      </div>
+    `).join('');
+  }
+
+  function setSalePayMode(m) {
+    S.salePayMode = m;
+    document.getElementById('sp-cash').classList.toggle('active', m === 'cash');
+    document.getElementById('sp-fiado').classList.toggle('active', m === 'fiado');
+    document.getElementById('saleCashWrap').style.display = m === 'cash' ? 'block' : 'none';
+    document.getElementById('saleFiadoWrap').style.display = m === 'fiado' ? 'grid' : 'none';
+  }
+
+  function saveSale() {
+    const total = saleTotalCtrl.getCents();
+    const err = document.getElementById('saleErr');
+    if (total <= 0) { err.textContent = 'Informe o valor total da venda.'; err.classList.add('show'); return; }
+
+    if (S.editingSaleId) {
+      const s = S.sales.find(x => x.id === S.editingSaleId);
+      if (total < s.paid) {
+        err.textContent = `O total não pode ser menor que o valor já amortizado (${fmtBRL(s.paid)}).`;
+        err.classList.add('show');
+        return;
+      }
+      s.clientId = document.getElementById('saleClient').value;
+      s.items = S.draftItems.length ? [...S.draftItems] : ['Atendimento'];
+      s.total = total;
+      if (S.salePayMode === 'cash') { s.paid = total; s.overdue = false; }
+    } else {
+      const paid = S.salePayMode === 'cash' ? total : Math.min(total, saleDownCtrl.getCents());
+      S.sales.unshift({
+        id: 's-' + Date.now(),
+        clientId: document.getElementById('saleClient').value,
+        date: 'Hoje',
+        items: S.draftItems.length ? [...S.draftItems] : ['Atendimento'],
+        total, paid, overdue: false,
+        due: S.salePayMode === 'fiado' ? '10/Nov' : null
+      });
+    }
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    closeModal('modalSale');
+    renderAll();
+    showToast(S.editingSaleId ? 'Venda atualizada' : `Venda registrada · ${fmtBRL(total)}`, S.screenState === 'offline');
+  }
+
+  // ==================== AMORTIZAR FIADO ====================
+  function openAmortizeModal() {
+    const s = S.sales.find(x => x.id === S.editingSaleId);
+    if (!s) return;
+    closeModal('modalSale');
+    amCtrl.setCents(Math.max(0, s.total - s.paid));
+    document.getElementById('amErr').classList.remove('show');
+    openModal('modalAmort');
+    setTimeout(() => document.getElementById('amMoney').focus({ preventScroll: true }), 40);
+  }
+  function confirmAmortize() {
+    const s = S.sales.find(x => x.id === S.editingSaleId);
+    if (!s) return;
+    const val = amCtrl.getCents();
+    const rem = Math.max(0, s.total - s.paid);
+    if (val <= 0 || val > rem) {
+      document.getElementById('amErr').textContent = `Informe entre R$ 0,01 e ${fmtBRL(rem)}.`;
+      document.getElementById('amErr').classList.add('show');
+      return;
+    }
+    s.paid += val;
+    if (s.paid >= s.total) s.overdue = false;
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    closeModal('modalAmort');
+    renderAll();
+    showToast(`Amortização de ${fmtBRL(val)} recebida em ${document.getElementById('amAcc').value}`, S.screenState === 'offline');
+  }
+
+  // ==================== CLIENTE & CATÁLOGO ====================
+  function openClientModal(cid) {
+    const c = S.clients.find(x => x.id === cid);
+    if (!c) return;
+    const cSales = S.sales.filter(s => s.clientId === cid);
+    const paid = cSales.reduce((a, b) => a + b.paid, 0);
+    const open = cSales.reduce((a, b) => a + Math.max(0, b.total - b.paid), 0);
+    document.getElementById('clTitle').textContent = c.name;
+    document.getElementById('clPaid').textContent = fmtBRL(paid);
+    document.getElementById('clOpen').textContent = fmtBRL(open);
+    document.getElementById('clHistory').innerHTML = cSales.map(s => `
+      <div class="list-row" style="padding:10px 12px;" onclick="closeModal('modalClient'); openSaleModal('${s.id}')">
+        <div class="row-info"><div class="row-title" style="font-size:13px;">${s.items.join(', ')}</div><div class="row-meta">${s.date}</div></div>
+        <span class="num" style="font-size:13px;font-weight:700;">${fmtBRL(s.total)}</span>
+      </div>
+    `).join('') || `<div style="padding:14px;text-align:center;font-size:12.5px;color:var(--text-muted);">Sem vendas ainda.</div>`;
+    document.getElementById('btnNewSaleClient').onclick = () => { closeModal('modalClient'); openSaleModal(null, cid); };
+    openModal('modalClient');
+  }
+
+  function openCatalogModal(id = null) {
+    S.editingCatId = id;
+    const it = id ? S.catalog.find(x => x.id === id) : null;
+    document.getElementById('catItemTitle').textContent = it ? 'Editar item' : 'Novo item do catálogo';
+    document.getElementById('ciName').value = it ? it.name : '';
+    document.getElementById('ciType').value = it ? it.type : 'service';
+    ciPriceCtrl.setCents(it ? it.price : 0);
+    openModal('modalCatalog');
+  }
+  function saveCatalogItem() {
+    const name = document.getElementById('ciName').value.trim();
+    const price = ciPriceCtrl.getCents();
+    if (!name || price <= 0) return;
+    if (S.editingCatId) {
+      const it = S.catalog.find(x => x.id === S.editingCatId);
+      if (it) { it.name = name; it.type = document.getElementById('ciType').value; it.price = price; }
+    } else {
+      S.catalog.push({ id: 'p-' + Date.now(), name, type: document.getElementById('ciType').value, price });
+    }
+    closeModal('modalCatalog');
+    renderAll();
+    showToast(`"${name}" salvo no catálogo`);
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(el => el.classList.remove('open')); });
+  function updateQueuePill() { document.getElementById('queuePill').textContent = `${S.offlineQueue} na fila segura`; }
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = 'toast show' + (isWarn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  saleTotalCtrl = attachFixedDecimalInput(document.getElementById('saleTotalMoney'), 0);
+  saleDownCtrl = attachFixedDecimalInput(document.getElementById('saleDown'), 0);
+  amCtrl = attachFixedDecimalInput(document.getElementById('amMoney'), 0);
+  ciPriceCtrl = attachFixedDecimalInput(document.getElementById('ciPrice'), 0);
+  renderAll();
+</script>
+</body>
+</html>
