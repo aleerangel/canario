@@ -924,10 +924,23 @@
                   </div>
                 </div>
               </div>
+              <div id="goalDivider" class="hairline"></div>
+              <div id="goalSection" style="padding:14px 18px 16px;">
+                <div class="prog-top" style="margin-bottom:7px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="kpi-label" style="color:var(--text-primary);">Meta de aporte</span>
+                    <span class="badge positive num" id="goalBadge">72%</span>
+                  </div>
+                  <span class="prog-vals num" id="goalVals">R$ 1.800,00 / R$ 2.500,00</span>
+                </div>
+                <div class="prog-track">
+                  <div id="goalFill" class="prog-fill pos" style="width:72%"></div>
+                </div>
+              </div>
             </section>
 
-            <!-- Categorias (Despesas | Entradas — ordenadas por maior valor / fatia do total) & Meta de Aporte -->
-            <section class="card m-ord-5" aria-label="Categorias e meta de aporte">
+            <!-- Categorias (Despesas | Entradas — ordenadas por maior valor / fatia do total) -->
+            <section class="card m-ord-5" aria-label="Por categoria">
               <div class="card-pad">
                 <div class="card-header">
                   <h2 class="card-title">Por categoria</h2>
@@ -940,22 +953,6 @@
                 <div id="catCapsFooter" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-hairline);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
                   <span id="catTotalPrev" class="num"></span>
                   <button id="catCapsLink" class="card-link" onclick="showToast('Abre /planejar para gerenciar tetos (Tela 5)')">Ver tetos →</button>
-                </div>
-              </div>
-              <div id="goalDivider" class="hairline"></div>
-              <div id="goalSection" class="card-pad">
-                <div class="card-header">
-                  <h2 class="card-title">Meta de aporte</h2>
-                  <span class="badge positive num" id="goalBadge">72%</span>
-                </div>
-                <div class="prog-item">
-                  <div class="prog-top">
-                    <span class="prog-name">Dinheiro guardado no mês</span>
-                    <span class="prog-vals num" id="goalVals">R$ 1.800,00 / R$ 2.500,00</span>
-                  </div>
-                  <div class="prog-track">
-                    <div id="goalFill" class="prog-fill pos" style="width:72%"></div>
-                  </div>
                 </div>
               </div>
             </section>
