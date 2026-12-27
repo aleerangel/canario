@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+/*
+ * Design System Tokens — Canário 1.0 (DS-001 / DS-002)
+ * Identidade Visual Dark-First: Obsidiana, Cobalto de Ação & Esmeralda de Dados.
+ * Única fonte autorizada para cores hexadecimais no frontend (DS-GOV-001).
+ */
+@theme {
+  /* Superfícies, Bordas e Elevação (DS-TOK-002) */
+  --color-surface-canvas: #090A0D;
+  --color-surface-chrome: rgba(15, 17, 22, 0.88);
+  --color-surface-card: #14161B;
+  --color-surface-subtle: #1C1F26;
+  --color-surface-elevated: #252932;
+  --color-surface-row-action: #242934;
+  --color-surface-backdrop: rgba(5, 6, 9, 0.72);
+  --color-surface-shimmer: #232732;
+
+  --color-border-hairline: rgba(255, 255, 255, 0.085);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Texto e Contraste WCAG 2.1 AA/AAA (DS-TOK-003) */
+  --color-text-primary: #FAFAFC;
+  --color-text-secondary: #B2B7C4;
+  --color-text-muted: #9399A8;
+  --color-text-on-accent: #FFFFFF;
+
+  /* Acento Interativo e Semântica Financeira (DS-TOK-004) */
+  --color-accent-interactive: #4C8DFF;
+  --color-accent-interactive-soft: rgba(76, 141, 255, 0.14);
+
+  --color-semantic-positive: #34D399;
+  --color-semantic-positive-soft: rgba(52, 211, 153, 0.13);
+
+  --color-semantic-warning: #F5B027;
+  --color-semantic-warning-soft: rgba(245, 176, 39, 0.14);
+  --color-semantic-warning-border: rgba(245, 176, 39, 0.32);
+  --color-semantic-warning-pill: rgba(245, 176, 39, 0.22);
+  --color-semantic-warning-pill-text: #FDE68A;
+
+  --color-semantic-danger: #FB7185;
+  --color-semantic-danger-soft: rgba(251, 113, 133, 0.14);
+  --color-semantic-danger-border: rgba(251, 113, 133, 0.35);
+
+  --color-semantic-info: #93C5FD;
+  --color-semantic-info-soft: rgba(147, 197, 253, 0.14);
+
+  --color-semantic-neutral-bar: #949DB2;
+
+  /* Tipografia (DS-TOK-006 — mínimo absoluto 12px) */
+  --font-sans: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+
+  --text-meta: 0.75rem;
+  --text-body-compact: 0.84375rem;
+  --text-body: 0.875rem;
+  --text-section: 1rem;
+  --text-card-kpi: 1.25rem;
+  --text-hero-mobile: 2.25rem;
+  --text-hero-desktop: 2.625rem;
+
+  /* Raios (DS-TOK-007) */
+  --radius-card: 20px;
+  --radius-wallet: 18px;
+  --radius-fab: 14px;
+  --radius-control: 10px;
+  --radius-btn-row: 8px;
+  --radius-badge: 6px;
+  --radius-pill: 999px;
+
+  /* Sombras e Luz Especular (DS-TOK-002) */
+  --shadow-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-toast: 0 14px 32px rgba(0, 0, 0, 0.6);
+  --shadow-fab: 0 8px 20px rgba(76, 141, 255, 0.35);
+
+  /* Movimento (DS-TOK-007) */
+  --ease-canario: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: dark;
+
+  --surface-hero-liquidity:
+    radial-gradient(120% 90% at 10% 0%, rgba(52, 211, 153, 0.14), transparent 58%),
+    radial-gradient(90% 90% at 95% 100%, rgba(76, 141, 255, 0.06), transparent 55%),
+    var(--color-surface-card);
+
+  --brand-mark-gradient: linear-gradient(
+    135deg,
+    var(--color-accent-interactive),
+    var(--color-semantic-positive)
+  );
+
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-surface-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex], [role="button"], [role="tab"], [role="checkbox"], [role="switch"]):focus-visible {
+    outline: 2px solid var(--color-accent-interactive);
+    outline-offset: 2px;
+  }
+}
+
+/* Números tabulares obrigatórios para valores monetários, percentuais e datas (DS-TOK-006) */
+.tabular-nums,
+.num-tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Valores monetários nunca podem sofrer truncamento com ellipsis (DS-TOK-006) */
+.money-value {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* Superfície atmosférica exclusiva do Hero Livre para Gastar (DS-TOK-002) */
+.surface-hero-liquidity {
+  background: var(--surface-hero-liquidity);
+}
+
+.brand-mark-gradient {
+  background: var(--brand-mark-gradient);
+}
+
+/* Safe Areas iOS PWA (DS-TOK-007 / NFR-PLAT-001) */
+.safe-area-top {
+  padding-top: var(--safe-area-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: max(0.5rem, var(--safe-area-bottom));
+}
+
+.safe-area-bottom-nav {
+  padding-bottom: calc(0.5rem + var(--safe-area-bottom));
+}
+
+/* Contenção de rolagem nativa em mobile (DS-COMP-007) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Resposta tátil imediata <= 50ms (DS-COMP-001 / NFR-PERF-002) */
+.pressable {
+  transition:
+    transform 40ms var(--ease-canario),
+    background-color 120ms var(--ease-canario),
+    border-color 120ms var(--ease-canario),
+    color 120ms var(--ease-canario),
+    opacity 120ms var(--ease-canario);
+}
+
+.pressable:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.96);
+}
+
+/* Shimmer de Skeleton (DS-COMP-008) */
+@keyframes canario-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.canario-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-subtle) 25%,
+    var(--color-surface-shimmer) 50%,
+    var(--color-surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: canario-shimmer 1.2s infinite;
+}
+
+/* Barra regressiva do Toast (DS-COMP-008) */
+@keyframes canario-toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.canario-toast-progress {
+  transform-origin: left center;
+  animation-name: canario-toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* Movimento reduzido obrigatório (DS-TOK-007 / DS-A11Y-001) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .pressable:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: none !important;
+  }
+}

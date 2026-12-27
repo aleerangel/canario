@@ -28,7 +28,7 @@ export default defineConfig({
         resolve: sharedResolve,
         test: {
           name: 'components',
-          environment: 'node',
+          environment: 'jsdom',
           include: ['tests/components/**/*.test.{ts,tsx}'],
         },
       },

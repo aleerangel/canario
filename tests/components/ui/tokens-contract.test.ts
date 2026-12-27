@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const tokensCssPath = path.resolve(process.cwd(), 'src/web/styles/tokens.css');
+
+describe('Contrato de tokens.css (DS-001)', () => {
+  const css = fs.readFileSync(tokensCssPath, 'utf-8');
+
+  it('mapeia 100% dos tokens semânticos canônicos via Tailwind CSS v4 @theme', () => {
+    expect(css).toContain('@import "tailwindcss";');
+    expect(css).toContain('@theme');
+
+    const requiredTokens = [
+      '--color-surface-canvas: #090A0D;',
+      '--color-surface-card: #14161B;',
+      '--color-surface-subtle: #1C1F26;',
+      '--color-surface-elevated: #252932;',
+      '--color-text-primary: #FAFAFC;',
+      '--color-text-secondary: #B2B7C4;',
+      '--color-text-muted: #9399A8;',
+      '--color-text-on-accent: #FFFFFF;',
+      '--color-accent-interactive: #4C8DFF;',
+      '--color-semantic-positive: #34D399;',
+      '--color-semantic-warning: #F5B027;',
+      '--color-semantic-danger: #FB7185;',
+      '--color-semantic-info: #93C5FD;',
+      '--color-semantic-neutral-bar: #949DB2;',
+    ];
+
+    for (const token of requiredTokens) {
+      expect(css).toContain(token);
+    }
+  });
+
+  it('inclui tabular-nums, safe areas iOS, movimento reduzido e proíbe ellipsis em valores monetários', () => {
+    expect(css).toContain('tabular-nums lining-nums');
+    expect(css).toContain('env(safe-area-inset-top');
+    expect(css).toContain('env(safe-area-inset-bottom');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(css).not.toMatch(/\.money-value[\s\S]*?text-overflow:\s*ellipsis/);
+  });
+});
