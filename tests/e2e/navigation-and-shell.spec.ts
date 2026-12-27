@@ -68,6 +68,7 @@ test.describe('Navegação Canônica (UX-IA-001) e AppShell Responsivo (UX-IA-00
       const sidebarBox = await sidebar.boundingBox();
       expect(sidebarBox).not.toBeNull();
       expect(Math.round(sidebarBox!.width)).toBe(232);
+      expect(Math.round(sidebarBox!.height)).toBe(1080);
       // Sidebar compacta sem rolagem interna (UX-IA-002)
       const sidebarScrollOverflow = await sidebar.evaluate(
         (el) => el.scrollHeight > el.clientHeight,

@@ -30,10 +30,10 @@ export default defineConfig({
       },
     },
     {
-      name: 'desktop-1280',
+      name: 'desktop-1920',
       use: {
         browserName: 'chromium',
-        viewport: { width: 1280, height: 800 },
+        viewport: { width: 1920, height: 1080 },
         deviceScaleFactor: 1,
         isMobile: false,
         hasTouch: false,

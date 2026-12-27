@@ -50,7 +50,10 @@ test.describe('Modo Offline (OfflineStatusBanner) e Acessibilidade WCAG 2.1 AA (
     await expect(offlineBanners).toBeVisible();
 
     await expect(page.getByRole('switch', { name: /Modo comercial/i })).toBeDisabled();
-    await expect(page.getByLabel('Nome de exibição')).toBeDisabled();
+    await expect(page.getByLabel('Nome de exibição', { exact: true })).toBeDisabled();
+    await expect(
+      page.getByLabel('Nome de exibição comercial (opcional)', { exact: true }),
+    ).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeDisabled();
 
     await assertNoHorizontalOverflow(page);
