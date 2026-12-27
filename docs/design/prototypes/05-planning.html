@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canário 1.0 — Laboratório Tela 5: Planejar (Recorrências, Orçamento &amp; Categorias)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface-canvas: #090A0D;
+    --surface-chrome: rgba(15, 17, 22, 0.88);
+    --surface-card: #14161B;
+    --surface-subtle: #1C1F26;
+    --surface-elevated: #252932;
+    --surface-btn-row: #242934;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    --text-primary: #FAFAFC;
+    --text-secondary: #B2B7C4;
+    --text-muted: #9399A8;
+    --text-on-accent: #FFFFFF;
+
+    --accent-interactive: #4C8DFF;
+    --accent-interactive-soft: rgba(76, 141, 255, 0.14);
+    --semantic-positive: #34D399;
+    --semantic-positive-soft: rgba(52, 211, 153, 0.13);
+    --semantic-warning: #F5B027;
+    --semantic-warning-soft: rgba(245, 176, 39, 0.14);
+    --semantic-danger: #FB7185;
+    --semantic-danger-soft: rgba(251, 113, 133, 0.14);
+    --semantic-info: #93C5FD;
+    --semantic-info-soft: rgba(147, 197, 253, 0.14);
+    --semantic-neutral-bar: #949DB2;
+
+    --radius-card: 20px;
+    --radius-fab: 14px;
+    --radius-control: 10px;
+    --radius-btn-row: 8px;
+    --radius-badge: 6px;
+    --radius-pill: 999px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050608; color: var(--text-primary);
+    font-family: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-interactive); outline-offset: 2px;
+  }
+
+  /* LAB BAR */
+  .lab-bar {
+    position: sticky; top: 0; z-index: 1000;
+    background: rgba(12, 14, 19, 0.96); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; font-size: 12px;
+  }
+  .lab-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; padding-right: 12px; border-right: 1px solid var(--border-hairline); }
+  .lab-tag { background: var(--accent-interactive-soft); color: var(--accent-interactive); padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .lab-group { display: flex; align-items: center; gap: 6px; }
+  .lab-label { color: var(--text-muted); font-weight: 600; }
+  .lab-seg { display: inline-flex; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px; }
+  .lab-seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .lab-seg button.active { background: var(--accent-interactive); color: var(--text-on-accent); }
+  .lab-reset { margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 600; }
+
+  /* STAGE */
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px 48px; min-height: calc(100vh - 54px); }
+  .stage.mode-desktop { padding: 0; }
+  .device-frame { position: relative; background: var(--surface-canvas); overflow: hidden; display: flex; flex-direction: column; }
+  .stage.mode-mobile .device-frame {
+    width: 390px; height: 844px; border-radius: 46px; border: 8px solid #222630;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  .stage.mode-desktop .device-frame { width: 100%; max-width: 1440px; min-height: calc(100vh - 54px); flex-direction: row; }
+
+  .ios-status { display: none; height: 48px; padding: 14px 26px 0; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; background: var(--surface-canvas); flex-shrink: 0; position: relative; z-index: 20; }
+  .stage.mode-mobile .ios-status { display: flex; }
+  .dynamic-island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 112px; height: 28px; background: #000; border-radius: 20px; }
+
+  /* Sidebar Desktop */
+  .sidebar { display: none; width: 232px; flex-shrink: 0; background: var(--surface-card); border-right: 1px solid var(--border-hairline); padding: 20px 14px 16px; flex-direction: column; justify-content: space-between; position: sticky; top: 54px; height: calc(100vh - 54px); max-height: 760px; }
+  .stage.mode-desktop .sidebar { display: flex; }
+  .sb-logo { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+  .sb-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4C8DFF, #34D399); display: grid; place-items: center; color: #090A0D; font-weight: 800; }
+  .sb-cta { width: 100%; height: 40px; border-radius: var(--radius-control); background: var(--accent-interactive); color: var(--text-on-accent); font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .sb-group-title { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 6px; }
+  .sb-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--text-secondary); font-size: 13.5px; font-weight: 500; text-align: left; }
+  .sb-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+  .sb-item.active { background: var(--surface-subtle); color: var(--text-primary); font-weight: 600; }
+  .sb-item.active svg { color: var(--accent-interactive); }
+  .sb-footer { border-top: 1px solid var(--border-hairline); padding-top: 12px; display: flex; align-items: center; gap: 9px; }
+  .sb-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--surface-elevated); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+  /* Main Area */
+  .app-main { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--surface-canvas); position: relative; }
+  .stage.mode-mobile .app-main { padding: 6px 16px 110px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .app-main::-webkit-scrollbar { display: none; }
+  .stage.mode-desktop .app-main { padding: 24px 32px 64px; }
+
+  /* Offline Banner */
+  .offline-banner { display: none; background: var(--semantic-warning-soft); border: 1px solid rgba(245, 176, 39, 0.32); color: var(--semantic-warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; font-weight: 600; align-items: center; justify-content: space-between; gap: 10px; }
+  .offline-banner.visible { display: flex; }
+  .queue-pill { background: rgba(245, 176, 39, 0.22); color: #FDE68A; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  /* Header & Sub-tabs */
+  .top-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; }
+  .sub-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 3px; margin-bottom: 16px; max-width: 480px; }
+  .sub-tabs button { height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .sub-tabs button.active { background: var(--surface-elevated); color: var(--text-primary); box-shadow: var(--highlight-specular); }
+
+  /* Cards & Lists */
+  .plan-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .stage.mode-desktop .plan-grid { grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+
+  .card { background: var(--surface-card); border: 1px solid var(--border-hairline); box-shadow: var(--highlight-specular); border-radius: var(--radius-card); overflow: hidden; margin-bottom: 16px; }
+  .card-pad { padding: 18px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .card-title { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+  .hairline { height: 1px; background: var(--border-hairline); width: 100%; }
+
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--border-hairline); }
+  .list-row:last-child { border-bottom: none; }
+  .list-row.paused { opacity: 0.58; }
+  .squircle { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-subtle); display: grid; place-items: center; color: var(--text-secondary); flex-shrink: 0; }
+  .squircle.pos { color: var(--semantic-positive); background: var(--semantic-positive-soft); }
+  .row-info { flex: 1; min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .row-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .row-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .row-amt.pos { color: var(--semantic-positive); }
+
+  /* Progress Bars (DS-TOK-005) */
+  .prog-item { padding: 14px 16px; border-bottom: 1px solid var(--border-hairline); cursor: pointer; }
+  .prog-item:last-child { border-bottom: none; }
+  .prog-item:hover { background: rgba(255,255,255,0.02); }
+  .prog-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .prog-name { font-size: 13.5px; font-weight: 600; }
+  .prog-vals { font-size: 12px; color: var(--text-secondary); }
+  .prog-pct { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+  .prog-pct.warn { color: var(--semantic-warning); }
+  .prog-pct.danger { color: var(--semantic-danger); }
+  .prog-pct.pos { color: var(--semantic-positive); }
+  .prog-track { height: 7px; border-radius: 999px; background: var(--surface-elevated); overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 999px; background: var(--semantic-neutral-bar); transition: width 200ms var(--ease); }
+  .prog-fill.danger { background: var(--semantic-danger); }
+  .prog-fill.pos { background: var(--semantic-positive); }
+
+  /* Badges & Buttons */
+  .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-badge); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.positive { background: var(--semantic-positive-soft); color: var(--semantic-positive); }
+  .badge.info { background: var(--semantic-info-soft); color: var(--semantic-info); }
+  .badge.warning { background: var(--semantic-warning-soft); color: var(--semantic-warning); }
+  .badge.danger { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .badge.neutral { background: var(--surface-elevated); color: var(--text-secondary); }
+
+  .pill-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill-btn.active { background: var(--accent-interactive-soft); border-color: var(--accent-interactive); color: var(--accent-interactive); }
+  .btn-row { height: 32px; padding: 0 10px; border-radius: var(--radius-btn-row); background: var(--surface-btn-row); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-row:active:not(:disabled) { transform: scale(0.96); }
+  .btn-primary { height: 42px; padding: 0 16px; border-radius: var(--radius-control); background: var(--accent-interactive); color: var(--text-on-accent); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-secondary { height: 42px; padding: 0 16px; border-radius: var(--radius-control); background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-danger { height: 42px; padding: 0 14px; border-radius: var(--radius-control); background: var(--semantic-danger-soft); border: 1px solid rgba(251, 113, 133, 0.35); color: var(--semantic-danger); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Bottom Nav */
+  .bottom-nav { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--surface-chrome); backdrop-filter: blur(20px); border-top: 1px solid var(--border-hairline); padding: 8px 8px 24px; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center; }
+  .stage.mode-mobile .bottom-nav { display: grid; }
+  .nav-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 4px 0; }
+  .nav-tab.active { color: var(--accent-interactive); }
+  .fab-btn { width: 48px; height: 48px; border-radius: var(--radius-fab); background: var(--accent-interactive); color: var(--text-on-accent); display: grid; place-items: center; margin: 0 8px; box-shadow: 0 8px 20px rgba(76, 141, 255, 0.35); }
+
+  /* Modals */
+  .overlay { position: fixed; inset: 0; z-index: 800; background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .stage.mode-mobile .overlay { position: absolute; align-items: flex-end; padding: 0; }
+  .overlay.open { display: flex; }
+  .dialog { width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto; overflow-x: hidden; background: var(--surface-card); border: 1px solid var(--border-strong); box-shadow: 0 24px 64px rgba(0,0,0,0.75); border-radius: 20px; padding: 20px; }
+  .stage.mode-mobile .dialog { width: 100%; max-width: 100%; max-height: 86%; border-radius: 24px 24px 0 0; border-bottom: none; padding: 16px 16px 32px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .dialog::-webkit-scrollbar { display: none; }
+  .sheet-handle { display: none; width: 38px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.2); margin: 0 auto 14px; }
+  .stage.mode-mobile .sheet-handle { display: block; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+  .dialog-title { font-size: 16px; font-weight: 700; }
+  .close-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-subtle); display: grid; place-items: center; color: var(--text-secondary); flex-shrink: 0; }
+
+  .seg-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+  .seg-2 button { height: 34px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .seg-2 button.active { background: var(--surface-elevated); color: var(--text-primary); }
+
+  .field { margin-bottom: 12px; min-width: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .input-box { width: 100%; max-width: 100%; min-width: 0; height: 42px; padding: 0 11px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; }
+  .money-wrap { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; border-radius: 12px; background: var(--surface-subtle); border: 1px solid var(--border-strong); max-width: 100%; }
+  .money-wrap:focus-within { border-color: var(--accent-interactive); box-shadow: 0 0 0 2px var(--accent-interactive-soft); }
+  .money-prefix { font-size: 16px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+  .money-input { flex: 1; min-width: 0; width: 100%; background: none; border: none; outline: none; font-size: 24px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums lining-nums; }
+  .form-row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .dialog-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .dialog-actions > * { flex: 1; }
+
+  .rule-card { background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  /* States */
+  .state-view { display: none; }
+  .state-view.active { display: block; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .skel { background: linear-gradient(90deg, var(--surface-subtle) 25%, #232732 50%, var(--surface-subtle) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 20px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .center-state { background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: 42px 24px; text-align: center; max-width: 440px; margin: 36px auto; }
+  .center-icon { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px; display: grid; place-items: center; background: var(--surface-subtle); color: var(--accent-interactive); }
+  .center-icon.err { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .center-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .center-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+
+  .toast { position: fixed; top: 68px; right: 20px; z-index: 950; background: var(--surface-elevated); border: 1px solid var(--border-strong); box-shadow: 0 14px 32px rgba(0,0,0,0.6); border-radius: 12px; padding: 12px 14px; max-width: 340px; display: none; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
+  .stage.mode-mobile .toast { position: absolute; top: 56px; left: 16px; right: 16px; max-width: none; }
+  .toast.show { display: flex; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-positive); flex-shrink: 0; }
+  .toast.warn .toast-dot { background: var(--semantic-warning); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="lab-bar" aria-label="Controles do Laboratório Visual">
+  <div class="lab-brand">
+    <span>Canário 1.0</span>
+    <span class="lab-tag">Tela 5/7 · Planejar</span>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Viewport:</span>
+    <div class="lab-seg">
+      <button id="vpMobile" class="active" onclick="setViewport('mobile')">iPhone 390px</button>
+      <button id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+    </div>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Estado:</span>
+    <div class="lab-seg">
+      <button id="stNormal" class="active" onclick="setScreenState('normal')">Normal</button>
+      <button id="stLoading" onclick="setScreenState('loading')">Carregando</button>
+      <button id="stEmpty" onclick="setScreenState('empty')">Vazio</button>
+      <button id="stError" onclick="setScreenState('error')">Erro</button>
+      <button id="stOffline" onclick="setScreenState('offline')">Offline</button>
+    </div>
+  </div>
+  <button class="lab-reset" onclick="resetDemo()">Reiniciar dados</button>
+</header>
+
+<main id="stage" class="stage mode-mobile">
+  <div class="device-frame">
+    <div class="ios-status" aria-hidden="true">
+      <span class="num">22:54</span>
+      <div class="dynamic-island"></div>
+      <span style="display:flex;gap:6px;align-items:center;">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 9h2v3H1V9zm4-3h2v6H5V6zm4-3h2v9H9V3zm4-3h2v12h-2V0z" fill="#FAFAFC"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="2.5" stroke="#FAFAFC" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="#34D399"/><path d="M20.5 4v4" stroke="#FAFAFC" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <aside class="sidebar" aria-label="Navegação desktop">
+      <div>
+        <div class="sb-logo"><div class="sb-mark">C</div><span>Canário</span></div>
+        <button class="sb-cta" onclick="openPrimaryAdd()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span id="sbAddLbl">Nova recorrência</span>
+        </button>
+        <div class="sb-group-title">Finanças</div>
+        <button class="sb-item" onclick="showToast('Volta para /painel (Tela 1)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Painel</button>
+        <button class="sb-item" onclick="showToast('Volta para /extrato (Tela 2)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Extrato</button>
+        <button class="sb-item" onclick="showToast('Volta para /carteira (Tela 3)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>Carteira</button>
+        <button class="sb-item" onclick="showToast('Volta para /carteira/cartoes (Tela 4)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg>Cartões</button>
+        <button class="sb-item active" onclick="showToast('Você está em /planejar (Tela 5)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planejar</button>
+        <div class="sb-group-title">Comercial</div>
+        <button class="sb-item" onclick="showToast('Próxima: /comercial (Tela 6)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>Raio-X &amp; Vendas</button>
+      </div>
+      <div class="sb-footer">
+        <div class="sb-avatar">AR</div>
+        <div><div style="font-size:13px;font-weight:600;">Alexandre</div><div style="font-size:12px;color:var(--text-muted);">Configurações</div></div>
+      </div>
+    </aside>
+
+    <section class="app-main">
+      <div id="offlineBanner" class="offline-banner" role="status">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.8a10 10 0 0 1 5.2-2.6"/></svg>
+          <span>Offline · Última sinc. há 4 min</span>
+        </div>
+        <span id="queuePill" class="queue-pill num">0 na fila segura</span>
+      </div>
+
+      <div class="top-header">
+        <h1 class="page-title">Planejar</h1>
+        <button id="topAddBtn" class="pill-btn active" onclick="openPrimaryAdd()">+ Recorrência</button>
+      </div>
+
+      <div class="sub-tabs" role="tablist">
+        <button id="tab-rec" class="active" role="tab" onclick="setTab('rec')">Recorrências</button>
+        <button id="tab-bud" role="tab" onclick="setTab('bud')">Orçamento</button>
+        <button id="tab-cat" role="tab" onclick="setTab('cat')">Categorias</button>
+      </div>
+
+      <!-- ==================== NORMAL / OFFLINE ==================== -->
+      <div id="viewNormal" class="state-view active">
+        <!-- ABA 1: RECORRÊNCIAS -->
+        <div id="panel-rec" class="tab-panel active">
+          <div class="plan-grid">
+            <section class="card" aria-label="Entradas recorrentes">
+              <div class="card-pad" style="padding-bottom:10px;">
+                <div class="card-head" style="margin-bottom:0;">
+                  <h2 class="card-title">Entradas recorrentes</h2>
+                  <span class="badge positive">Com distribuição</span>
+                </div>
+              </div>
+              <div class="hairline"></div>
+              <div id="recIncomes"></div>
+            </section>
+
+            <section class="card" aria-label="Despesas fixas">
+              <div class="card-pad" style="padding-bottom:10px;">
+                <div class="card-head" style="margin-bottom:0;">
+                  <h2 class="card-title">Despesas fixas</h2>
+                  <span class="num" style="font-size:12px;color:var(--text-secondary);">Próx. 60 dias</span>
+                </div>
+              </div>
+              <div class="hairline"></div>
+              <div id="recExpenses"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- ABA 2: ORÇAMENTO (TETOS & METAS) -->
+        <div id="panel-bud" class="tab-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-card);border:1px solid var(--border-hairline);border-radius:14px;padding:12px 16px;margin-bottom:16px;">
+            <span style="font-size:13px;color:var(--text-secondary);">Receita prevista do mês</span>
+            <strong class="num" style="font-size:15px;color:var(--semantic-positive);">R$ 16.250,00</strong>
+          </div>
+
+          <section class="card" aria-label="Tetos de despesas e metas de dinheiro guardado">
+            <div class="card-pad" style="padding-bottom:10px;">
+              <div class="card-head" style="margin-bottom:0;">
+                <h2 class="card-title">Tetos de despesas</h2>
+                <button class="pill-btn" style="height:30px;" onclick="openCapModal()">+ Teto</button>
+              </div>
+            </div>
+            <div class="hairline"></div>
+            <div id="capsList"></div>
+
+            <div class="hairline"></div>
+            <div class="card-pad" style="padding-bottom:10px;">
+              <div class="card-head" style="margin-bottom:0;">
+                <h2 class="card-title">Metas de dinheiro guardado</h2>
+                <button class="pill-btn" style="height:30px;" onclick="openGoalModal()">Editar meta</button>
+              </div>
+            </div>
+            <div class="hairline"></div>
+            <div id="goalsList"></div>
+          </section>
+        </div>
+
+        <!-- ABA 3: CATEGORIAS -->
+        <div id="panel-cat" class="tab-panel">
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button id="cf-all" class="pill-btn active" onclick="setCatFilter('all')">Todas</button>
+            <button id="cf-pessoal" class="pill-btn" onclick="setCatFilter('pessoal')">Pessoal</button>
+            <button id="cf-comercial" class="pill-btn" onclick="setCatFilter('comercial')">Comercial</button>
+          </div>
+          <section class="card" aria-label="Lista de categorias">
+            <div id="catsList"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- SKELETON / EMPTY / ERROR -->
+      <div id="viewLoading" class="state-view" aria-busy="true">
+        <div class="skel" style="height:220px;margin-bottom:16px;"></div>
+        <div class="skel" style="height:240px;"></div>
+      </div>
+
+      <div id="viewEmpty" class="state-view">
+        <div class="center-state">
+          <div class="center-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <h2 class="center-title">Nenhum planejamento cadastrado</h2>
+          <p class="center-desc">Cadastre suas contas fixas, tetos de despesas ou metas mensais de aporte.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); openPrimaryAdd()">Começar agora</button>
+        </div>
+      </div>
+
+      <div id="viewError" class="state-view" role="alert">
+        <div class="center-state">
+          <div class="center-icon err"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+          <h2 class="center-title">Erro ao carregar planejamento</h2>
+          <p class="center-desc">Nenhuma regra foi alterada. Tente novamente.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); showToast('Planejamento recarregado')">Tentar novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Nav Mobile -->
+    <nav class="bottom-nav" aria-label="Navegação mobile">
+      <button class="nav-tab" onclick="showToast('Volta para /painel (Tela 1)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Painel</span></button>
+      <button class="nav-tab" onclick="showToast('Volta para /extrato (Tela 2)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Extrato</span></button>
+      <button class="fab-btn" aria-label="Adicionar item de planejamento" onclick="openPrimaryAdd()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="nav-tab" onclick="showToast('Volta para /carteira (Tela 3)')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg><span>Carteira</span></button>
+      <button class="nav-tab active" onclick="showToast('Você está em /planejar')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Planejar</span></button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toastMsg"></span></div>
+
+    <!-- ==================== MODAL 1: REGRAS DE DISTRIBUIÇÃO DE ENTRADA ==================== -->
+    <div id="modalRules" class="overlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" onclick="backdropClose(event, 'modalRules')">
+      <div class="dialog" style="max-width:460px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <div>
+            <h3 id="rulesTitle" class="dialog-title">Regras de distribuição</h3>
+            <div id="rulesSub" class="num" style="font-size:12px;color:var(--text-secondary);margin-top:2px;"></div>
+          </div>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalRules')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+
+        <div id="rulesList"></div>
+
+        <div style="border-top:1px solid var(--border-hairline);padding-top:12px;margin-top:12px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">ADICIONAR REGRA</div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="newRuleDest">Destino</label>
+              <select id="newRuleDest" class="input-box">
+                <option value="Reserva de Emergência">Reserva de Emergência</option>
+                <option value="Caixinha Casamento">Caixinha Casamento</option>
+                <option value="Caixinha de Contas">Caixinha de Contas</option>
+                <option value="Viagem Europa">Viagem Europa</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="newRuleType">Tipo</label>
+              <select id="newRuleType" class="input-box" onchange="toggleRuleInputMode()">
+                <option value="fixed">Valor fixo (R$)</option>
+                <option value="pct">% da entrada</option>
+              </select>
+            </div>
+          </div>
+          <div id="ruleFixedWrap" class="field">
+            <label for="ruleMoney">Valor</label>
+            <div class="money-wrap" style="height:44px;">
+              <span class="money-prefix" style="font-size:14px;">R$</span>
+              <input id="ruleMoney" class="money-input" style="font-size:18px;" type="text" inputmode="numeric" value="0,00">
+            </div>
+          </div>
+          <div id="rulePctWrap" class="field" style="display:none;">
+            <label for="rulePct">Percentual (%)</label>
+            <input id="rulePct" class="input-box num" type="number" min="1" max="100" value="10">
+          </div>
+          <button type="button" class="btn-row" style="width:100%;height:36px;" onclick="addRule()">+ Adicionar regra</button>
+        </div>
+
+        <div style="margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);display:flex;justify-content:space-between;font-size:12.5px;" class="num">
+          <span style="color:var(--text-secondary);">Total distribuído</span>
+          <strong id="rulesTotal" style="color:var(--semantic-positive);">R$ 0,00</strong>
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn-primary" onclick="closeModal('modalRules'); showToast('Regras de distribuição salvas')">Concluir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: NOVA / EDITAR RECORRÊNCIA ==================== -->
+    <div id="modalRec" class="overlay" role="dialog" aria-modal="true" aria-labelledby="recFormTitle" onclick="backdropClose(event, 'modalRec')">
+      <div class="dialog" style="max-width:440px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="recFormTitle" class="dialog-title">Nova recorrência</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalRec')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="seg-2">
+          <button id="rk-expense" class="active" onclick="setRecKind('expense')">Despesa fixa</button>
+          <button id="rk-income" onclick="setRecKind('income')">Entrada recorrente</button>
+        </div>
+        <div class="field">
+          <label for="recTitleIn">Descrição</label>
+          <input id="recTitleIn" class="input-box" type="text" placeholder="Ex.: Aluguel, Salário">
+        </div>
+        <div class="field">
+          <label for="recMoney">Valor</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="recMoney" class="money-input" type="text" inputmode="numeric" value="0,00">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="recFreq">Frequência</label>
+            <select id="recFreq" class="input-box">
+              <option value="Mensal">Mensal</option>
+              <option value="Anual">Anual</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="recDay">Dia previsto</label>
+            <input id="recDay" class="input-box num" type="number" min="1" max="31" value="5">
+          </div>
+        </div>
+        <div id="recPessWrap" class="field" style="display:none;">
+          <label for="recPessDay">Dia pessimista (usado no Livre para Gastar)</label>
+          <input id="recPessDay" class="input-box num" type="number" min="1" max="31" value="7">
+        </div>
+        <div class="field">
+          <label for="recAcc">Conta</label>
+          <select id="recAcc" class="input-box">
+            <option value="Itaú Conta">Itaú Conta</option>
+            <option value="Caixinha de Contas">Caixinha de Contas</option>
+            <option value="Nubank Conta">Nubank Conta</option>
+          </select>
+        </div>
+        <div id="recEditExtras" style="display:none;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+          <button type="button" id="btnRecRulesInside" class="btn-row" style="flex:1;height:36px;display:none;" onclick="closeModal('modalRec'); openRulesModal(S.editingRecId)">Regras de distribuição</button>
+          <button type="button" id="btnRecPauseInside" class="btn-row" style="flex:1;height:36px;" onclick="togglePause(S.editingRecId); closeModal('modalRec')">Pausar</button>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="btnDelRec" class="btn-danger" style="display:none;flex:0.65;" onclick="deleteRec()">Excluir</button>
+          <button type="button" class="btn-secondary" onclick="closeModal('modalRec')">Cancelar</button>
+          <button type="button" class="btn-primary" onclick="saveRec()">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: TETO DE DESPESA OU META (R$ OU %) ==================== -->
+    <div id="modalBudget" class="overlay" role="dialog" aria-modal="true" aria-labelledby="budTitle" onclick="backdropClose(event, 'modalBudget')">
+      <div class="dialog" style="max-width:420px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="budTitle" class="dialog-title">Configurar teto</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalBudget')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div id="budCatWrap" class="field">
+          <label for="budCat">Categoria</label>
+          <select id="budCat" class="input-box">
+            <option value="Alimentação">Alimentação</option>
+            <option value="Lazer & Saídas">Lazer &amp; Saídas</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Saúde">Saúde</option>
+            <option value="Insumos Comerciais">Insumos Comerciais</option>
+          </select>
+        </div>
+        <div class="seg-2">
+          <button id="bm-fixed" class="active" onclick="setBudMode('fixed')">Valor fixo (R$)</button>
+          <button id="bm-pct" onclick="setBudMode('pct')">% da receita</button>
+        </div>
+        <div id="budFixedWrap" class="field">
+          <label for="budMoney">Limite mensal</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="budMoney" class="money-input" type="text" inputmode="numeric" value="0,00">
+          </div>
+        </div>
+        <div id="budPctWrap" class="field" style="display:none;">
+          <label for="budPct">Percentual da receita prevista (%)</label>
+          <input id="budPct" class="input-box num" type="number" min="1" max="100" value="10" oninput="updateBudPreview()">
+          <div id="budPctPreview" class="num" style="font-size:12.5px;color:var(--semantic-positive);margin-top:6px;"></div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="closeModal('modalBudget')">Cancelar</button>
+          <button class="btn-primary" onclick="saveBudget()">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: NOVA CATEGORIA ==================== -->
+    <div id="modalCat" class="overlay" role="dialog" aria-modal="true" aria-labelledby="catTitle" onclick="backdropClose(event, 'modalCat')">
+      <div class="dialog" style="max-width:420px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="catTitle" class="dialog-title">Nova categoria</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalCat')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="field">
+          <label for="catName">Nome</label>
+          <input id="catName" class="input-box" type="text" placeholder="Ex.: Educação, Equipamentos">
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="catScope">Escopo</label>
+            <select id="catScope" class="input-box">
+              <option value="pessoal">Pessoal</option>
+              <option value="comercial">Comercial</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="catType">Aceita em</label>
+            <select id="catType" class="input-box">
+              <option value="expense">Despesas</option>
+              <option value="income">Entradas</option>
+              <option value="both">Ambos (entrada e saída)</option>
+            </select>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="closeModal('modalCat')">Cancelar</button>
+          <button class="btn-primary" onclick="saveCat()">Criar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  const EXPECTED_INCOME = 1625000; // R$ 16.250,00
+  function fmtBRL(cents) {
+    const neg = cents < 0;
+    const str = (Math.abs(Math.round(cents)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (neg ? '-R$ ' : 'R$ ') + str;
+  }
+
+  function attachFixedDecimalInput(el, initialCents) {
+    let cents = initialCents || 0;
+    const render = () => { el.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    el.onkeydown = (e) => {
+      if (e.key >= '0' && e.key <= '9') { e.preventDefault(); if (cents < 999999999) { cents = cents * 10 + Number(e.key); render(); } }
+      else if (e.key === 'Backspace') { e.preventDefault(); cents = Math.floor(cents / 10); render(); }
+      else if (['Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      else if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'a'].includes(e.key.toLowerCase())) return;
+      else e.preventDefault();
+    };
+    el.onpaste = (e) => {
+      e.preventDefault();
+      const raw = (e.clipboardData.getData('text') || '').replace(/[^\d]/g, '');
+      if (raw) { cents = Number(raw.slice(0, 11)); render(); }
+    };
+    render();
+    return { setCents(v) { cents = v; render(); }, getCents() { return cents; } };
+  }
+
+  const INITIAL_STATE = () => ({
+    viewport: 'mobile',
+    screenState: 'normal',
+    offlineQueue: 0,
+    tab: 'rec',
+    catFilter: 'all',
+    recKind: 'expense',
+    editingRecId: null,
+    activeRuleRecId: null,
+    budTargetType: 'cap', // 'cap' | 'goal'
+    editingCapId: null,
+    budMode: 'fixed',
+    recurrences: [
+      {
+        id: 'r1', kind: 'income', title: 'Salário Mensal', amount: 680000, freq: 'Mensal', day: 5, pessDay: 7, account: 'Itaú Conta', paused: false,
+        rules: [
+          { id: 'rl1', dest: 'Reserva de Emergência', type: 'pct', value: 15 },
+          { id: 'rl2', dest: 'Caixinha Casamento', type: 'fixed', value: 80000 },
+          { id: 'rl3', dest: 'Caixinha de Contas', type: 'fixed', value: 215000 }
+        ]
+      },
+      { id: 'r2', kind: 'income', title: 'Adiantamento Salário', amount: 340000, freq: 'Mensal', day: 15, pessDay: 17, account: 'Itaú Conta', paused: false, rules: [] },
+      { id: 'r3', kind: 'expense', title: 'Aluguel Apartamento', amount: 185000, freq: 'Mensal', day: 25, account: 'Itaú Conta', paused: false },
+      { id: 'r4', kind: 'expense', title: 'Financiamento Imóvel', amount: 192000, freq: 'Mensal', day: 1, account: 'Itaú Conta', paused: false },
+      { id: 'r5', kind: 'expense', title: 'IPVA Veículo', amount: 240000, freq: 'Anual', day: 15, account: 'Caixinha de Contas', paused: false }
+    ],
+    caps: [
+      { id: 'c1', cat: 'Alimentação', mode: 'fixed', value: 200000, spent: 128000 },
+      { id: 'c2', cat: 'Lazer & Saídas', mode: 'pct', value: 5, spent: 71500 },
+      { id: 'c3', cat: 'Transporte', mode: 'pct', value: 4, spent: 68000 },
+      { id: 'c4', cat: 'Insumos Comerciais', mode: 'fixed', value: 150000, spent: 92000 }
+    ],
+    savingsGoal: { mode: 'pct', value: 15, saved: 180000 },
+    categories: [
+      { id: 'cat1', name: 'Alimentação', scope: 'pessoal', type: 'expense' },
+      { id: 'cat2', name: 'Moradia', scope: 'pessoal', type: 'expense' },
+      { id: 'cat3', name: 'Salário', scope: 'pessoal', type: 'income' },
+      { id: 'cat4', name: 'Serviços', scope: 'comercial', type: 'both' },
+      { id: 'cat5', name: 'Vendas', scope: 'comercial', type: 'income' },
+      { id: 'cat6', name: 'Insumos Comerciais', scope: 'comercial', type: 'expense' }
+    ]
+  });
+
+  let S = INITIAL_STATE();
+  let recMoneyCtrl, ruleMoneyCtrl, budMoneyCtrl, toastTimer;
+
+  function setViewport(vp) {
+    S.viewport = vp;
+    document.getElementById('stage').className = 'stage mode-' + vp;
+    document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+    document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+  }
+
+  function setScreenState(st) {
+    S.screenState = st;
+    ['Normal', 'Loading', 'Empty', 'Error', 'Offline'].forEach(k => document.getElementById('st' + k).classList.toggle('active', st === k.toLowerCase()));
+    document.getElementById('viewNormal').classList.toggle('active', st === 'normal' || st === 'offline');
+    document.getElementById('viewLoading').classList.toggle('active', st === 'loading');
+    document.getElementById('viewEmpty').classList.toggle('active', st === 'empty');
+    document.getElementById('viewError').classList.toggle('active', st === 'error');
+    document.getElementById('offlineBanner').classList.toggle('visible', st === 'offline');
+    updateQueuePill();
+  }
+
+  function resetDemo() {
+    const vp = S.viewport;
+    S = INITIAL_STATE();
+    S.viewport = vp;
+    setScreenState('normal');
+    setTab('rec');
+    showToast('Dados do laboratório reiniciados');
+  }
+
+  function setTab(t) {
+    S.tab = t;
+    ['rec', 'bud', 'cat'].forEach(k => {
+      document.getElementById('tab-' + k).classList.toggle('active', k === t);
+      document.getElementById('panel-' + k).classList.toggle('active', k === t);
+    });
+    const labels = { rec: ['+ Recorrência', 'Nova recorrência'], bud: ['+ Teto', 'Novo teto'], cat: ['+ Categoria', 'Nova categoria'] };
+    document.getElementById('topAddBtn').textContent = labels[t][0];
+    document.getElementById('sbAddLbl').textContent = labels[t][1];
+    renderAll();
+  }
+
+  function openPrimaryAdd() {
+    if (S.tab === 'rec') openRecModal();
+    else if (S.tab === 'bud') openCapModal();
+    else openModal('modalCat');
+  }
+
+  function renderAll() {
+    // 1. Recorrências
+    const incs = S.recurrences.filter(r => r.kind === 'income');
+    const exps = S.recurrences.filter(r => r.kind === 'expense');
+
+    document.getElementById('recIncomes').innerHTML = incs.map(r => `
+      <div class="list-row ${r.paused ? 'paused' : ''}" style="cursor:pointer;" onclick="openRecModal('${r.id}')">
+        <div class="squircle pos"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+        <div class="row-info">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="row-title">${r.title}</span>
+            ${r.paused ? '<span class="badge neutral">Pausada</span>' : ''}
+            ${r.rules && r.rules.length > 0 ? `<span class="badge info num">${r.rules.length} ${r.rules.length === 1 ? 'regra' : 'regras'}</span>` : ''}
+          </div>
+          <div class="row-meta num">${r.freq} · Dia ${String(r.day).padStart(2,'0')} (pessimista dia ${String(r.pessDay || r.day).padStart(2,'0')})</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <span class="row-amt pos num">+ ${fmtBRL(r.amount)}</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('recExpenses').innerHTML = exps.map(r => `
+      <div class="list-row ${r.paused ? 'paused' : ''}" style="cursor:pointer;" onclick="openRecModal('${r.id}')">
+        <div class="squircle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></div>
+        <div class="row-info">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="row-title">${r.title}</span>
+            ${r.paused ? '<span class="badge neutral">Pausada</span>' : ''}
+          </div>
+          <div class="row-meta num">${r.freq} · Dia ${String(r.day).padStart(2,'0')} · ${r.account}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <span class="row-amt num">${fmtBRL(r.amount)}</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+    `).join('');
+
+    // 2. Tetos & Metas
+    document.getElementById('capsList').innerHTML = S.caps.map(c => {
+      const limitCents = c.mode === 'pct' ? Math.round(EXPECTED_INCOME * (c.value / 100)) : c.value;
+      const pct = limitCents > 0 ? Math.round((c.spent / limitCents) * 100) : 0;
+      const isOver = pct >= 100;
+      const isWarn = pct >= 80 && pct < 100;
+      const pctCls = isOver ? 'danger' : (isWarn ? 'warn' : '');
+      const barCls = isOver ? 'danger' : '';
+      return `
+        <div class="prog-item" onclick="openCapModal('${c.id}')">
+          <div class="prog-top">
+            <div>
+              <span class="prog-name">${c.cat}</span>
+              ${c.mode === 'pct' ? `<span class="badge neutral num" style="margin-left:6px;">${c.value}%</span>` : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:baseline;">
+              <span class="prog-vals num">${fmtBRL(c.spent)} / ${fmtBRL(limitCents)}</span>
+              <span class="prog-pct num ${pctCls}">${pct}%</span>
+            </div>
+          </div>
+          <div class="prog-track"><div class="prog-fill ${barCls}" style="width:${Math.min(100, pct)}%"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    const g = S.savingsGoal;
+    const gTarget = g.mode === 'pct' ? Math.round(EXPECTED_INCOME * (g.value / 100)) : g.value;
+    const gPct = gTarget > 0 ? Math.round((g.saved / gTarget) * 100) : 0;
+    document.getElementById('goalsList').innerHTML = `
+      <div class="prog-item" onclick="openGoalModal()">
+        <div class="prog-top">
+          <div>
+            <span class="prog-name">Aportes mensais em caixinhas</span>
+            ${g.mode === 'pct' ? `<span class="badge positive num" style="margin-left:6px;">${g.value}% da receita</span>` : ''}
+          </div>
+          <div style="display:flex;gap:8px;align-items:baseline;">
+            <span class="prog-vals num">${fmtBRL(g.saved)} / ${fmtBRL(gTarget)}</span>
+            <span class="prog-pct pos num">${gPct}%</span>
+          </div>
+        </div>
+        <div class="prog-track"><div class="prog-fill pos" style="width:${Math.min(100, gPct)}%"></div></div>
+      </div>
+    `;
+
+    // 3. Categorias
+    const cats = S.categories.filter(c => S.catFilter === 'all' || c.scope === S.catFilter);
+    const typeLabels = { expense: 'Despesa', income: 'Entrada', both: 'Ambos' };
+    document.getElementById('catsList').innerHTML = cats.map(c => `
+      <div class="list-row">
+        <div class="row-info">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="row-title">${c.name}</span>
+            <span class="badge ${c.type === 'both' ? 'info' : 'neutral'}">${typeLabels[c.type]}</span>
+          </div>
+          <div class="row-meta">${c.scope === 'pessoal' ? 'Pessoal' : 'Comercial'}</div>
+        </div>
+        <button class="btn-row" onclick="deleteCat('${c.id}')">Remover</button>
+      </div>
+    `).join('');
+
+    updateQueuePill();
+  }
+
+  // ==================== RECORRÊNCIAS & REGRAS ====================
+  function togglePause(id) {
+    const r = S.recurrences.find(x => x.id === id);
+    if (!r) return;
+    r.paused = !r.paused;
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    renderAll();
+    showToast(r.paused ? `${r.title} pausada (lançamentos já pagos preservados)` : `${r.title} retomada`, S.screenState === 'offline');
+  }
+
+  function openRulesModal(recId) {
+    S.activeRuleRecId = recId;
+    renderRulesModal();
+    openModal('modalRules');
+  }
+  function renderRulesModal() {
+    const r = S.recurrences.find(x => x.id === S.activeRuleRecId);
+    if (!r) return;
+    document.getElementById('rulesSub').textContent = `${r.title} · ${fmtBRL(r.amount)}`;
+    let total = 0;
+    document.getElementById('rulesList').innerHTML = (r.rules || []).length === 0
+      ? `<div style="padding:14px;text-align:center;font-size:13px;color:var(--text-muted);">Nenhuma regra configurada ainda.</div>`
+      : r.rules.map(rl => {
+        const valCents = rl.type === 'pct' ? Math.round(r.amount * (rl.value / 100)) : rl.value;
+        total += valCents;
+        return `
+          <div class="rule-card">
+            <div>
+              <div style="font-size:13.5px;font-weight:600;">${rl.dest}</div>
+              <div class="num" style="font-size:12px;color:var(--text-secondary);">${rl.type === 'pct' ? `${rl.value}% (${fmtBRL(valCents)})` : fmtBRL(valCents)}</div>
+            </div>
+            <button class="btn-row" onclick="removeRule('${rl.id}')">Remover</button>
+          </div>
+        `;
+      }).join('');
+    document.getElementById('rulesTotal').textContent = fmtBRL(total);
+  }
+  function toggleRuleInputMode() {
+    const t = document.getElementById('newRuleType').value;
+    document.getElementById('ruleFixedWrap').style.display = t === 'fixed' ? 'block' : 'none';
+    document.getElementById('rulePctWrap').style.display = t === 'pct' ? 'block' : 'none';
+  }
+  function addRule() {
+    const r = S.recurrences.find(x => x.id === S.activeRuleRecId);
+    if (!r) return;
+    const type = document.getElementById('newRuleType').value;
+    const val = type === 'fixed' ? ruleMoneyCtrl.getCents() : Number(document.getElementById('rulePct').value || 0);
+    if (val <= 0) return;
+    r.rules.push({ id: 'rl-' + Date.now(), dest: document.getElementById('newRuleDest').value, type, value: val });
+    ruleMoneyCtrl.setCents(0);
+    renderRulesModal();
+    renderAll();
+  }
+  function removeRule(rlId) {
+    const r = S.recurrences.find(x => x.id === S.activeRuleRecId);
+    if (!r) return;
+    r.rules = r.rules.filter(x => x.id !== rlId);
+    renderRulesModal();
+    renderAll();
+  }
+
+  function openRecModal(id = null) {
+    S.editingRecId = id;
+    const r = id ? S.recurrences.find(x => x.id === id) : null;
+    document.getElementById('recFormTitle').textContent = r ? 'Editar recorrência' : 'Nova recorrência';
+    document.getElementById('btnDelRec').style.display = r ? 'inline-flex' : 'none';
+    setRecKind(r ? r.kind : 'expense');
+    document.getElementById('recTitleIn').value = r ? r.title : '';
+    recMoneyCtrl.setCents(r ? r.amount : 0);
+    document.getElementById('recFreq').value = r ? r.freq : 'Mensal';
+    document.getElementById('recDay').value = r ? r.day : 5;
+    document.getElementById('recPessDay').value = r ? (r.pessDay || r.day) : 7;
+    document.getElementById('recAcc').value = r ? r.account : 'Itaú Conta';
+    const extras = document.getElementById('recEditExtras');
+    if (r) {
+      extras.style.display = 'flex';
+      document.getElementById('btnRecRulesInside').style.display = r.kind === 'income' ? 'inline-flex' : 'none';
+      document.getElementById('btnRecPauseInside').textContent = r.paused ? 'Retomar recorrência' : 'Pausar recorrência';
+    } else {
+      extras.style.display = 'none';
+    }
+    openModal('modalRec');
+    setTimeout(() => document.getElementById('recMoney').focus({ preventScroll: true }), 40);
+  }
+  function setRecKind(k) {
+    S.recKind = k;
+    document.getElementById('rk-expense').classList.toggle('active', k === 'expense');
+    document.getElementById('rk-income').classList.toggle('active', k === 'income');
+    document.getElementById('recPessWrap').style.display = k === 'income' ? 'block' : 'none';
+  }
+  function saveRec() {
+    const title = document.getElementById('recTitleIn').value.trim();
+    const amount = recMoneyCtrl.getCents();
+    if (!title || amount <= 0) return;
+    if (S.editingRecId) {
+      const r = S.recurrences.find(x => x.id === S.editingRecId);
+      if (r) {
+        r.kind = S.recKind;
+        r.title = title;
+        r.amount = amount;
+        r.freq = document.getElementById('recFreq').value;
+        r.day = Number(document.getElementById('recDay').value || 5);
+        r.pessDay = Number(document.getElementById('recPessDay').value || r.day);
+        r.account = document.getElementById('recAcc').value;
+      }
+    } else {
+      S.recurrences.push({
+        id: 'r-' + Date.now(), kind: S.recKind, title, amount,
+        freq: document.getElementById('recFreq').value,
+        day: Number(document.getElementById('recDay').value || 5),
+        pessDay: Number(document.getElementById('recPessDay').value || 7),
+        account: document.getElementById('recAcc').value, paused: false, rules: []
+      });
+    }
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    closeModal('modalRec');
+    renderAll();
+    showToast(S.editingRecId ? `"${title}" atualizada (aplica-se aos próximos vencimentos)` : `Recorrência "${title}" salva`, S.screenState === 'offline');
+  }
+  function deleteRec() {
+    const r = S.recurrences.find(x => x.id === S.editingRecId);
+    if (!r) return;
+    S.recurrences = S.recurrences.filter(x => x.id !== S.editingRecId);
+    closeModal('modalRec');
+    renderAll();
+    showToast(`"${r.title}" removida (lançamentos já pagos mantidos)`);
+  }
+
+  // ==================== TETOS & METAS ====================
+  function openCapModal(id = null) {
+    S.budTargetType = 'cap';
+    S.editingCapId = id;
+    document.getElementById('budTitle').textContent = id ? 'Editar teto de despesa' : 'Novo teto de despesa';
+    document.getElementById('budCatWrap').style.display = 'block';
+    const c = id ? S.caps.find(x => x.id === id) : null;
+    setBudMode(c ? c.mode : 'fixed');
+    if (c) {
+      document.getElementById('budCat').value = c.cat;
+      if (c.mode === 'fixed') budMoneyCtrl.setCents(c.value);
+      else document.getElementById('budPct').value = c.value;
+    } else { budMoneyCtrl.setCents(0); }
+    updateBudPreview();
+    openModal('modalBudget');
+  }
+  function openGoalModal() {
+    S.budTargetType = 'goal';
+    document.getElementById('budTitle').textContent = 'Meta de dinheiro guardado';
+    document.getElementById('budCatWrap').style.display = 'none';
+    setBudMode(S.savingsGoal.mode);
+    if (S.savingsGoal.mode === 'fixed') budMoneyCtrl.setCents(S.savingsGoal.value);
+    else document.getElementById('budPct').value = S.savingsGoal.value;
+    updateBudPreview();
+    openModal('modalBudget');
+  }
+  function setBudMode(m) {
+    S.budMode = m;
+    document.getElementById('bm-fixed').classList.toggle('active', m === 'fixed');
+    document.getElementById('bm-pct').classList.toggle('active', m === 'pct');
+    document.getElementById('budFixedWrap').style.display = m === 'fixed' ? 'block' : 'none';
+    document.getElementById('budPctWrap').style.display = m === 'pct' ? 'block' : 'none';
+    updateBudPreview();
+  }
+  function updateBudPreview() {
+    const pct = Number(document.getElementById('budPct').value || 0);
+    document.getElementById('budPctPreview').textContent = `Equivale a ${fmtBRL(Math.round(EXPECTED_INCOME * (pct / 100)))} neste mês`;
+  }
+  function saveBudget() {
+    const val = S.budMode === 'fixed' ? budMoneyCtrl.getCents() : Number(document.getElementById('budPct').value || 0);
+    if (val <= 0) return;
+    if (S.budTargetType === 'goal') {
+      S.savingsGoal.mode = S.budMode;
+      S.savingsGoal.value = val;
+    } else if (S.editingCapId) {
+      const c = S.caps.find(x => x.id === S.editingCapId);
+      if (c) { c.cat = document.getElementById('budCat').value; c.mode = S.budMode; c.value = val; }
+    } else {
+      S.caps.push({ id: 'c-' + Date.now(), cat: document.getElementById('budCat').value, mode: S.budMode, value: val, spent: 0 });
+    }
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    closeModal('modalBudget');
+    renderAll();
+    showToast('Planejamento atualizado', S.screenState === 'offline');
+  }
+
+  // ==================== CATEGORIAS ====================
+  function setCatFilter(f) {
+    S.catFilter = f;
+    ['all', 'pessoal', 'comercial'].forEach(k => document.getElementById('cf-' + k).classList.toggle('active', k === f));
+    renderAll();
+  }
+  function saveCat() {
+    const name = document.getElementById('catName').value.trim();
+    if (!name) return;
+    S.categories.push({ id: 'cat-' + Date.now(), name, scope: document.getElementById('catScope').value, type: document.getElementById('catType').value });
+    document.getElementById('catName').value = '';
+    closeModal('modalCat');
+    renderAll();
+    showToast(`Categoria "${name}" criada`);
+  }
+  function deleteCat(id) {
+    S.categories = S.categories.filter(c => c.id !== id);
+    renderAll();
+    showToast('Categoria removida');
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(el => el.classList.remove('open')); });
+  function updateQueuePill() { document.getElementById('queuePill').textContent = `${S.offlineQueue} na fila segura`; }
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = 'toast show' + (isWarn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  recMoneyCtrl = attachFixedDecimalInput(document.getElementById('recMoney'), 0);
+  ruleMoneyCtrl = attachFixedDecimalInput(document.getElementById('ruleMoney'), 0);
+  budMoneyCtrl = attachFixedDecimalInput(document.getElementById('budMoney'), 0);
+  renderAll();
+</script>
+</body>
+</html>

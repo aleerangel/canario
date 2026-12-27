@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canário 1.0 — Laboratório Tela 7: Wrapped, Notificações, Configurações &amp; Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface-canvas: #090A0D;
+    --surface-chrome: rgba(15, 17, 22, 0.88);
+    --surface-card: #14161B;
+    --surface-subtle: #1C1F26;
+    --surface-elevated: #252932;
+    --surface-btn-row: #242934;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    --text-primary: #FAFAFC;
+    --text-secondary: #B2B7C4;
+    --text-muted: #9399A8;
+    --text-on-accent: #FFFFFF;
+
+    --accent-interactive: #4C8DFF;
+    --accent-interactive-soft: rgba(76, 141, 255, 0.14);
+    --semantic-positive: #34D399;
+    --semantic-positive-soft: rgba(52, 211, 153, 0.13);
+    --semantic-warning: #F5B027;
+    --semantic-warning-soft: rgba(245, 176, 39, 0.14);
+    --semantic-danger: #FB7185;
+    --semantic-danger-soft: rgba(251, 113, 133, 0.14);
+    --semantic-info: #93C5FD;
+    --semantic-info-soft: rgba(147, 197, 253, 0.14);
+
+    --radius-card: 20px;
+    --radius-fab: 14px;
+    --radius-control: 10px;
+    --radius-btn-row: 8px;
+    --radius-badge: 6px;
+    --radius-pill: 999px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050608; color: var(--text-primary);
+    font-family: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-interactive); outline-offset: 2px;
+  }
+
+  /* LAB BAR */
+  .lab-bar { position: sticky; top: 0; z-index: 1000; background: rgba(12, 14, 19, 0.96); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-strong); padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 12px; }
+  .lab-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; padding-right: 12px; border-right: 1px solid var(--border-hairline); }
+  .lab-tag { background: var(--accent-interactive-soft); color: var(--accent-interactive); padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .lab-group { display: flex; align-items: center; gap: 6px; }
+  .lab-label { color: var(--text-muted); font-weight: 600; }
+  .lab-seg { display: inline-flex; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px; }
+  .lab-seg button { padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .lab-seg button.active { background: var(--accent-interactive); color: var(--text-on-accent); }
+  .lab-reset { margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 600; }
+
+  /* STAGE */
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px 48px; min-height: calc(100vh - 54px); }
+  .stage.mode-desktop { padding: 0; }
+  .device-frame { position: relative; background: var(--surface-canvas); overflow: hidden; display: flex; flex-direction: column; }
+  .stage.mode-mobile .device-frame { width: 390px; height: 844px; border-radius: 46px; border: 8px solid #222630; box-shadow: 0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.1); }
+  .stage.mode-desktop .device-frame { width: 100%; max-width: 1440px; min-height: calc(100vh - 54px); flex-direction: row; }
+
+  .ios-status { display: none; height: 48px; padding: 14px 26px 0; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; background: var(--surface-canvas); flex-shrink: 0; position: relative; z-index: 20; }
+  .stage.mode-mobile .ios-status { display: flex; }
+  .dynamic-island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 112px; height: 28px; background: #000; border-radius: 20px; }
+
+  /* Sidebar Desktop */
+  .sidebar { display: none; width: 232px; flex-shrink: 0; background: var(--surface-card); border-right: 1px solid var(--border-hairline); padding: 20px 14px 16px; flex-direction: column; justify-content: space-between; position: sticky; top: 54px; height: calc(100vh - 54px); max-height: 760px; }
+  .stage.mode-desktop .sidebar.show-sb { display: flex; }
+  .sb-logo { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+  .sb-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4C8DFF, #34D399); display: grid; place-items: center; color: #090A0D; font-weight: 800; }
+  .sb-group-title { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 6px; }
+  .sb-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--text-secondary); font-size: 13.5px; font-weight: 500; text-align: left; }
+  .sb-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+  .sb-item.active { background: var(--surface-subtle); color: var(--text-primary); font-weight: 600; }
+  .sb-item.active svg { color: var(--accent-interactive); }
+  .sb-footer { border-top: 1px solid var(--border-hairline); padding-top: 12px; display: flex; align-items: center; gap: 9px; cursor: pointer; }
+  .sb-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--surface-elevated); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+  /* Main */
+  .app-main { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--surface-canvas); position: relative; }
+  .stage.mode-mobile .app-main { padding: 6px 16px 40px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .app-main::-webkit-scrollbar { display: none; }
+  .stage.mode-desktop .app-main { padding: 24px 32px 64px; }
+
+  .offline-banner { display: none; background: var(--semantic-warning-soft); border: 1px solid rgba(245, 176, 39, 0.32); color: var(--semantic-warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; font-weight: 600; align-items: center; justify-content: space-between; gap: 10px; }
+  .offline-banner.visible { display: flex; }
+  .queue-pill { background: rgba(245, 176, 39, 0.22); color: #FDE68A; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  .top-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; }
+
+  /* ==================== WRAPPED DECK (REQ-013) ==================== */
+  .wrapped-shell { max-width: 460px; margin: 0 auto; }
+  .wrapped-bars { display: flex; gap: 6px; margin-bottom: 14px; }
+  .w-bar { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  .w-bar-fill { height: 100%; background: var(--text-primary); width: 0%; transition: width 200ms var(--ease); }
+  .w-bar.done .w-bar-fill, .w-bar.active .w-bar-fill { width: 100%; }
+
+  .wrapped-card {
+    border-radius: 24px; border: 1px solid var(--border-strong);
+    box-shadow: 0 20px 56px rgba(0,0,0,0.6), var(--highlight-specular);
+    padding: 26px 22px; min-height: 460px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; overflow: hidden;
+  }
+  .wrapped-card.theme-1 { background: radial-gradient(120% 90% at 10% 0%, rgba(52, 211, 153, 0.22), transparent 58%), radial-gradient(90% 90% at 95% 100%, rgba(76, 141, 255, 0.12), transparent 55%), var(--surface-card); }
+  .wrapped-card.theme-2 { background: radial-gradient(120% 90% at 90% 0%, rgba(245, 176, 39, 0.16), transparent 58%), var(--surface-card); }
+  .wrapped-card.theme-3 { background: radial-gradient(120% 90% at 15% 100%, rgba(76, 141, 255, 0.22), transparent 58%), var(--surface-card); }
+  .wrapped-card.theme-4 { background: radial-gradient(120% 90% at 50% 0%, rgba(52, 211, 153, 0.2), transparent 60%), var(--surface-card); }
+
+  .w-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+  .w-hero { font-size: 38px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.08; margin: 10px 0 6px; }
+  .w-sub { font-size: 13.5px; color: var(--text-secondary); }
+  .w-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+  .w-box { background: rgba(255,255,255,0.045); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 12px 14px; }
+  .w-box-lbl { font-size: 12px; color: var(--text-secondary); }
+  .w-box-val { font-size: 16px; font-weight: 800; margin-top: 3px; }
+  .w-nav { display: flex; gap: 10px; margin-top: 16px; }
+  .w-nav > * { flex: 1; }
+
+  /* ==================== CARDS, LISTS & FORMS ==================== */
+  .card { background: var(--surface-card); border: 1px solid var(--border-hairline); box-shadow: var(--highlight-specular); border-radius: var(--radius-card); overflow: hidden; margin-bottom: 16px; max-width: 680px; }
+  .card-pad { padding: 18px; }
+  .hairline { height: 1px; background: var(--border-hairline); width: 100%; }
+  .sub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 3px; margin-bottom: 16px; max-width: 360px; }
+  .sub-tabs button { height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+  .sub-tabs button.active { background: var(--surface-elevated); color: var(--text-primary); }
+
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-hairline); border-left: 3px solid transparent; }
+  .list-row:last-child { border-bottom: none; }
+  .list-row.unread { border-left-color: var(--accent-interactive); background: rgba(76, 141, 255, 0.045); cursor: pointer; }
+  .row-info { flex: 1; min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .row-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Switch Toggle */
+  .switch {
+    width: 44px; height: 26px; border-radius: 99px; background: var(--surface-elevated);
+    border: 1px solid var(--border-strong); position: relative; flex-shrink: 0;
+    transition: background 150ms var(--ease);
+  }
+  .switch.on { background: var(--accent-interactive); border-color: var(--accent-interactive); }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; transition: transform 150ms var(--ease);
+  }
+  .switch.on::after { transform: translateX(18px); }
+
+  .field { margin-bottom: 12px; min-width: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .input-box { width: 100%; max-width: 100%; min-width: 0; height: 42px; padding: 0 11px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; }
+
+  .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-badge); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.positive { background: var(--semantic-positive-soft); color: var(--semantic-positive); }
+  .badge.warning { background: var(--semantic-warning-soft); color: var(--semantic-warning); }
+  .badge.danger { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .badge.info { background: var(--semantic-info-soft); color: var(--semantic-info); }
+
+  .pill-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-hairline); color: var(--text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .btn-primary { height: 44px; padding: 0 18px; border-radius: var(--radius-control); background: var(--accent-interactive); color: var(--text-on-accent); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-primary:active:not(:disabled) { transform: scale(0.96); }
+  .btn-secondary { height: 44px; padding: 0 16px; border-radius: var(--radius-control); background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-danger { height: 42px; padding: 0 16px; border-radius: var(--radius-control); background: var(--semantic-danger-soft); border: 1px solid rgba(251, 113, 133, 0.35); color: var(--semantic-danger); font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* ==================== LOGIN GOOGLE OAUTH (/entrar) ==================== */
+  .login-wrap { min-height: 620px; display: flex; align-items: center; justify-content: center; padding: 20px 0; }
+  .login-card {
+    width: 100%; max-width: 380px; text-align: center;
+    background: radial-gradient(110% 80% at 50% 0%, rgba(76, 141, 255, 0.14), transparent 60%), var(--surface-card);
+    border: 1px solid var(--border-hairline); box-shadow: 0 24px 64px rgba(0,0,0,0.55), var(--highlight-specular);
+    border-radius: 24px; padding: 36px 24px 28px;
+  }
+  .login-mark { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 16px; background: linear-gradient(135deg, #4C8DFF, #34D399); display: grid; place-items: center; color: #090A0D; font-size: 24px; font-weight: 800; }
+  .google-btn {
+    width: 100%; height: 48px; border-radius: 12px;
+    background: #FAFAFC; color: #111318; font-size: 14.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-top: 24px; transition: transform 40ms var(--ease);
+  }
+  .google-btn:active:not(:disabled) { transform: scale(0.97); }
+  .google-btn:disabled { opacity: 0.65; }
+
+  /* Views & States */
+  .state-view, .surface-panel { display: none; }
+  .state-view.active, .surface-panel.active { display: block; }
+  .skel { background: linear-gradient(90deg, var(--surface-subtle) 25%, #232732 50%, var(--surface-subtle) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 20px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .center-state { background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: 42px 24px; text-align: center; max-width: 440px; margin: 36px auto; }
+  .center-icon { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px; display: grid; place-items: center; background: var(--surface-subtle); color: var(--accent-interactive); }
+  .center-icon.err { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .center-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .center-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+
+  .toast { position: fixed; top: 68px; right: 20px; z-index: 950; background: var(--surface-elevated); border: 1px solid var(--border-strong); box-shadow: 0 14px 32px rgba(0,0,0,0.6); border-radius: 12px; padding: 12px 14px; max-width: 340px; display: none; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
+  .stage.mode-mobile .toast { position: absolute; top: 56px; left: 16px; right: 16px; max-width: none; }
+  .toast.show { display: flex; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-positive); flex-shrink: 0; }
+  .toast.warn .toast-dot { background: var(--semantic-warning); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="lab-bar" aria-label="Controles do Laboratório Visual">
+  <div class="lab-brand">
+    <span>Canário 1.0</span>
+    <span class="lab-tag">Tela 7/7 · Wrapped, Notif, Config &amp; Login</span>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Tela:</span>
+    <div class="lab-seg">
+      <button id="sf-wrapped" class="active" onclick="setSurface('wrapped')">Wrapped</button>
+      <button id="sf-notif" onclick="setSurface('notif')">Notificações</button>
+      <button id="sf-config" onclick="setSurface('config')">Configurações</button>
+      <button id="sf-login" onclick="setSurface('login')">Login OAuth</button>
+    </div>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Viewport:</span>
+    <div class="lab-seg">
+      <button id="vpMobile" class="active" onclick="setViewport('mobile')">iPhone 390px</button>
+      <button id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+    </div>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Estado:</span>
+    <div class="lab-seg">
+      <button id="stNormal" class="active" onclick="setScreenState('normal')">Normal</button>
+      <button id="stLoading" onclick="setScreenState('loading')">Carregando</button>
+      <button id="stEmpty" onclick="setScreenState('empty')">Vazio</button>
+      <button id="stError" onclick="setScreenState('error')">Erro</button>
+      <button id="stOffline" onclick="setScreenState('offline')">Offline</button>
+    </div>
+  </div>
+  <button class="lab-reset" onclick="resetDemo()">Reiniciar</button>
+</header>
+
+<main id="stage" class="stage mode-mobile">
+  <div class="device-frame">
+    <div class="ios-status" aria-hidden="true">
+      <span class="num">23:09</span>
+      <div class="dynamic-island"></div>
+      <span style="display:flex;gap:6px;align-items:center;">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 9h2v3H1V9zm4-3h2v6H5V6zm4-3h2v9H9V3zm4-3h2v12h-2V0z" fill="#FAFAFC"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="2.5" stroke="#FAFAFC" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="#34D399"/><path d="M20.5 4v4" stroke="#FAFAFC" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <aside id="desktopSidebar" class="sidebar show-sb" aria-label="Navegação desktop">
+      <div>
+        <div class="sb-logo"><div class="sb-mark">C</div><span>Canário</span></div>
+        <div class="sb-group-title">Finanças</div>
+        <button class="sb-item" onclick="showToast('Volta para /painel (Tela 1)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Painel</button>
+        <button class="sb-item" id="sb-wrapped" onclick="setSurface('wrapped')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>Retrospectiva</button>
+        <button class="sb-item" id="sb-notif" onclick="setSurface('notif')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Notificações</button>
+        <div id="sbComGroup">
+          <div class="sb-group-title">Comercial</div>
+          <button class="sb-item" onclick="showToast('Volta para /comercial (Tela 6)')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/></svg>Raio-X &amp; Vendas</button>
+        </div>
+      </div>
+      <div class="sb-footer" onclick="setSurface('config')">
+        <div class="sb-avatar">AR</div>
+        <div><div style="font-size:13px;font-weight:600;">Alexandre</div><div style="font-size:12px;color:var(--text-muted);">Configurações</div></div>
+      </div>
+    </aside>
+
+    <section class="app-main">
+      <div id="offlineBanner" class="offline-banner" role="status">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.8a10 10 0 0 1 5.2-2.6"/></svg>
+          <span>Offline · Última sinc. há 4 min</span>
+        </div>
+        <span id="queuePill" class="queue-pill num">0 na fila segura</span>
+      </div>
+
+      <!-- ==================== NORMAL / OFFLINE ==================== -->
+      <div id="viewNormal" class="state-view active">
+        <!-- 1. RETROSPECTIVA WRAPPED -->
+        <div id="surf-wrapped" class="surface-panel active">
+          <div class="top-header" style="max-width:460px;margin:0 auto 14px;">
+            <h1 class="page-title">Retrospectiva · Set 2026</h1>
+            <button class="pill-btn" onclick="showToast('Volta para /painel')">Fechar</button>
+          </div>
+          <div class="wrapped-shell">
+            <div id="wrappedBars" class="wrapped-bars"></div>
+            <div id="wrappedCard" class="wrapped-card theme-1"></div>
+            <div class="w-nav">
+              <button id="wPrev" class="btn-secondary" onclick="stepWrapped(-1)">Anterior</button>
+              <button id="wNext" class="btn-primary" onclick="stepWrapped(1)">Próximo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. CENTRAL DE NOTIFICAÇÕES -->
+        <div id="surf-notif" class="surface-panel">
+          <div class="top-header">
+            <h1 class="page-title">Notificações</h1>
+            <button class="pill-btn" onclick="markAllRead()">Marcar todas lidas</button>
+          </div>
+          <div class="sub-tabs">
+            <button id="nt-alerts" class="active" onclick="setNotifTab('alerts')">Alertas</button>
+            <button id="nt-prefs" onclick="setNotifTab('prefs')">Preferências &amp; Push</button>
+          </div>
+
+          <div id="np-alerts">
+            <section class="card" id="alertsList"></section>
+          </div>
+
+          <div id="np-prefs" style="display:none;">
+            <section class="card card-pad">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div>
+                  <div style="font-size:14px;font-weight:700;">Web Push neste dispositivo</div>
+                  <div id="pushStatusSub" style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Receba lembretes mesmo com o app fechado</div>
+                </div>
+                <button id="pushBtn" class="pill-btn" style="border-color:var(--accent-interactive);color:var(--accent-interactive);background:var(--accent-interactive-soft);" onclick="togglePush()">Ativar Push</button>
+              </div>
+            </section>
+
+            <section class="card" id="notifPrefsList"></section>
+          </div>
+        </div>
+
+        <!-- 3. CONFIGURAÇÕES -->
+        <div id="surf-config" class="surface-panel">
+          <div class="top-header">
+            <h1 class="page-title">Configurações</h1>
+          </div>
+
+          <section class="card card-pad">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="sb-avatar" style="width:44px;height:44px;font-size:15px;">AR</div>
+              <div>
+                <div style="font-size:15px;font-weight:700;">Alexandre Rangel</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">alexandre@gmail.com · Google OAuth</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card card-pad">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:14px;font-weight:700;">Modo comercial</div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Exibe Raio-X, Vendas, Fiados, Clientes e Catálogo</div>
+              </div>
+              <button id="swCommercial" class="switch on" role="switch" aria-checked="true" onclick="toggleCommercial()"></button>
+            </div>
+
+            <div id="comNameWrap" class="field" style="margin-top:16px;margin-bottom:0;">
+              <label for="comNameIn">Nome de exibição comercial (opcional)</label>
+              <input id="comNameIn" class="input-box" type="text" value="Estúdio Rangel" onchange="showToast('Preferências salvas')">
+            </div>
+          </section>
+
+          <section class="card card-pad">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:14px;font-weight:700;">Sessão</div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Encerrar acesso neste dispositivo</div>
+              </div>
+              <button class="btn-danger" onclick="setSurface('login'); showToast('Sessão encerrada com segurança')">Sair da conta</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- 4. LOGIN GOOGLE OAUTH -->
+        <div id="surf-login" class="surface-panel">
+          <div class="login-wrap">
+            <div class="login-card">
+              <div class="login-mark">C</div>
+              <h1 style="font-size:24px;font-weight:800;letter-spacing:-0.03em;">Canário</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:6px;">Clareza diária do seu caixa, caixinhas e cartões.</p>
+              <button id="btnGoogle" class="google-btn" onclick="doGoogleLogin()">
+                <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.7 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.6c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.6-5.2 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/></svg>
+                <span>Continuar com Google</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SKELETON / EMPTY / ERROR -->
+      <div id="viewLoading" class="state-view" aria-busy="true">
+        <div class="skel" style="height:420px;max-width:480px;margin:0 auto;"></div>
+      </div>
+
+      <div id="viewEmpty" class="state-view">
+        <div class="center-state">
+          <div class="center-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
+          <h2 class="center-title">Tudo em dia por aqui</h2>
+          <p class="center-desc">Nenhum alerta pendente no momento.</p>
+          <button class="btn-primary" onclick="setScreenState('normal')">Voltar</button>
+        </div>
+      </div>
+
+      <div id="viewError" class="state-view" role="alert">
+        <div class="center-state">
+          <div class="center-icon err"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+          <h2 class="center-title">Não foi possível conectar</h2>
+          <p class="center-desc">Verifique sua conexão e tente novamente.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); showToast('Conexão restabelecida')">Tentar novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="toastMsg"></span></div>
+  </div>
+</main>
+
+<script>
+  const INITIAL_STATE = () => ({
+    viewport: 'mobile',
+    screenState: 'normal',
+    surface: 'wrapped',
+    offlineQueue: 0,
+    wrappedIdx: 0,
+    notifTab: 'alerts',
+    commercialEnabled: true,
+    pushEnabled: false,
+    alerts: [
+      { id: 'a1', title: 'Aluguel Apartamento atrasado', meta: 'Venceu ontem · R$ 1.850,00', type: 'danger', unread: true },
+      { id: 'a2', title: 'Fatura Nubank Ultravioleta fechada', meta: 'Vence 05/Nov · R$ 2.340,50', type: 'warning', unread: true },
+      { id: 'a3', title: 'Fiado de Marina Costa vencido', meta: 'Saldo restante R$ 150,00 · Venceu 24/Out', type: 'danger', unread: false },
+      { id: 'a4', title: 'Receita prevista atrasada', meta: 'Impacto recalculado no Livre para Gastar', type: 'info', unread: false }
+    ],
+    prefs: [
+      { id: 'p1', label: 'Vencimentos próximos', days: 3, on: true },
+      { id: 'p2', label: 'Fechamento e vencimento de faturas', days: 2, on: true },
+      { id: 'p3', label: 'Fiados a vencer ou vencidos', days: 1, on: true },
+      { id: 'p4', label: 'Receita prevista atrasada', days: 0, on: true }
+    ]
+  });
+
+  let S = INITIAL_STATE();
+  let toastTimer;
+
+  function setViewport(vp) {
+    S.viewport = vp;
+    document.getElementById('stage').className = 'stage mode-' + vp;
+    document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+    document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+  }
+
+  function setScreenState(st) {
+    S.screenState = st;
+    ['Normal', 'Loading', 'Empty', 'Error', 'Offline'].forEach(k => document.getElementById('st' + k).classList.toggle('active', st === k.toLowerCase()));
+    document.getElementById('viewNormal').classList.toggle('active', st === 'normal' || st === 'offline');
+    document.getElementById('viewLoading').classList.toggle('active', st === 'loading');
+    document.getElementById('viewEmpty').classList.toggle('active', st === 'empty');
+    document.getElementById('viewError').classList.toggle('active', st === 'error');
+    document.getElementById('offlineBanner').classList.toggle('visible', st === 'offline');
+    document.getElementById('queuePill').textContent = `${S.offlineQueue} na fila segura`;
+  }
+
+  function setSurface(sf) {
+    S.surface = sf;
+    ['wrapped', 'notif', 'config', 'login'].forEach(k => {
+      document.getElementById('sf-' + k).classList.toggle('active', k === sf);
+      document.getElementById('surf-' + k).classList.toggle('active', k === sf);
+      const mb = document.getElementById('mb-' + k);
+      if (mb) mb.classList.toggle('active', k === sf);
+    });
+    document.getElementById('desktopSidebar').classList.toggle('show-sb', sf !== 'login');
+    document.getElementById('sb-wrapped').classList.toggle('active', sf === 'wrapped');
+    document.getElementById('sb-notif').classList.toggle('active', sf === 'notif');
+    renderAll();
+  }
+
+  function resetDemo() {
+    const vp = S.viewport, sf = S.surface;
+    S = INITIAL_STATE();
+    S.viewport = vp; S.surface = sf;
+    setScreenState('normal');
+    setSurface(sf);
+    showToast('Dados reiniciados');
+  }
+
+  // ==================== WRAPPED ====================
+  function getWrappedSlides() {
+    const slides = [
+      {
+        theme: 'theme-1',
+        html: `
+          <div>
+            <div class="w-kicker">Setembro 2026 · Resumo</div>
+            <div class="w-hero num" style="color:var(--semantic-positive);">42,9%</div>
+            <div class="w-sub">foi a sua taxa de economia no mês</div>
+          </div>
+          <div class="w-metrics num">
+            <div class="w-box"><div class="w-box-lbl">Entradas</div><div class="w-box-val" style="color:var(--semantic-positive);">R$ 16.100,00</div></div>
+            <div class="w-box"><div class="w-box-lbl">Despesas líquidas</div><div class="w-box-val">R$ 9.200,00</div></div>
+            <div class="w-box" style="grid-column:1/-1;"><div class="w-box-lbl">Balanço final consolidado</div><div class="w-box-val" style="color:var(--semantic-positive);">+ R$ 6.900,00</div></div>
+          </div>`
+      },
+      {
+        theme: 'theme-2',
+        html: `
+          <div>
+            <div class="w-kicker">Top 3 categorias</div>
+            <div class="w-hero num">R$ 9.200,00</div>
+            <div class="w-sub">em despesas líquidas no mês</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;" class="num">
+            <div class="w-box" style="display:flex;justify-content:space-between;"><span>1. Moradia</span><strong>R$ 3.770,00</strong></div>
+            <div class="w-box" style="display:flex;justify-content:space-between;"><span>2. Alimentação</span><strong>R$ 1.840,00</strong></div>
+            <div class="w-box" style="display:flex;justify-content:space-between;"><span>3. Transporte</span><strong>R$ 910,00</strong></div>
+            <div class="w-box" style="border-color:rgba(245,176,39,0.35);"><div class="w-box-lbl">Maior gasto único</div><div class="w-box-val">Aluguel Apartamento · R$ 1.850,00</div></div>
+          </div>`
+      },
+      {
+        theme: 'theme-3',
+        html: `
+          <div>
+            <div class="w-kicker">Patrimônio &amp; Caixinhas</div>
+            <div class="w-hero num" style="color:var(--semantic-positive);">+ R$ 2.250,00</div>
+            <div class="w-sub">guardados nas suas caixinhas em Setembro</div>
+          </div>
+          <div class="w-metrics num">
+            <div class="w-box"><div class="w-box-lbl">Reserva de Emergência</div><div class="w-box-val" style="color:var(--semantic-positive);">4,9 meses</div></div>
+            <div class="w-box"><div class="w-box-lbl">Patrimônio total</div><div class="w-box-val">R$ 59.400,00</div></div>
+          </div>`
+      }
+    ];
+    if (S.commercialEnabled) {
+      slides.push({
+        theme: 'theme-4',
+        html: `
+          <div>
+            <div class="w-kicker">Destaque Comercial</div>
+            <div class="w-hero num" style="color:var(--semantic-positive);">R$ 4.120,00</div>
+            <div class="w-sub">faturamento efetivamente recebido no caixa</div>
+          </div>
+          <div class="w-metrics num">
+            <div class="w-box"><div class="w-box-lbl">Lucro líquido</div><div class="w-box-val" style="color:var(--semantic-positive);">R$ 2.710,00</div></div>
+            <div class="w-box"><div class="w-box-lbl">Despesas com.</div><div class="w-box-val">R$ 1.410,00</div></div>
+            <div class="w-box" style="grid-column:1/-1;"><div class="w-box-lbl">Top cliente do mês</div><div class="w-box-val">João Silva · R$ 1.350,00</div></div>
+          </div>`
+      });
+    }
+    return slides;
+  }
+
+  function stepWrapped(d) {
+    const slides = getWrappedSlides();
+    S.wrappedIdx = Math.max(0, Math.min(slides.length - 1, S.wrappedIdx + d));
+    renderAll();
+  }
+
+  // ==================== NOTIFICAÇÕES & CONFIG ====================
+  function setNotifTab(t) {
+    S.notifTab = t;
+    document.getElementById('nt-alerts').classList.toggle('active', t === 'alerts');
+    document.getElementById('nt-prefs').classList.toggle('active', t === 'prefs');
+    document.getElementById('np-alerts').style.display = t === 'alerts' ? 'block' : 'none';
+    document.getElementById('np-prefs').style.display = t === 'prefs' ? 'block' : 'none';
+  }
+  function markRead(id) {
+    const a = S.alerts.find(x => x.id === id);
+    if (a && a.unread) { a.unread = false; renderAll(); }
+  }
+  function markAllRead() {
+    S.alerts.forEach(a => { a.unread = false; });
+    renderAll();
+    showToast('Todas as notificações marcadas como lidas');
+  }
+  function togglePush() {
+    S.pushEnabled = !S.pushEnabled;
+    renderAll();
+    showToast(S.pushEnabled ? 'Web Push ativado neste dispositivo' : 'Web Push desativado');
+  }
+  function togglePref(id) {
+    const p = S.prefs.find(x => x.id === id);
+    if (p) { p.on = !p.on; renderAll(); showToast('Preferência de alerta atualizada'); }
+  }
+  function toggleCommercial() {
+    S.commercialEnabled = !S.commercialEnabled;
+    if (!S.commercialEnabled && S.wrappedIdx >= 3) S.wrappedIdx = 2;
+    renderAll();
+    showToast(S.commercialEnabled ? 'Modo comercial ativado' : 'Modo comercial desativado');
+  }
+
+  function doGoogleLogin() {
+    const btn = document.getElementById('btnGoogle');
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Conectando…';
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.querySelector('span').textContent = 'Continuar com Google';
+      setSurface('wrapped');
+      showToast('Autenticado via Google OAuth');
+    }, 350);
+  }
+
+  function renderAll() {
+    // Wrapped
+    const slides = getWrappedSlides();
+    if (S.wrappedIdx >= slides.length) S.wrappedIdx = slides.length - 1;
+    document.getElementById('wrappedBars').innerHTML = slides.map((_, idx) =>
+      `<div class="w-bar ${idx < S.wrappedIdx ? 'done' : (idx === S.wrappedIdx ? 'active' : '')}"><div class="w-bar-fill"></div></div>`
+    ).join('');
+    const cur = slides[S.wrappedIdx];
+    const wc = document.getElementById('wrappedCard');
+    wc.className = 'wrapped-card ' + cur.theme;
+    wc.innerHTML = cur.html;
+    document.getElementById('wPrev').disabled = S.wrappedIdx === 0;
+    document.getElementById('wNext').textContent = S.wrappedIdx === slides.length - 1 ? 'Concluir' : 'Próximo';
+    document.getElementById('wNext').onclick = S.wrappedIdx === slides.length - 1
+      ? () => showToast('Retrospectiva concluída — volta para /painel')
+      : () => stepWrapped(1);
+
+    // Notificações
+    document.getElementById('alertsList').innerHTML = S.alerts.map(a => `
+      <div class="list-row ${a.unread ? 'unread' : ''}" onclick="markRead('${a.id}')">
+        <div class="row-info">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="row-title">${a.title}</span>
+            ${a.unread ? '<span class="badge info">Nova</span>' : ''}
+          </div>
+          <div class="row-meta">${a.meta}</div>
+        </div>
+      </div>
+    `).join('');
+
+    const pb = document.getElementById('pushBtn');
+    pb.textContent = S.pushEnabled ? 'Push ativo' : 'Ativar Push';
+    document.getElementById('pushStatusSub').textContent = S.pushEnabled
+      ? 'Inscrito · iPhone PWA / Desktop'
+      : 'Receba lembretes mesmo com o app fechado';
+
+    document.getElementById('notifPrefsList').innerHTML = S.prefs.map(p => `
+      <div class="list-row">
+        <div class="row-info">
+          <div class="row-title">${p.label}</div>
+          ${p.days > 0 ? `<div class="row-meta num">Avisar ${p.days} ${p.days === 1 ? 'dia' : 'dias'} antes</div>` : ''}
+        </div>
+        <button class="switch ${p.on ? 'on' : ''}" role="switch" aria-checked="${p.on}" onclick="togglePref('${p.id}')"></button>
+      </div>
+    `).join('');
+
+    // Configurações
+    const swC = document.getElementById('swCommercial');
+    swC.classList.toggle('on', S.commercialEnabled);
+    swC.setAttribute('aria-checked', String(S.commercialEnabled));
+    document.getElementById('comNameWrap').style.display = S.commercialEnabled ? 'block' : 'none';
+    document.getElementById('sbComGroup').style.display = S.commercialEnabled ? 'block' : 'none';
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (S.surface === 'wrapped') {
+      if (e.key === 'ArrowRight') stepWrapped(1);
+      if (e.key === 'ArrowLeft') stepWrapped(-1);
+    }
+  });
+
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = 'toast show' + (isWarn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  renderAll();
+</script>
+</body>
+</html>

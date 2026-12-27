@@ -115,16 +115,15 @@ last_updated: 2026-12-26
   3. Estorno no cartão entra como crédito na fatura, abatendo o total a pagar, o limite utilizado e a categoria da despesa;
   4. Faturas podem receber reservas parciais ou totais vinculadas a uma *Caixinha de Contas* (`REQ-006`).
 
-### `REQ-009` — Extrato Unificado, Estornos/Reembolsos, Tags Livres, Ações em Lote e Exportação PDF
-- **Intenção:** Oferecer um único fluxo consistente para operar lançamentos individuais ou em lote, organizar gastos transversais por tags e exportar relatórios limpos.
-- **Entradas/Saídas:** Lançamentos (`income`, `expense`, `refund`, `transfer`, `balance_adjustment`, `yield`), `Tag` livres (N:N), filtros (período, conta, categoria, tag, escopo, status, busca textual), ações em lote (quitar ou reservar múltiplas pendências selecionadas) e exportação em **PDF**.
+### `REQ-009` — Extrato Unificado, Estornos/Reembolsos, Ações em Lote e Exportação PDF
+- **Intenção:** Oferecer um único fluxo consistente para operar lançamentos individuais ou em lote e exportar relatórios limpos.
+- **Entradas/Saídas:** Lançamentos (`income`, `expense`, `refund`, `transfer`, `balance_adjustment`, `yield`), filtros (período, conta, categoria, escopo, status, busca textual), ações em lote (quitar ou reservar múltiplas pendências selecionadas) e exportação em **PDF**.
 - **Critérios de Aceitação:**
   1. Existe um único fluxo de criação/edição com as mesmas capacidades e validações em mobile e desktop;
   2. Estornos/reembolsos (`refund`) em conta corrente somam no saldo da conta e abatem a categoria de despesa vinculada sem inflar receitas (`BR-002`);
-  3. Tags livres permitem filtrar o extrato e visualizar o total consolidado/previsto por tag cruzando múltiplas categorias;
-  4. Ações em lote (quitação rápida ou reserva em caixinha) executam atomicamente com proteção de idempotência (`BR-012`);
-  5. Excluir lançamento parcelado oferece cancelamento explícito seguro (fechar o diálogo nunca exclui nada);
-  6. Exportação **PDF** respeita exatamente os filtros ativos no extrato (XLSX e CSV ficam em `horizon-1.1+`).
+  3. Ações em lote (quitação rápida ou reserva em caixinha) executam atomicamente com proteção de idempotência (`BR-012`);
+  4. Excluir lançamento parcelado oferece cancelamento explícito seguro (fechar o diálogo nunca exclui nada);
+  5. Exportação **PDF** respeita exatamente os filtros ativos no extrato (XLSX e CSV ficam em `horizon-1.1+`).
 
 ### `REQ-010` — Recorrências, Data Pessimista e Regras de Distribuição de Entradas
 - **Intenção:** Automatizar contas fixas e transformar o recebimento de entradas recorrentes em um plano rápido de separação de dinheiro.

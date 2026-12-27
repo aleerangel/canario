@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canário 1.0 — Laboratório Tela 2: Extrato Unificado &amp; Fluxo de Lançamento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --surface-canvas: #090A0D;
+    --surface-chrome: rgba(15, 17, 22, 0.88);
+    --surface-card: #14161B;
+    --surface-subtle: #1C1F26;
+    --surface-elevated: #252932;
+    --surface-btn-row: #242934;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    --text-primary: #FAFAFC;
+    --text-secondary: #B2B7C4;
+    --text-muted: #9399A8;
+    --text-on-accent: #FFFFFF;
+
+    --accent-interactive: #4C8DFF;
+    --accent-interactive-soft: rgba(76, 141, 255, 0.14);
+    --semantic-positive: #34D399;
+    --semantic-positive-soft: rgba(52, 211, 153, 0.13);
+    --semantic-warning: #F5B027;
+    --semantic-warning-soft: rgba(245, 176, 39, 0.14);
+    --semantic-danger: #FB7185;
+    --semantic-danger-soft: rgba(251, 113, 133, 0.14);
+    --semantic-info: #93C5FD;
+    --semantic-info-soft: rgba(147, 197, 253, 0.14);
+    --semantic-neutral-bar: #949DB2;
+
+    --radius-card: 20px;
+    --radius-fab: 14px;
+    --radius-control: 10px;
+    --radius-btn-row: 8px;
+    --radius-badge: 6px;
+    --radius-pill: 999px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050608;
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-interactive); outline-offset: 2px;
+  }
+
+  /* ==================== LAB INSPECTION BAR ==================== */
+  .lab-bar {
+    position: sticky; top: 0; z-index: 1000;
+    background: rgba(12, 14, 19, 0.96); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px;
+    font-size: 12px;
+  }
+  .lab-brand {
+    display: flex; align-items: center; gap: 8px; font-weight: 700;
+    padding-right: 12px; border-right: 1px solid var(--border-hairline);
+  }
+  .lab-tag { background: var(--accent-interactive-soft); color: var(--accent-interactive); padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+  .lab-group { display: flex; align-items: center; gap: 6px; }
+  .lab-label { color: var(--text-muted); font-weight: 600; }
+  .lab-seg { display: inline-flex; background: var(--surface-subtle); border: 1px solid var(--border-hairline); border-radius: 8px; padding: 2px; gap: 2px; }
+  .lab-seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .lab-seg button.active { background: var(--accent-interactive); color: var(--text-on-accent); }
+  .lab-seg button:hover:not(.active) { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .lab-reset { margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-strong); color: var(--text-secondary); font-weight: 600; }
+  .lab-reset:hover { color: var(--text-primary); background: var(--surface-subtle); }
+
+  /* ==================== STAGE / SHELL ==================== */
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px 48px; min-height: calc(100vh - 54px); }
+  .stage.mode-desktop { padding: 0; }
+  .device-frame { position: relative; background: var(--surface-canvas); overflow: hidden; display: flex; flex-direction: column; }
+  .stage.mode-mobile .device-frame {
+    width: 390px; height: 844px; border-radius: 46px; border: 8px solid #222630;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  .stage.mode-desktop .device-frame { width: 100%; max-width: 1440px; min-height: calc(100vh - 54px); flex-direction: row; }
+
+  .ios-status {
+    display: none; height: 48px; padding: 14px 26px 0;
+    align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; background: var(--surface-canvas); flex-shrink: 0; position: relative; z-index: 20;
+  }
+  .stage.mode-mobile .ios-status { display: flex; }
+  .dynamic-island { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 112px; height: 28px; background: #000; border-radius: 20px; }
+
+  /* Sidebar Desktop */
+  .sidebar {
+    display: none; width: 232px; flex-shrink: 0;
+    background: var(--surface-card); border-right: 1px solid var(--border-hairline);
+    padding: 20px 14px 16px; flex-direction: column; justify-content: space-between;
+    position: sticky; top: 54px; height: calc(100vh - 54px); max-height: 760px;
+  }
+  .stage.mode-desktop .sidebar { display: flex; }
+  .sb-logo { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+  .sb-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4C8DFF, #34D399); display: grid; place-items: center; color: #090A0D; font-weight: 800; }
+  .sb-cta {
+    width: 100%; height: 40px; border-radius: var(--radius-control);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    font-weight: 600; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 16px; transition: transform 40ms var(--ease);
+  }
+  .sb-cta:active { transform: scale(0.96); }
+  .sb-group-title { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 6px; }
+  .sb-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--text-secondary); font-size: 13.5px; font-weight: 500; text-align: left; }
+  .sb-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+  .sb-item.active { background: var(--surface-subtle); color: var(--text-primary); font-weight: 600; }
+  .sb-item.active svg { color: var(--accent-interactive); }
+  .sb-footer { border-top: 1px solid var(--border-hairline); padding-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sb-user { display: flex; align-items: center; gap: 9px; }
+  .sb-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--surface-elevated); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+  /* Main Area (sem scrollbar visível no mobile) */
+  .app-main { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--surface-canvas); position: relative; }
+  .stage.mode-mobile .app-main { padding: 6px 16px 110px; scrollbar-width: none; -ms-overflow-style: none; }
+  .stage.mode-mobile .app-main::-webkit-scrollbar { display: none; }
+  .stage.mode-desktop .app-main { padding: 24px 32px 64px; }
+
+  /* Offline Banner */
+  .offline-banner {
+    display: none; background: var(--semantic-warning-soft); border: 1px solid rgba(245, 176, 39, 0.32);
+    color: var(--semantic-warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
+    font-size: 12.5px; font-weight: 600; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .offline-banner.visible { display: flex; }
+  .queue-pill { background: rgba(245, 176, 39, 0.22); color: #FDE68A; padding: 2px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  /* Header */
+  .top-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; }
+  .month-switcher { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-pill); padding: 3px; }
+  .month-btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--text-secondary); }
+  .month-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .month-label { font-size: 13px; font-weight: 700; padding: 0 6px; min-width: 72px; text-align: center; }
+
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+    border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-hairline);
+    color: var(--text-secondary); font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .pill-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+  .pill-btn.active { background: var(--accent-interactive-soft); border-color: var(--accent-interactive); color: var(--accent-interactive); }
+
+  /* Search + PDF row */
+  .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .search-box {
+    flex: 1; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px;
+    border-radius: 12px; background: var(--surface-card); border: 1px solid var(--border-strong);
+  }
+  .search-box:focus-within { border-color: var(--accent-interactive); }
+  .search-box input { flex: 1; background: none; border: none; outline: none; font-size: 13.5px; color: var(--text-primary); min-width: 0; }
+  .search-box input::placeholder { color: var(--text-muted); }
+
+  /* Active Filter Pills (só aparece quando há filtro ativo) */
+  .active-filters {
+    display: none; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .active-filters.visible { display: flex; }
+  .af-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    border-radius: var(--radius-pill); background: var(--accent-interactive-soft);
+    border: 1px solid rgba(76, 141, 255, 0.35); color: var(--accent-interactive);
+    font-size: 12px; font-weight: 600;
+  }
+  .filter-badge-count {
+    display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 999px; background: var(--accent-interactive); color: var(--text-on-accent);
+    font-size: 11px; font-weight: 700;
+  }
+  .tag-pill-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .tag-inline {
+    display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px;
+    background: var(--surface-subtle); color: var(--text-secondary);
+    font-size: 11.5px; font-weight: 600;
+  }
+
+  /* Tag Summary Banner (REQ-009 CA3) */
+  .tag-banner {
+    display: none; background: var(--accent-interactive-soft); border: 1px solid rgba(76, 141, 255, 0.3);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+    align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .tag-banner.visible { display: flex; }
+
+  /* Unified Card & Summary Strip */
+  .card { background: var(--surface-card); border: 1px solid var(--border-hairline); box-shadow: var(--highlight-specular); border-radius: var(--radius-card); overflow: hidden; margin-bottom: 14px; }
+  .summary-strip { display: grid; grid-template-columns: 1fr 1fr; }
+  .stage.mode-desktop .summary-strip { grid-template-columns: 1fr 1fr 1fr; }
+  .sum-cell { padding: 14px 16px; border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); }
+  .sum-cell:nth-child(2) { border-right: none; }
+  .stage.mode-desktop .sum-cell { border-bottom: none; border-right: 1px solid var(--border-hairline); }
+  .stage.mode-desktop .sum-cell:last-child { border-right: none; }
+  .sum-wide { grid-column: 1 / -1; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stage.mode-desktop .sum-wide { grid-column: auto; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 14px 16px; }
+  .sum-lbl { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  .sum-val { font-size: 17px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+  .sum-val.pos { color: var(--semantic-positive); }
+  .sum-prev { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+
+  /* List Header + Batch Toggle */
+  .list-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border-hairline);
+  }
+  .list-count { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+  .date-group {
+    padding: 8px 16px; background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border-hairline);
+    font-size: 12px; font-weight: 700; color: var(--text-muted);
+    display: flex; justify-content: space-between;
+  }
+
+  .tx-row {
+    display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+    border-bottom: 1px solid var(--border-hairline); cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: background 100ms;
+  }
+  .tx-row.st-overdue { border-left-color: var(--semantic-danger); background: rgba(251, 113, 133, 0.04); }
+  .tx-row.st-pending { border-left-color: var(--semantic-warning); background: rgba(245, 176, 39, 0.035); }
+  .tx-row.st-reserved { border-left-color: var(--semantic-info); background: rgba(147, 197, 253, 0.035); }
+  .tx-row:last-child { border-bottom: none; }
+  .tx-row:hover { background: rgba(255,255,255,0.04); }
+  .squircle {
+    width: 36px; height: 36px; border-radius: 10px; background: var(--surface-subtle);
+    display: grid; place-items: center; color: var(--text-secondary); flex-shrink: 0;
+  }
+  .squircle.pos { color: var(--semantic-positive); background: var(--semantic-positive-soft); }
+  .squircle.info { color: var(--semantic-info); background: var(--semantic-info-soft); }
+  .squircle.danger { color: var(--semantic-danger); background: var(--semantic-danger-soft); }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tx-title { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+  .tx-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tag-chip { color: var(--accent-interactive); font-weight: 600; }
+  .tx-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+  .stage.mode-desktop .tx-right { flex-direction: row; align-items: center; gap: 12px; }
+  .tx-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .tx-amt.pos { color: var(--semantic-positive); }
+  .tx-amt.info { color: var(--semantic-info); }
+  .tx-amt.muted { color: var(--text-secondary); }
+  .tx-cat { font-size: 12px; color: var(--text-muted); }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-badge); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.danger { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .badge.warning { background: var(--semantic-warning-soft); color: var(--semantic-warning); }
+  .badge.info { background: var(--semantic-info-soft); color: var(--semantic-info); }
+  .badge.positive { background: var(--semantic-positive-soft); color: var(--semantic-positive); }
+  .badge.neutral { background: var(--surface-elevated); color: var(--text-secondary); }
+
+  /* Buttons */
+  .btn-row {
+    height: 32px; padding: 0 11px; border-radius: var(--radius-btn-row);
+    background: var(--surface-btn-row); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 40ms var(--ease);
+  }
+  .btn-row:active:not(:disabled) { transform: scale(0.96); }
+  .btn-row:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-primary {
+    height: 44px; padding: 0 18px; border-radius: var(--radius-control);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform 40ms var(--ease);
+  }
+  .btn-primary:active:not(:disabled) { transform: scale(0.96); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary {
+    height: 44px; padding: 0 16px; border-radius: var(--radius-control);
+    background: var(--surface-subtle); border: 1px solid var(--border-strong);
+    color: var(--text-primary); font-size: 13.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-danger {
+    height: 42px; padding: 0 14px; border-radius: var(--radius-control);
+    background: var(--semantic-danger-soft); border: 1px solid rgba(251, 113, 133, 0.35);
+    color: var(--semantic-danger); font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  /* Batch Checkbox & Bar */
+  .tx-check {
+    width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--border-strong);
+    background: var(--surface-subtle); display: none; place-items: center; flex-shrink: 0; color: var(--text-on-accent);
+  }
+  .selecting .tx-check.eligible { display: grid; }
+  .tx-check.checked { background: var(--accent-interactive); border-color: var(--accent-interactive); }
+
+  .batch-bar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 400;
+    background: var(--surface-elevated); border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.65); border-radius: 16px; padding: 12px 14px;
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    width: calc(100% - 32px); max-width: 540px;
+  }
+  .stage.mode-mobile .batch-bar { position: absolute; bottom: 88px; width: calc(100% - 28px); }
+  .batch-bar.visible { display: flex; }
+
+  /* Mobile Bottom Nav */
+  .bottom-nav {
+    display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 50;
+    background: var(--surface-chrome); backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border-hairline); padding: 8px 8px 24px;
+    grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center;
+  }
+  .stage.mode-mobile .bottom-nav { display: grid; }
+  .nav-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 4px 0; }
+  .nav-tab.active { color: var(--accent-interactive); }
+  .fab-btn {
+    width: 48px; height: 48px; border-radius: var(--radius-fab);
+    background: var(--accent-interactive); color: var(--text-on-accent);
+    display: grid; place-items: center; margin: 0 8px;
+    box-shadow: 0 8px 20px rgba(76, 141, 255, 0.35);
+  }
+  .fab-btn:active { transform: scale(0.94); }
+
+  /* Modals / Bottom Sheets */
+  .overlay {
+    position: fixed; inset: 0; z-index: 800; background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .stage.mode-mobile .overlay { position: absolute; align-items: flex-end; padding: 0; }
+  .overlay.open { display: flex; }
+  .dialog {
+    width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; overflow-x: hidden;
+    background: var(--surface-card); border: 1px solid var(--border-strong);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75); border-radius: 20px; padding: 20px;
+  }
+  .stage.mode-mobile .dialog {
+    width: 100%; max-width: 100%; max-height: 86%; border-radius: 24px 24px 0 0; border-bottom: none; padding: 16px 16px 32px;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .stage.mode-mobile .dialog::-webkit-scrollbar { display: none; }
+  .sheet-handle { display: none; width: 38px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.2); margin: 0 auto 14px; }
+  .stage.mode-mobile .sheet-handle { display: block; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .dialog-title { font-size: 16px; font-weight: 700; }
+  .close-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-subtle); display: grid; place-items: center; color: var(--text-secondary); }
+
+  /* Natureza Segmented Control */
+  .kind-seg {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+    background: var(--surface-subtle); border: 1px solid var(--border-hairline);
+    border-radius: 12px; padding: 3px; margin-bottom: 14px;
+  }
+  .kind-seg button { height: 34px; border-radius: 9px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .kind-seg button.active { background: var(--surface-elevated); color: var(--text-primary); }
+
+  /* Form Controls */
+  .field { margin-bottom: 12px; min-width: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .input-box { width: 100%; max-width: 100%; min-width: 0; height: 42px; padding: 0 11px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; }
+  .money-wrap { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; border-radius: 12px; background: var(--surface-subtle); border: 1px solid var(--border-strong); max-width: 100%; }
+  .money-wrap:focus-within { border-color: var(--accent-interactive); box-shadow: 0 0 0 2px var(--accent-interactive-soft); }
+  .money-prefix { font-size: 16px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+  .money-input { flex: 1; min-width: 0; width: 100%; background: none; border: none; outline: none; font-size: 24px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums lining-nums; }
+  .money-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .field-err { font-size: 12px; color: var(--semantic-danger); margin-top: 4px; display: none; }
+  .field-err.show { display: block; }
+  .form-row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .info-note { font-size: 12px; color: var(--semantic-info); background: var(--semantic-info-soft); border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; }
+  .optional-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .opt-btn { padding: 6px 11px; border-radius: 8px; border: 1px dashed var(--border-strong); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .opt-btn.open { border-style: solid; border-color: var(--accent-interactive); color: var(--accent-interactive); background: var(--accent-interactive-soft); }
+  .dialog-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .dialog-actions > * { flex: 1; }
+
+  /* PDF Preview Sheet */
+  .pdf-paper {
+    background: #FFFFFF; color: #111318; border-radius: 12px; padding: 16px;
+    font-size: 12px; margin-bottom: 14px;
+  }
+  .pdf-head { display: flex; justify-content: space-between; border-bottom: 1px solid #E5E7EB; padding-bottom: 8px; margin-bottom: 10px; }
+  .pdf-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .pdf-table th, .pdf-table td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #F1F5F9; font-size: 11.5px; }
+  .pdf-table th { color: #64748B; font-weight: 600; }
+  .pdf-table td.r, .pdf-table th.r { text-align: right; }
+
+  /* States */
+  .state-view { display: none; }
+  .state-view.active { display: block; }
+  .skel { background: linear-gradient(90deg, var(--surface-subtle) 25%, #232732 50%, var(--surface-subtle) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 12px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .center-state { background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: 42px 24px; text-align: center; max-width: 440px; margin: 36px auto; }
+  .center-icon { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 14px; display: grid; place-items: center; background: var(--surface-subtle); color: var(--accent-interactive); }
+  .center-icon.err { background: var(--semantic-danger-soft); color: var(--semantic-danger); }
+  .center-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .center-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 68px; right: 20px; z-index: 950;
+    background: var(--surface-elevated); border: 1px solid var(--border-strong);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.6); border-radius: 12px; padding: 12px 14px; max-width: 340px;
+    display: none; align-items: center; gap: 10px; font-size: 13px; font-weight: 500;
+  }
+  .stage.mode-mobile .toast { position: absolute; top: 56px; left: 16px; right: 16px; max-width: none; }
+  .toast.show { display: flex; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--semantic-positive); flex-shrink: 0; }
+  .toast.warn .toast-dot { background: var(--semantic-warning); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ==================== BARRA DE INSPEÇÃO ==================== -->
+<header class="lab-bar" aria-label="Controles do Laboratório Visual">
+  <div class="lab-brand">
+    <span>Canário 1.0</span>
+    <span class="lab-tag">Tela 2/7 · Extrato Unificado</span>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Viewport:</span>
+    <div class="lab-seg">
+      <button id="vpMobile" class="active" onclick="setViewport('mobile')">iPhone 390px</button>
+      <button id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+    </div>
+  </div>
+  <div class="lab-group">
+    <span class="lab-label">Estado:</span>
+    <div class="lab-seg">
+      <button id="stNormal" class="active" onclick="setScreenState('normal')">Normal</button>
+      <button id="stLoading" onclick="setScreenState('loading')">Carregando</button>
+      <button id="stEmpty" onclick="setScreenState('empty')">Vazio</button>
+      <button id="stError" onclick="setScreenState('error')">Erro</button>
+      <button id="stOffline" onclick="setScreenState('offline')">Offline</button>
+    </div>
+  </div>
+  <button class="lab-reset" onclick="resetDemo()">Reiniciar dados</button>
+</header>
+
+<main id="stage" class="stage mode-mobile">
+  <div class="device-frame">
+    <!-- iOS Status Bar -->
+    <div class="ios-status" aria-hidden="true">
+      <span class="num">22:14</span>
+      <div class="dynamic-island"></div>
+      <span style="display:flex;gap:6px;align-items:center;">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 9h2v3H1V9zm4-3h2v6H5V6zm4-3h2v9H9V3zm4-3h2v12h-2V0z" fill="#FAFAFC"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="2.5" stroke="#FAFAFC" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="#34D399"/><path d="M20.5 4v4" stroke="#FAFAFC" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Navegação desktop">
+      <div>
+        <div class="sb-logo"><div class="sb-mark">C</div><span>Canário</span></div>
+        <button class="sb-cta" onclick="openForm('expense')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Novo lançamento
+        </button>
+        <div class="sb-group-title">Finanças</div>
+        <button class="sb-item" onclick="showToast('Volta para /painel (Tela 1 aprovada)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          Painel
+        </button>
+        <button class="sb-item active" onclick="showToast('Você está em /extrato (Tela 2)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Extrato
+        </button>
+        <button class="sb-item" onclick="showToast('Próxima: /carteira (Tela 3)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>
+          Carteira
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /carteira/cartoes (Tela 4)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg>
+          Cartões
+        </button>
+        <button class="sb-item" onclick="showToast('Navegação para /planejar (Tela 5)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          Planejar
+        </button>
+        <div class="sb-group-title">Comercial</div>
+        <button class="sb-item" onclick="showToast('Navegação para /comercial (Tela 6)')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>
+          Raio-X &amp; Vendas
+        </button>
+      </div>
+      <div class="sb-footer">
+        <div class="sb-user">
+          <div class="sb-avatar">AR</div>
+          <div><div style="font-size:13px;font-weight:600;">Alexandre</div><div style="font-size:12px;color:var(--text-muted);">Configurações</div></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Scroll Area -->
+    <section class="app-main">
+      <!-- Offline Banner -->
+      <div id="offlineBanner" class="offline-banner" role="status">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.8a10 10 0 0 1 5.2-2.6"/></svg>
+          <span>Offline · Última sinc. há 4 min</span>
+        </div>
+        <span id="queuePill" class="queue-pill num">0 na fila segura</span>
+      </div>
+
+      <!-- Cabeçalho Enxuto -->
+      <div class="top-header">
+        <h1 class="page-title">Extrato</h1>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="month-switcher">
+            <button class="month-btn" aria-label="Mês anterior" onclick="changeMonth(-1)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <span id="monthLabel" class="month-label num">Out 2026</span>
+            <button class="month-btn" aria-label="Próximo mês" onclick="changeMonth(1)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+          <button class="pill-btn" style="height:36px;padding:0 11px;" aria-label="Exportar PDF" onclick="openPdfModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+            <span>PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== NORMAL / OFFLINE ==================== -->
+      <div id="viewNormal" class="state-view active">
+        <!-- Linha Única: Busca + Botão Filtros -->
+        <div class="search-row">
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="searchInput" type="text" placeholder="Buscar descrição, conta ou categoria..." oninput="setFilter('q', this.value)">
+            <button id="clearSearchBtn" style="display:none;color:var(--text-muted);" aria-label="Limpar busca" onclick="clearSearch()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button id="btnOpenFilters" class="pill-btn" style="height:42px;border-radius:12px;padding:0 13px;" onclick="openModal('modalFilters')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+            <span>Filtros</span>
+            <span id="filterCountBadge" class="filter-badge-count num" style="display:none;">0</span>
+          </button>
+        </div>
+
+        <!-- Chips de Filtros Ativos (invisível quando nenhum filtro estiver ativo) -->
+        <div id="activeFiltersBar" class="active-filters"></div>
+
+        <!-- Resumo do Recorte Filtrado -->
+        <section class="card" aria-label="Resumo do extrato filtrado">
+          <div class="summary-strip">
+            <div class="sum-cell">
+              <div class="sum-lbl">Entradas</div>
+              <div id="sumInc" class="sum-val pos num">R$ 0,00</div>
+              <div id="sumIncPrev" class="sum-prev num">Prev. R$ 0,00</div>
+            </div>
+            <div class="sum-cell">
+              <div class="sum-lbl">Despesas líquidas</div>
+              <div id="sumExp" class="sum-val num">R$ 0,00</div>
+              <div id="sumExpPrev" class="sum-prev num">Prev. R$ 0,00</div>
+            </div>
+            <div class="sum-wide">
+              <div class="sum-lbl">Balanço consolidado</div>
+              <div id="sumBal" class="sum-val num">R$ 0,00</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Lista Hairline Agrupada -->
+        <section id="txCard" class="card" aria-label="Lista de lançamentos">
+          <div class="list-toolbar">
+            <span id="listCount" class="list-count num">0 lançamentos</span>
+            <button id="btnSelectPending" class="pill-btn" style="height:32px;padding:0 11px;" onclick="toggleSelectMode()">Selecionar pendentes</button>
+          </div>
+          <div id="txList"></div>
+        </section>
+      </div>
+
+      <!-- ==================== SKELETON ==================== -->
+      <div id="viewLoading" class="state-view" aria-busy="true">
+        <div class="skel" style="height:42px;margin-bottom:12px;"></div>
+        <div class="skel" style="height:34px;margin-bottom:14px;"></div>
+        <div class="skel" style="height:104px;margin-bottom:14px;border-radius:20px;"></div>
+        <div class="skel" style="height:340px;border-radius:20px;"></div>
+      </div>
+
+      <!-- ==================== VAZIO ==================== -->
+      <div id="viewEmpty" class="state-view">
+        <div class="center-state">
+          <div class="center-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h2 class="center-title">Nenhum lançamento neste período</h2>
+          <p class="center-desc">Registre sua primeira despesa, entrada, estorno ou transferência.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); openForm('expense')">Novo lançamento</button>
+        </div>
+      </div>
+
+      <!-- ==================== ERRO ==================== -->
+      <div id="viewError" class="state-view" role="alert">
+        <div class="center-state">
+          <div class="center-icon err"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+          <h2 class="center-title">Erro ao carregar o extrato</h2>
+          <p class="center-desc">Nenhum saldo foi alterado. Tente carregar novamente.</p>
+          <button class="btn-primary" onclick="setScreenState('normal'); showToast('Extrato recarregado com sucesso')">Tentar novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra Fixa de Ações em Lote -->
+    <div id="batchBar" class="batch-bar" role="region" aria-label="Ações em lote">
+      <div style="font-size:12.5px;color:var(--text-secondary);">
+        <span id="batchCount" class="num">0 selecionadas</span>
+        <strong id="batchSum" class="num" style="display:block;color:var(--text-primary);font-size:14px;">R$ 0,00</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="btnBatchReserve" class="btn-row" style="height:36px;" onclick="executeBatch('reserve')">Reservar</button>
+        <button id="btnBatchPay" class="btn-primary" style="height:36px;padding:0 14px;font-size:12.5px;" onclick="executeBatch('pay')">Quitar lote</button>
+      </div>
+    </div>
+
+    <!-- Barra Inferior Mobile -->
+    <nav class="bottom-nav" aria-label="Navegação inferior mobile">
+      <button class="nav-tab" onclick="showToast('Volta para /painel (Tela 1 aprovada)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        <span>Painel</span>
+      </button>
+      <button class="nav-tab active" onclick="showToast('Você está em /extrato')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Extrato</span>
+      </button>
+      <button class="fab-btn" aria-label="Novo lançamento" onclick="openForm('expense')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="nav-tab" onclick="showToast('Próxima: /carteira (Tela 3)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 14h2"/></svg>
+        <span>Carteira</span>
+      </button>
+      <button class="nav-tab" onclick="showToast('Abre /planejar (Tela 5)')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Planejar</span>
+      </button>
+    </nav>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <span class="toast-dot"></span><span id="toastMsg"></span>
+    </div>
+
+    <!-- ==================== MODAL 1: FLUXO ÚNICO DE LANÇAMENTO (CRIAR / EDITAR) ==================== -->
+    <div id="modalForm" class="overlay" role="dialog" aria-modal="true" aria-labelledby="formTitle" onclick="backdropClose(event, 'modalForm')">
+      <div class="dialog">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="formTitle" class="dialog-title">Novo lançamento</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalForm')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="kind-seg" role="tablist" aria-label="Natureza do lançamento">
+          <button type="button" id="k-expense" class="active" onclick="setFormKind('expense')">Despesa</button>
+          <button type="button" id="k-income" onclick="setFormKind('income')">Entrada</button>
+          <button type="button" id="k-refund" onclick="setFormKind('refund')">Estorno</button>
+          <button type="button" id="k-transfer" onclick="setFormKind('transfer')">Transf.</button>
+        </div>
+
+        <div id="refundNote" class="info-note" style="display:none;">
+          Estorno soma no saldo da conta/fatura e <strong>abate a categoria de despesa</strong> sem inflar suas receitas.
+        </div>
+        <div id="transferNote" class="info-note" style="display:none;">
+          Movimentação entre suas contas — não conta como entrada nem despesa.
+        </div>
+
+        <form id="txForm" onsubmit="saveTx(event)" novalidate>
+          <div class="field">
+            <label for="fMoney">Valor</label>
+            <div class="money-wrap">
+              <span class="money-prefix">R$</span>
+              <input id="fMoney" class="money-input" type="text" inputmode="numeric" value="0,00" autocomplete="off">
+            </div>
+            <div id="errMoney" class="field-err">Informe um valor maior que R$ 0,00.</div>
+          </div>
+
+          <div class="field">
+            <label for="fDesc">Descrição</label>
+            <input id="fDesc" class="input-box" type="text" placeholder="Ex.: Supermercado, Reembolso Uber...">
+            <div id="errDesc" class="field-err">Informe uma descrição.</div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="fAcc" id="lblAcc">Conta / Cartão</label>
+              <select id="fAcc" class="input-box" onchange="onAccountChange()">
+                <option value="Itaú Conta">Itaú Conta</option>
+                <option value="Nubank Ultravioleta">Nubank Ultravioleta</option>
+                <option value="Caixinha de Contas">Caixinha de Contas</option>
+              </select>
+            </div>
+            <div class="field" id="destAccWrap" style="display:none;">
+              <label for="fDestAcc">Conta destino</label>
+              <select id="fDestAcc" class="input-box">
+                <option value="Caixinha de Contas">Caixinha de Contas</option>
+                <option value="Reserva de Emergência">Reserva de Emergência</option>
+                <option value="Itaú Conta">Itaú Conta</option>
+              </select>
+            </div>
+            <div class="field" id="catWrap">
+              <label for="fCat">Categoria</label>
+              <select id="fCat" class="input-box">
+                <option value="Alimentação">Alimentação</option>
+                <option value="Moradia">Moradia</option>
+                <option value="Transporte">Transporte</option>
+                <option value="Salário">Salário</option>
+                <option value="Vendas">Vendas</option>
+                <option value="Serviços (both)">Serviços (both)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field" id="scopeWrap">
+              <label for="fFormScope">Escopo</label>
+              <select id="fFormScope" class="input-box">
+                <option value="pessoal">Pessoal</option>
+                <option value="comercial">Comercial</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fDate">Data</label>
+              <input id="fDate" class="input-box" type="date" value="2026-10-26">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="fFormStatus">Status</label>
+              <select id="fFormStatus" class="input-box">
+                <option value="paid">Consolidado (pago/recebido)</option>
+                <option value="pending">Pendente</option>
+              </select>
+            </div>
+            <div class="field" id="instWrap" style="display:none;">
+              <label for="fInstallments">Parcelas (Cartão)</label>
+              <select id="fInstallments" class="input-box">
+                <option value="1">À vista (1x)</option>
+                <option value="2">2x sem juros</option>
+                <option value="3">3x sem juros</option>
+                <option value="6">6x sem juros</option>
+                <option value="12">12x sem juros</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Campos secundários recolhidos sob demanda -->
+          <div class="optional-toggles">
+            <button type="button" id="optRecBtn" class="opt-btn" onclick="toggleOpt('optRecWrap','optRecBtn')">+ Recorrência</button>
+            <button type="button" id="optNoteBtn" class="opt-btn" onclick="toggleOpt('optNoteWrap','optNoteBtn')">+ Observação</button>
+          </div>
+          <div id="optRecWrap" class="field" style="display:none;">
+            <label for="fRec">Frequência de recorrência</label>
+            <select id="fRec" class="input-box">
+              <option value="none">Não repetir</option>
+              <option value="monthly">Mensal (projeta 60 dias)</option>
+              <option value="yearly">Anual</option>
+            </select>
+          </div>
+          <div id="optNoteWrap" class="field" style="display:none;">
+            <label for="fNote">Observação</label>
+            <input id="fNote" class="input-box" type="text" placeholder="Nota opcional">
+          </div>
+
+          <div id="pendingReserveBox" style="display:none;margin-bottom:14px;padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-hairline);flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--text-primary);">Pendência em aberto</div>
+                <div id="pendingReserveSub" class="num" style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Sem reserva vinculada</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btnConfirmFromEdit" class="btn-row" style="flex:1;height:36px;" onclick="confirmFromEdit()">Pagar agora</button>
+              <button type="button" id="btnReserveFromEdit" class="btn-row" style="flex:1;height:36px;" onclick="openReserveModal(S.editingId)">Reservar</button>
+            </div>
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" id="btnDeleteTx" class="btn-danger" style="display:none;flex:0.65;" onclick="triggerDelete()">Excluir</button>
+            <button type="button" class="btn-secondary" onclick="closeModal('modalForm')">Cancelar</button>
+            <button type="submit" id="btnSaveTx" class="btn-primary">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: EXCLUSÃO SEGURA (3 OPÇÕES EM PARCELADOS - AUD-UX-018) ==================== -->
+    <div id="modalDelete" class="overlay" role="dialog" aria-modal="true" aria-labelledby="delTitle" onclick="backdropClose(event, 'modalDelete')">
+      <div class="dialog" style="max-width:410px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="delTitle" class="dialog-title">Confirmar exclusão</h3>
+          <button class="close-btn" aria-label="Cancelar" onclick="closeModal('modalDelete')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <p id="delDesc" style="font-size:13.5px;color:var(--text-secondary);margin-bottom:16px;"></p>
+        <div id="delActions" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 0: FOLHA DE FILTROS ==================== -->
+    <div id="modalFilters" class="overlay" role="dialog" aria-modal="true" aria-labelledby="filtTitle" onclick="backdropClose(event, 'modalFilters')">
+      <div class="dialog" style="max-width:440px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="filtTitle" class="dialog-title">Filtros do extrato</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalFilters')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="fScope">Escopo</label>
+            <select id="fScope" class="input-box" onchange="setFilter('scope', this.value)">
+              <option value="all">Todos</option>
+              <option value="pessoal">Pessoal</option>
+              <option value="comercial">Comercial</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fStatus">Status</label>
+            <select id="fStatus" class="input-box" onchange="setFilter('status', this.value)">
+              <option value="all">Todos</option>
+              <option value="paid">Consolidados</option>
+              <option value="pending">Pendentes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="fAccount">Conta / Cartão</label>
+            <select id="fAccount" class="input-box" onchange="setFilter('account', this.value)">
+              <option value="all">Todas</option>
+              <option value="Itaú Conta">Itaú Conta</option>
+              <option value="Nubank Ultravioleta">Nubank Ultravioleta</option>
+              <option value="Caixinha de Contas">Caixinha de Contas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fCategory">Categoria</label>
+            <select id="fCategory" class="input-box" onchange="setFilter('category', this.value)">
+              <option value="all">Todas</option>
+              <option value="Alimentação">Alimentação</option>
+              <option value="Moradia">Moradia</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Salário">Salário</option>
+              <option value="Vendas">Vendas</option>
+              <option value="Serviços (both)">Serviços (both)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn-secondary" onclick="resetFilters(); closeModal('modalFilters')">Limpar tudo</button>
+          <button type="button" class="btn-primary" onclick="closeModal('modalFilters')">Aplicar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: RESERVAR / DESRESERVAR NA CAIXINHA DE CONTAS ==================== -->
+    <div id="modalReserve" class="overlay" role="dialog" aria-modal="true" aria-labelledby="resTitle" onclick="backdropClose(event, 'modalReserve')">
+      <div class="dialog" style="max-width:420px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <div>
+            <h3 id="resTitle" class="dialog-title">Reservar na Caixinha de Contas</h3>
+            <div id="resItemSub" class="num" style="font-size:12px;color:var(--text-secondary);margin-top:2px;"></div>
+          </div>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalReserve')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+          <div style="background:var(--surface-subtle);border:1px solid var(--border-hairline);border-radius:12px;padding:10px 12px;">
+            <div style="font-size:12px;color:var(--text-secondary);">Livre na Caixinha</div>
+            <div id="resPocketFree" class="num" style="font-size:15px;font-weight:700;color:var(--semantic-info);margin-top:2px;">R$ 1.950,00</div>
+          </div>
+          <div style="background:var(--surface-subtle);border:1px solid var(--border-hairline);border-radius:12px;padding:10px 12px;">
+            <div style="font-size:12px;color:var(--text-secondary);">Já reservado</div>
+            <div id="resCurrentAmt" class="num" style="font-size:15px;font-weight:700;margin-top:2px;">R$ 0,00</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="resMoney">Valor reservado para esta conta</label>
+          <div class="money-wrap">
+            <span class="money-prefix">R$</span>
+            <input id="resMoney" class="money-input" type="text" inputmode="numeric" value="0,00" autocomplete="off">
+          </div>
+          <div id="resErr" class="field-err"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button type="button" class="pill-btn" style="height:32px;" onclick="setReserveQuick(1)">100%</button>
+          <button type="button" class="pill-btn" style="height:32px;" onclick="setReserveQuick(0.5)">50%</button>
+          <button type="button" class="pill-btn" style="height:32px;" onclick="setReserveQuick(0)">Desreservar</button>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalReserve')">Cancelar</button>
+          <button type="button" id="btnSaveReserve" class="btn-primary" onclick="saveReserve()">Confirmar reserva</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: PRÉ-VISUALIZAÇÃO EXPORTAÇÃO PDF ==================== -->
+    <div id="modalPdf" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pdfTitle" onclick="backdropClose(event, 'modalPdf')">
+      <div class="dialog" style="max-width:520px;">
+        <div class="sheet-handle"></div>
+        <div class="dialog-head">
+          <h3 id="pdfTitle" class="dialog-title">Exportar extrato em PDF</h3>
+          <button class="close-btn" aria-label="Fechar" onclick="closeModal('modalPdf')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div id="pdfPreview" class="pdf-paper"></div>
+        <div class="dialog-actions">
+          <button class="btn-secondary" onclick="closeModal('modalPdf')">Fechar</button>
+          <button id="btnConfirmPdf" class="btn-primary" onclick="downloadPdf()">Gerar PDF</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  function fmtBRL(cents) {
+    const neg = cents < 0;
+    const str = (Math.abs(Math.round(cents)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (neg ? '-R$ ' : 'R$ ') + str;
+  }
+
+  function attachFixedDecimalInput(el, initialCents) {
+    let cents = initialCents || 0;
+    const render = () => {
+      el.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    el.onkeydown = (e) => {
+      if (e.key >= '0' && e.key <= '9') { e.preventDefault(); if (cents < 999999999) { cents = cents * 10 + Number(e.key); render(); } }
+      else if (e.key === 'Backspace') { e.preventDefault(); cents = Math.floor(cents / 10); render(); }
+      else if (['Tab', 'Escape', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      else if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'a'].includes(e.key.toLowerCase())) return;
+      else e.preventDefault();
+    };
+    el.onpaste = (e) => {
+      e.preventDefault();
+      const raw = (e.clipboardData.getData('text') || '').replace(/[^\d]/g, '');
+      if (raw) { cents = Number(raw.slice(0, 11)); render(); }
+    };
+    render();
+    return { setCents(v) { cents = v; render(); }, getCents() { return cents; } };
+  }
+
+  const MONTHS = ['Set 2026', 'Out 2026', 'Nov 2026'];
+  const INITIAL_TXS = () => ([
+    { id: 'tx1', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Supermercado Pão de Açúcar', kind: 'expense', amount: 34280, account: 'Nubank Ultravioleta', category: 'Alimentação', scope: 'pessoal', status: 'paid', tags: ['casa'], installment: null },
+    { id: 'tx2', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Reembolso Uber Aeroporto', kind: 'refund', amount: 7850, account: 'Itaú Conta', category: 'Transporte', scope: 'pessoal', status: 'paid', tags: ['viagem-sp', 'reembolsavel'], installment: null },
+    { id: 'tx3', date: '2026-10-26', dateLbl: 'Hoje · 26/Out', title: 'Energia Elétrica (Enel)', kind: 'expense', amount: 24890, account: 'Caixinha de Contas', category: 'Moradia', scope: 'pessoal', status: 'pending', reservedCents: 24890, tags: [], installment: null },
+    { id: 'tx4', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Tênis Corrida', kind: 'expense', amount: 14990, account: 'Nubank Ultravioleta', category: 'Transporte', scope: 'pessoal', status: 'paid', tags: [], installment: { current: 2, total: 6, groupId: 'inst-1' } },
+    { id: 'tx5', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Venda — Pacote Mensal João', kind: 'income', amount: 45000, account: 'Itaú Conta', category: 'Vendas', scope: 'comercial', status: 'paid', tags: [], installment: null },
+    { id: 'tx6', date: '2026-10-25', dateLbl: 'Ontem · 25/Out', title: 'Aluguel Apartamento', kind: 'expense', amount: 185000, account: 'Itaú Conta', category: 'Moradia', scope: 'pessoal', status: 'pending', overdue: true, reservedCents: 0, tags: [], installment: null },
+    { id: 'tx7', date: '2026-10-22', dateLbl: '22/Out', title: 'Separação p/ Caixinha de Contas', kind: 'transfer', amount: 120000, account: 'Itaú Conta → Caixinha de Contas', category: 'Transferência', scope: 'pessoal', status: 'paid', tags: [], installment: null },
+    { id: 'tx8', date: '2026-10-20', dateLbl: '20/Out', title: 'Hotel Ibis Paulista', kind: 'expense', amount: 42000, account: 'Nubank Ultravioleta', category: 'Serviços (both)', scope: 'comercial', status: 'pending', reservedCents: 21000, tags: [], installment: null },
+    { id: 'tx9', date: '2026-10-15', dateLbl: '15/Out', title: 'Adiantamento Salário', kind: 'income', amount: 340000, account: 'Itaú Conta', category: 'Salário', scope: 'pessoal', status: 'paid', tags: [], installment: null }
+  ]);
+
+  let S = {
+    viewport: 'mobile',
+    screenState: 'normal',
+    monthIdx: 1,
+    offlineQueue: 0,
+    selectMode: false,
+    selectedIds: new Set(),
+    editingId: null,
+    reservingId: null,
+    billsPocketFreeCents: 195000,
+    formKind: 'expense',
+    filters: { q: '', scope: 'all', status: 'all', account: 'all', category: 'all', tag: '' },
+    txs: INITIAL_TXS()
+  };
+
+  let moneyCtrl = null;
+  let resMoneyCtrl = null;
+  let toastTimer = null;
+
+  // ==================== CONTROLES LAB ====================
+  function setViewport(vp) {
+    S.viewport = vp;
+    document.getElementById('stage').className = 'stage mode-' + vp;
+    document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+    document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+  }
+
+  function setScreenState(st) {
+    S.screenState = st;
+    ['Normal', 'Loading', 'Empty', 'Error', 'Offline'].forEach(k => document.getElementById('st' + k).classList.toggle('active', st === k.toLowerCase()));
+    document.getElementById('viewNormal').classList.toggle('active', st === 'normal' || st === 'offline');
+    document.getElementById('viewLoading').classList.toggle('active', st === 'loading');
+    document.getElementById('viewEmpty').classList.toggle('active', st === 'empty');
+    document.getElementById('viewError').classList.toggle('active', st === 'error');
+    document.getElementById('offlineBanner').classList.toggle('visible', st === 'offline');
+    updateQueuePill();
+  }
+
+  function resetDemo() {
+    S.txs = INITIAL_TXS();
+    S.offlineQueue = 0;
+    S.selectMode = false;
+    S.selectedIds.clear();
+    resetFilters();
+    setScreenState('normal');
+    showToast('Dados do laboratório reiniciados');
+  }
+
+  // ==================== FILTROS ====================
+  function setFilter(key, val) {
+    S.filters[key] = val;
+    document.getElementById('clearSearchBtn').style.display = S.filters.q ? 'block' : 'none';
+    renderAll();
+  }
+  function clearSearch() { document.getElementById('searchInput').value = ''; setFilter('q', ''); }
+  function toggleTagFilter(tag) { S.filters.tag = S.filters.tag === tag ? '' : tag; renderAll(); }
+  function removeFilter(k) {
+    S.filters[k] = k === 'tag' ? '' : 'all';
+    const map = { scope: 'fScope', status: 'fStatus', account: 'fAccount', category: 'fCategory' };
+    if (map[k]) document.getElementById(map[k]).value = 'all';
+    renderAll();
+  }
+  function resetFilters() {
+    S.filters = { q: '', scope: 'all', status: 'all', account: 'all', category: 'all', tag: '' };
+    document.getElementById('searchInput').value = '';
+    document.getElementById('fScope').value = 'all';
+    document.getElementById('fStatus').value = 'all';
+    document.getElementById('fAccount').value = 'all';
+    document.getElementById('fCategory').value = 'all';
+    document.getElementById('clearSearchBtn').style.display = 'none';
+    renderAll();
+  }
+
+  function getFilteredTxs() {
+    const f = S.filters;
+    const q = f.q.trim().toLowerCase();
+    return S.txs.filter(t => {
+      if (f.scope !== 'all' && t.scope !== f.scope) return false;
+      if (f.status !== 'all' && t.status !== f.status) return false;
+      if (f.account !== 'all' && !t.account.includes(f.account)) return false;
+      if (f.category !== 'all' && t.category !== f.category) return false;
+      if (f.tag && !(t.tags || []).includes(f.tag)) return false;
+      if (q) {
+        const hay = `${t.title} ${t.account} ${t.category} ${(t.tags || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  // ==================== RENDER ====================
+  function renderAll() {
+    document.getElementById('monthLabel').textContent = MONTHS[S.monthIdx];
+
+    // Chips de filtros ativos (apenas quando houver filtro aplicado)
+    const activeChips = [];
+    if (S.filters.scope !== 'all') activeChips.push({ k: 'scope', label: S.filters.scope === 'pessoal' ? 'Pessoal' : 'Comercial' });
+    if (S.filters.status !== 'all') activeChips.push({ k: 'status', label: S.filters.status === 'paid' ? 'Consolidados' : 'Pendentes' });
+    if (S.filters.account !== 'all') activeChips.push({ k: 'account', label: S.filters.account });
+    if (S.filters.category !== 'all') activeChips.push({ k: 'category', label: S.filters.category });
+
+    const badgeEl = document.getElementById('filterCountBadge');
+    const openBtn = document.getElementById('btnOpenFilters');
+    badgeEl.style.display = activeChips.length > 0 ? 'inline-grid' : 'none';
+    badgeEl.textContent = String(activeChips.length);
+    openBtn.classList.toggle('active', activeChips.length > 0);
+
+    const afBar = document.getElementById('activeFiltersBar');
+    afBar.classList.toggle('visible', activeChips.length > 0);
+    afBar.innerHTML = activeChips.map(c => `
+      <button class="af-chip" onclick="removeFilter('${c.k}')">
+        <span>${c.label}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    `).join('') + (activeChips.length > 1 ? `<button class="pill-btn" style="height:28px;padding:0 10px;" onclick="resetFilters()">Limpar</button>` : '');
+
+    const list = getFilteredTxs();
+    const visibleList = S.selectMode ? list.filter(t => t.status === 'pending') : list;
+
+    // Cálculos estritos BR-002 / BR-003 (refund abate despesa; transfer excluída)
+    let incPaid = 0, incPrev = 0, expPaid = 0, expPrev = 0;
+    list.forEach(t => {
+      if (t.kind === 'transfer') return;
+      if (t.kind === 'income') {
+        incPrev += t.amount;
+        if (t.status === 'paid') incPaid += t.amount;
+      } else if (t.kind === 'expense') {
+        expPrev += t.amount;
+        if (t.status === 'paid') expPaid += t.amount;
+      } else if (t.kind === 'refund') {
+        expPrev -= t.amount;
+        if (t.status === 'paid') expPaid -= t.amount;
+      }
+    });
+
+    document.getElementById('sumInc').textContent = fmtBRL(incPaid);
+    document.getElementById('sumIncPrev').textContent = 'Prev. ' + fmtBRL(incPrev);
+    document.getElementById('sumExp').textContent = fmtBRL(Math.max(0, expPaid));
+    document.getElementById('sumExpPrev').textContent = 'Prev. ' + fmtBRL(Math.max(0, expPrev));
+    document.getElementById('sumBal').textContent = fmtBRL(incPaid - Math.max(0, expPaid));
+
+    // Lista agrupada por data
+    document.getElementById('listCount').textContent = S.selectMode
+      ? `${visibleList.length} ${visibleList.length === 1 ? 'pendente' : 'pendentes'}`
+      : `${visibleList.length} ${visibleList.length === 1 ? 'lançamento' : 'lançamentos'}`;
+    const txCard = document.getElementById('txCard');
+    txCard.classList.toggle('selecting', S.selectMode);
+    document.getElementById('btnSelectPending').textContent = S.selectMode ? 'Cancelar seleção' : 'Selecionar pendentes';
+    document.getElementById('btnSelectPending').classList.toggle('active', S.selectMode);
+
+    const container = document.getElementById('txList');
+    if (visibleList.length === 0) {
+      container.innerHTML = `<div style="padding:32px 18px;text-align:center;color:var(--text-muted);font-size:13px;">${S.selectMode ? 'Nenhum lançamento pendente neste recorte.' : 'Nenhum lançamento encontrado com os filtros atuais.'}</div>`;
+    } else {
+      const groups = {};
+      visibleList.forEach(t => { (groups[t.dateLbl] = groups[t.dateLbl] || []).push(t); });
+      container.innerHTML = Object.entries(groups).map(([dateLbl, items]) => `
+        <div class="date-group"><span>${dateLbl}</span><span class="num">${items.length}</span></div>
+        ${items.map(t => renderRow(t)).join('')}
+      `).join('');
+    }
+    updateBatchBar();
+    updateQueuePill();
+  }
+
+  function renderRow(t) {
+    const isInc = t.kind === 'income';
+    const isRef = t.kind === 'refund';
+    const isTrf = t.kind === 'transfer';
+    const isPend = t.status === 'pending';
+    const checked = S.selectedIds.has(t.id);
+
+    const sqCls = isInc ? 'pos' : (isRef || isTrf ? 'info' : (t.overdue ? 'danger' : ''));
+    const icon = isInc
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'
+      : (isRef
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h11a5 5 0 1 1 0 10H9"/><path d="M7 6l-4 4 4 4"/></svg>'
+        : (isTrf
+          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/></svg>'
+          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>'));
+
+    const badges = [];
+    if (isRef) badges.push('<span class="badge info">Estorno</span>');
+    if (isTrf) badges.push('<span class="badge neutral">Transferência</span>');
+    if (t.installment) badges.push(`<span class="badge neutral num">${t.installment.current}/${t.installment.total}</span>`);
+    const resC = t.reservedCents || 0;
+    const resPct = t.amount > 0 ? Math.round((resC / t.amount) * 100) : 0;
+    let rowStateCls = '';
+    let statusBadgeRight = '';
+    if (isPend) {
+      if (t.overdue) {
+        rowStateCls = 'st-overdue';
+        statusBadgeRight = '<span class="badge danger">Atrasada</span>';
+      } else if (resC >= t.amount) {
+        rowStateCls = 'st-reserved';
+        statusBadgeRight = '<span class="badge info">Reservada</span>';
+      } else if (resC > 0) {
+        rowStateCls = 'st-reserved';
+        statusBadgeRight = `<span class="badge info num">${resPct}% reservada</span>`;
+      } else {
+        rowStateCls = 'st-pending';
+        statusBadgeRight = '<span class="badge warning">Pendente</span>';
+      }
+    }
+
+    const amtCls = isInc ? 'pos' : (isRef ? 'info' : (isTrf ? 'muted' : ''));
+    const prefix = isInc || isRef ? '+ ' : '';
+
+    return `
+      <div class="tx-row ${rowStateCls}" onclick="onRowClick('${t.id}')">
+        <div class="tx-check ${isPend ? 'eligible' : ''} ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}">
+          ${checked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>' : ''}
+        </div>
+        <div class="squircle ${sqCls}">${icon}</div>
+        <div class="tx-info">
+          <div class="tx-top">
+            <span class="tx-title">${t.title}</span>
+            ${badges.join('')}
+          </div>
+          <div class="tx-meta">
+            <span>${t.account}</span>
+            <span>·</span>
+            <span>${t.category}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+            <span class="tx-amt num ${amtCls}">${prefix}${fmtBRL(t.amount)}</span>
+            ${statusBadgeRight}
+          </div>
+          ${!S.selectMode ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>' : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== INTERAÇÕES ====================
+  function changeMonth(d) { S.monthIdx = Math.max(0, Math.min(MONTHS.length - 1, S.monthIdx + d)); renderAll(); }
+
+  function onRowClick(id) {
+    const t = S.txs.find(x => x.id === id);
+    if (!t) return;
+    if (S.selectMode) {
+      if (t.status !== 'pending') return;
+      if (S.selectedIds.has(id)) S.selectedIds.delete(id);
+      else S.selectedIds.add(id);
+      renderAll();
+      return;
+    }
+    openForm(t.kind, t);
+  }
+
+  function confirmFromEdit() {
+    const t = S.txs.find(x => x.id === S.editingId);
+    if (!t) return;
+    t.status = 'paid'; t.overdue = false;
+    if (S.screenState === 'offline') S.offlineQueue += 1;
+    closeModal('modalForm');
+    renderAll();
+    showToast(`${t.title} consolidado em ${t.account} · ${fmtBRL(t.amount)}`, S.screenState === 'offline');
+  }
+
+  function quickConfirm(e, id) {
+    e.stopPropagation();
+    const btn = document.getElementById('qpay-' + id);
+    if (!btn || btn.disabled) return;
+    const t = S.txs.find(x => x.id === id);
+    btn.disabled = true; btn.textContent = 'Salvando…';
+    setTimeout(() => {
+      if (S.screenState === 'offline') {
+        S.offlineQueue += 1;
+        t.status = 'paid'; t.overdue = false;
+        renderAll();
+        showToast(`${t.title} enfileirado na fila segura (offline)`, true);
+      } else {
+        t.status = 'paid'; t.overdue = false;
+        renderAll();
+        showToast(`${t.title} consolidado em ${t.account} · ${fmtBRL(t.amount)}`);
+      }
+    }, 240);
+  }
+
+  // Lote
+  function toggleSelectMode() {
+    S.selectMode = !S.selectMode;
+    if (!S.selectMode) S.selectedIds.clear();
+    renderAll();
+  }
+  function updateBatchBar() {
+    const bar = document.getElementById('batchBar');
+    const sel = S.txs.filter(t => S.selectedIds.has(t.id));
+    if (!S.selectMode || sel.length === 0) { bar.classList.remove('visible'); return; }
+    const sum = sel.reduce((a, b) => a + b.amount, 0);
+    document.getElementById('batchCount').textContent = `${sel.length} selecionada${sel.length > 1 ? 's' : ''}`;
+    document.getElementById('batchSum').textContent = fmtBRL(sum);
+    bar.classList.add('visible');
+  }
+  function executeBatch(action) {
+    const btn = document.getElementById(action === 'reserve' ? 'btnBatchReserve' : 'btnBatchPay');
+    if (btn.disabled) return;
+    const orig = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Salvando…';
+    setTimeout(() => {
+      const n = S.selectedIds.size;
+      if (S.screenState === 'offline') { S.offlineQueue += n; }
+      S.txs.forEach(t => {
+        if (!S.selectedIds.has(t.id)) return;
+        if (action === 'reserve') t.reservedCents = t.amount;
+        else { t.status = 'paid'; t.overdue = false; }
+      });
+      S.selectedIds.clear(); S.selectMode = false;
+      btn.disabled = false; btn.textContent = orig;
+      renderAll();
+      showToast(
+        S.screenState === 'offline'
+          ? `${n} ações em lote enfileiradas (offline)`
+          : (action === 'reserve' ? `${n} pendências reservadas na Caixinha de Contas` : `${n} pendências quitadas atomicamente`),
+        S.screenState === 'offline'
+      );
+    }, 260);
+  }
+
+  // ==================== FLUXO ÚNICO DE LANÇAMENTO ====================
+  function openForm(kind, tx = null) {
+    S.editingId = tx ? tx.id : null;
+    document.getElementById('formTitle').textContent = tx ? 'Editar lançamento' : 'Novo lançamento';
+    document.getElementById('btnDeleteTx').style.display = tx ? 'inline-flex' : 'none';
+    setFormKind(tx ? tx.kind : kind);
+
+    moneyCtrl.setCents(tx ? tx.amount : 0);
+    document.getElementById('fDesc').value = tx ? tx.title : '';
+    document.getElementById('fAcc').value = tx && !tx.account.includes('→') ? tx.account : 'Itaú Conta';
+    document.getElementById('fCat').value = tx && tx.category !== 'Transferência' ? tx.category : 'Alimentação';
+    document.getElementById('fFormScope').value = tx ? tx.scope : 'pessoal';
+    document.getElementById('fDate').value = tx ? tx.date : '2026-10-26';
+    document.getElementById('fFormStatus').value = tx ? tx.status : 'paid';
+    document.getElementById('fNote').value = '';
+    document.getElementById('fRec').value = 'none';
+
+    document.getElementById('optRecWrap').style.display = 'none';
+    document.getElementById('optRecBtn').classList.remove('open');
+    document.getElementById('optNoteWrap').style.display = 'none';
+    document.getElementById('optNoteBtn').classList.remove('open');
+
+    document.getElementById('errMoney').classList.remove('show');
+    document.getElementById('errDesc').classList.remove('show');
+
+    const resBox = document.getElementById('pendingReserveBox');
+    if (tx && tx.status === 'pending') {
+      resBox.style.display = 'flex';
+      const rc = tx.reservedCents || 0;
+      const isExp = tx.kind === 'expense';
+      document.getElementById('btnConfirmFromEdit').textContent = isExp ? 'Pagar agora' : 'Receber agora';
+      document.getElementById('btnReserveFromEdit').style.display = isExp ? 'inline-flex' : 'none';
+      document.getElementById('btnReserveFromEdit').textContent = rc > 0 ? 'Ajustar reserva' : 'Reservar';
+      document.getElementById('pendingReserveSub').textContent = !isExp
+        ? 'Aguardando confirmação de recebimento'
+        : (rc >= tx.amount ? `100% reservada (${fmtBRL(rc)})` : (rc > 0 ? `${fmtBRL(rc)} de ${fmtBRL(tx.amount)} reservados` : 'Sem reserva vinculada'));
+    } else {
+      resBox.style.display = 'none';
+    }
+
+    onAccountChange();
+    openModal('modalForm');
+    setTimeout(() => {
+      const m = document.getElementById('fMoney');
+      if (m) m.focus({ preventScroll: true });
+    }, 40);
+  }
+
+  function setFormKind(k) {
+    S.formKind = k;
+    ['expense', 'income', 'refund', 'transfer'].forEach(x => document.getElementById('k-' + x).classList.toggle('active', x === k));
+    document.getElementById('refundNote').style.display = k === 'refund' ? 'block' : 'none';
+    document.getElementById('transferNote').style.display = k === 'transfer' ? 'block' : 'none';
+    document.getElementById('lblAcc').textContent = k === 'transfer' ? 'Conta origem' : 'Conta / Cartão';
+    document.getElementById('destAccWrap').style.display = k === 'transfer' ? 'block' : 'none';
+    document.getElementById('catWrap').style.display = k === 'transfer' ? 'none' : 'block';
+    document.getElementById('scopeWrap').style.display = k === 'transfer' ? 'none' : 'block';
+    onAccountChange();
+  }
+
+  function onAccountChange() {
+    const isCard = document.getElementById('fAcc').value === 'Nubank Ultravioleta';
+    document.getElementById('instWrap').style.display = (isCard && S.formKind === 'expense' && !S.editingId) ? 'block' : 'none';
+  }
+
+  function toggleOpt(wrapId, btnId) {
+    const w = document.getElementById(wrapId);
+    const open = w.style.display === 'none';
+    w.style.display = open ? 'block' : 'none';
+    document.getElementById(btnId).classList.toggle('open', open);
+  }
+
+  function saveTx(e) {
+    e.preventDefault();
+    const cents = moneyCtrl.getCents();
+    const desc = document.getElementById('fDesc').value.trim();
+    document.getElementById('errMoney').classList.toggle('show', cents <= 0);
+    document.getElementById('errDesc').classList.toggle('show', !desc);
+    if (cents <= 0 || !desc) return;
+
+    const btn = document.getElementById('btnSaveTx');
+    btn.disabled = true; btn.textContent = 'Salvando…';
+
+    setTimeout(() => {
+      const acc = S.formKind === 'transfer'
+        ? `${document.getElementById('fAcc').value} → ${document.getElementById('fDestAcc').value}`
+        : document.getElementById('fAcc').value;
+      const tags = [];
+      const instTotal = Number(document.getElementById('fInstallments').value || 1);
+
+      if (S.editingId) {
+        const t = S.txs.find(x => x.id === S.editingId);
+        if (t) {
+          t.kind = S.formKind; t.amount = cents; t.title = desc; t.account = acc;
+          t.category = S.formKind === 'transfer' ? 'Transferência' : document.getElementById('fCat').value;
+          t.scope = document.getElementById('fFormScope').value;
+          t.status = document.getElementById('fFormStatus').value;
+          t.tags = tags;
+        }
+      } else {
+        S.txs.unshift({
+          id: 'tx-' + Date.now(),
+          date: document.getElementById('fDate').value,
+          dateLbl: 'Hoje · 26/Out',
+          title: desc,
+          kind: S.formKind,
+          amount: cents,
+          account: acc,
+          category: S.formKind === 'transfer' ? 'Transferência' : document.getElementById('fCat').value,
+          scope: document.getElementById('fFormScope').value,
+          status: document.getElementById('fFormStatus').value,
+          tags,
+          installment: (instTotal > 1 && S.formKind === 'expense' && acc === 'Nubank Ultravioleta') ? { current: 1, total: instTotal, groupId: 'g-' + Date.now() } : null
+        });
+      }
+
+      if (S.screenState === 'offline') S.offlineQueue += 1;
+      btn.disabled = false; btn.textContent = 'Salvar';
+      closeModal('modalForm');
+      renderAll();
+      showToast(
+        S.screenState === 'offline'
+          ? `${desc} salvo na fila segura (offline)`
+          : `${desc} ${S.editingId ? 'atualizado' : 'registrado'} · ${fmtBRL(cents)}`,
+        S.screenState === 'offline'
+      );
+    }, 240);
+  }
+
+  // ==================== EXCLUSÃO SEGURA (AUD-UX-018) ====================
+  function triggerDelete() {
+    const t = S.txs.find(x => x.id === S.editingId);
+    if (!t) return;
+    closeModal('modalForm');
+    const actions = document.getElementById('delActions');
+    if (t.installment) {
+      document.getElementById('delTitle').textContent = `Excluir parcela ${t.installment.current}/${t.installment.total}?`;
+      document.getElementById('delDesc').textContent = `"${t.title}" (${fmtBRL(t.amount)}) pertence a um parcelamento. Escolha exatamente o que deseja excluir:`;
+      actions.innerHTML = `
+        <button class="btn-danger" onclick="confirmDelete('one')">Excluir só esta parcela (${t.installment.current}/${t.installment.total})</button>
+        <button class="btn-danger" onclick="confirmDelete('all')">Excluir todas as parcelas futuras</button>
+        <button class="btn-secondary" onclick="closeModal('modalDelete')">Cancelar</button>
+      `;
+    } else {
+      document.getElementById('delTitle').textContent = 'Excluir lançamento?';
+      document.getElementById('delDesc').textContent = `"${t.title}" (${fmtBRL(t.amount)}) será removido e o saldo de ${t.account} será recalculado.`;
+      actions.innerHTML = `
+        <button class="btn-danger" onclick="confirmDelete('one')">Confirmar exclusão</button>
+        <button class="btn-secondary" onclick="closeModal('modalDelete')">Cancelar</button>
+      `;
+    }
+    openModal('modalDelete');
+  }
+
+  function confirmDelete(mode) {
+    const t = S.txs.find(x => x.id === S.editingId);
+    S.txs = S.txs.filter(x => x.id !== S.editingId);
+    closeModal('modalDelete');
+    renderAll();
+    showToast(mode === 'all' ? `Todas as parcelas de "${t.title}" excluídas` : `"${t.title}" excluído com segurança`);
+  }
+
+  // ==================== EXPORTAÇÃO PDF ====================
+  function openPdfModal() {
+    const list = getFilteredTxs();
+    const visibleList = S.selectMode ? list.filter(t => t.status === 'pending') : list;
+    const filtrosAtivos = [
+      MONTHS[S.monthIdx],
+      S.filters.scope !== 'all' ? `Escopo: ${S.filters.scope}` : 'Todos os escopos',
+      S.filters.tag ? `Tag: ${S.filters.tag}` : null,
+      S.filters.account !== 'all' ? S.filters.account : null
+    ].filter(Boolean).join(' · ');
+
+    document.getElementById('pdfPreview').innerHTML = `
+      <div class="pdf-head">
+        <div><strong>Canário 1.0 — Extrato Filtrado</strong><div style="color:#64748B;margin-top:2px;">${filtrosAtivos}</div></div>
+        <div class="num" style="text-align:right;"><strong>${list.length} itens</strong></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;background:#F8FAFC;padding:8px 10px;border-radius:8px;margin-bottom:8px;" class="num">
+        <span>Entradas: <strong>${document.getElementById('sumInc').textContent}</strong></span>
+        <span>Despesas: <strong>${document.getElementById('sumExp').textContent}</strong></span>
+        <span>Balanço: <strong>${document.getElementById('sumBal').textContent}</strong></span>
+      </div>
+      <table class="pdf-table num">
+        <thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="r">Valor</th></tr></thead>
+        <tbody>
+          ${list.slice(0, 6).map(t => `
+            <tr>
+              <td>${t.dateLbl.split('·').pop().trim()}</td>
+              <td>${t.title} ${t.kind === 'refund' ? '(Estorno)' : ''}</td>
+              <td>${t.account.split('→')[0].trim()}</td>
+              <td class="r">${t.kind === 'income' || t.kind === 'refund' ? '+' : '-'}${fmtBRL(t.amount)}</td>
+            </tr>
+          `).join('')}
+          ${list.length > 6 ? `<tr><td colspan="4" style="color:#64748B;text-align:center;">+ ${list.length - 6} lançamentos adicionais incluídos no arquivo</td></tr>` : ''}
+        </tbody>
+      </table>
+    `;
+    openModal('modalPdf');
+  }
+
+  function downloadPdf() {
+    const btn = document.getElementById('btnConfirmPdf');
+    btn.disabled = true; btn.textContent = 'Gerando…';
+    setTimeout(() => {
+      btn.disabled = false; btn.textContent = 'Gerar PDF';
+      closeModal('modalPdf');
+      showToast('PDF gerado respeitando 100% dos filtros ativos');
+    }, 300);
+  }
+
+  // Modal helpers & Escape seguro
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(el => el.classList.remove('open'));
+  });
+  function updateQueuePill() { document.getElementById('queuePill').textContent = `${S.offlineQueue} na fila segura`; }
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = 'toast show' + (isWarn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  // ==================== RESERVA INDIVIDUAL NA CAIXINHA DE CONTAS ====================
+  function openReserveModal(id) {
+    const t = S.txs.find(x => x.id === id);
+    if (!t) return;
+    closeModal('modalForm');
+    S.reservingId = id;
+    const rc = t.reservedCents || 0;
+    document.getElementById('resItemSub').textContent = `${t.title} · Total ${fmtBRL(t.amount)}`;
+    document.getElementById('resPocketFree').textContent = fmtBRL(S.billsPocketFreeCents);
+    document.getElementById('resCurrentAmt').textContent = fmtBRL(rc);
+    document.getElementById('resErr').classList.remove('show');
+    resMoneyCtrl.setCents(rc > 0 ? rc : Math.min(t.amount, S.billsPocketFreeCents));
+    openModal('modalReserve');
+    setTimeout(() => {
+      const m = document.getElementById('resMoney');
+      if (m) m.focus({ preventScroll: true });
+    }, 40);
+  }
+
+  function setReserveQuick(ratio) {
+    const t = S.txs.find(x => x.id === S.reservingId);
+    if (!t) return;
+    resMoneyCtrl.setCents(Math.round(t.amount * ratio));
+    document.getElementById('resErr').classList.remove('show');
+  }
+
+  function saveReserve() {
+    const t = S.txs.find(x => x.id === S.reservingId);
+    if (!t) return;
+    const desired = resMoneyCtrl.getCents();
+    const prev = t.reservedCents || 0;
+    const delta = desired - prev;
+    const errEl = document.getElementById('resErr');
+
+    if (desired > t.amount) {
+      errEl.textContent = `O valor não pode ultrapassar o total da conta (${fmtBRL(t.amount)}).`;
+      errEl.classList.add('show');
+      return;
+    }
+    if (delta > S.billsPocketFreeCents) {
+      errEl.textContent = `Saldo livre insuficiente na Caixinha de Contas (${fmtBRL(S.billsPocketFreeCents)} disponíveis).`;
+      errEl.classList.add('show');
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveReserve');
+    btn.disabled = true; btn.textContent = 'Salvando…';
+    setTimeout(() => {
+      S.billsPocketFreeCents -= delta;
+      t.reservedCents = desired;
+      if (S.screenState === 'offline') S.offlineQueue += 1;
+      btn.disabled = false; btn.textContent = 'Confirmar reserva';
+      closeModal('modalReserve');
+      renderAll();
+      showToast(
+        desired === 0
+          ? `Reserva de "${t.title}" liberada para a Caixinha de Contas`
+          : `${fmtBRL(desired)} reservados para "${t.title}"`,
+        S.screenState === 'offline'
+      );
+    }, 240);
+  }
+
+  moneyCtrl = attachFixedDecimalInput(document.getElementById('fMoney'), 0);
+  resMoneyCtrl = attachFixedDecimalInput(document.getElementById('resMoney'), 0);
+  renderAll();
+</script>
+</body>
+</html>

@@ -19,7 +19,7 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | :--- | :--- | :--- | :--- |
 | **Bloco 1** | Fundação de Conhecimento, GitHub e Modelo Base de Agentes | `completed` | `IDX-001`, `GOV-001`, `ADR-001`, `ADR-002` |
 | **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `completed` | `AUD-001`–`004`, `GOV-003`, `PRD-001`–`004` aprovados |
-| **Bloco 3** | Identidade Visual, UX e Design System | `in_progress` | `GOV-004` e `AGT-DES-001` prontos; especificar `DS-001`–`002` e `UX-001`–`002` |
+| **Bloco 3** | Identidade Visual, UX e Design System | `completed` | `GOV-004`, `DS-001`–`002` e `UX-001`–`002` aprovados |
 | **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `pending` | Depende dos Blocos 2 e 3 |
 | **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Depende dos Blocos 3 e 4 |
 | **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
@@ -43,6 +43,10 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `PRD-002` | [`docs/product/02-domain-and-business-rules.md`](./product/02-domain-and-business-rules.md) | `approved` | `true` | `product` | Linguagem ubíqua, entidades conceituais e regras/fórmulas contábeis canônicas (`BR-001`–`013`). |
 | `PRD-003` | [`docs/product/03-functional-requirements.md`](./product/03-functional-requirements.md) | `approved` | `true` | `product` | Requisitos funcionais verificáveis com entradas/saídas e critérios objetivos de aceitação (`REQ-001`–`016`). |
 | `PRD-004` | [`docs/product/04-non-functional-and-migration.md`](./product/04-non-functional-and-migration.md) | `approved` | `true` | `product` | Metas mensuráveis de desempenho, PWA/offline, acessibilidade, confiabilidade e política de migração pós-MVP (`NFR-*`). |
+| `DS-001` | [`docs/design/01-visual-identity-and-tokens.md`](./design/01-visual-identity-and-tokens.md) | `approved` | `true` | `design` | Identidade visual *dark-first*, 6 princípios inegociáveis de UX/UI, paleta semântica, tipografia (`tabular-nums`) e escala WCAG 2.1 AA (`DS-TOK-*`). |
+| `UX-001` | [`docs/design/02-information-architecture-and-flows.md`](./design/02-information-architecture-and-flows.md) | `approved` | `true` | `design` | Mapa único de rotas/URLs, navegação Mobile iOS PWA e Desktop, catálogo do `+`, escopo de filtros e jornadas críticas (`UX-IA-*`, `UX-FLOW-*`). |
+| `UX-002` | [`docs/design/03-screens-and-interaction-specs.md`](./design/03-screens-and-interaction-specs.md) | `approved` | `true` | `design` | Anatomia verificável e estados completos (carregamento, vazio, erro, offline, feedback `≤ 50 ms`) de todas as telas principais (`UX-SCR-*`). |
+| `DS-002` | [`docs/design/04-component-catalog-and-states.md`](./design/04-component-catalog-and-states.md) | `approved` | `true` | `design` | Catálogo verificável de componentes base, inputs monetários, diálogos acessíveis, WCAG 2.1 AA e regras contra improvisação visual (`DS-COMP-*`). |
 
 *(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
 
