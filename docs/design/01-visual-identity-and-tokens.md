@@ -11,7 +11,7 @@ depends_on:
   - PRD-003
   - PRD-004
   - AUD-002
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 ---
 
 # Identidade Visual *Dark-First*, Princípios de UX e Tokens Semânticos (`DS-001`)
@@ -63,13 +63,14 @@ Todos os tokens de texto superam com folga o mínimo **WCAG 2.1 AA (`4.5:1`)** m
 | `text.primary` | `#FAFAFC` | `16.4:1` (AAA) | Valores monetários principais, títulos de tela/card e nomes de itens. |
 | `text.secondary` | `#B2B7C4` | `7.6:1` (AAA) | Metadados (data, conta afetada), subtítulos e rótulos de KPIs. |
 | `text.muted` | `#9399A8` | `5.3:1` (AA+) | Valores previstos complementares (`Prev.`), cabeçalhos de grupo e abas inativas. |
-| `text.on-accent` | `#FFFFFF` | `4.6:1+` (AA) | Rótulo/ícone sobre `accent.interactive` (negrito `≥ 600`). |
+| `text.on-accent` | `#FFFFFF` | `5.17:1` (AA) | Rótulo/ícone sobre `accent.solid` (`DS-TOK-004`, negrito `≥ 600`; `hover` `6.70:1` AA+ e `active` `8.72:1` AAA). |
 
 ### 2.3 Acento Interativo e Semântica Financeira (`DS-TOK-004`)
 
 | Token Semântico | Valor Canônico | Fundo Suave (`-soft`) | Uso Único Permitido (Consistência) |
 | :--- | :---: | :---: | :--- |
-| `accent.interactive` | `#4C8DFF` | `rgba(76, 141, 255, 0.14)` | Botão global `+`, CTA primário, aba ativa, ícone ativo de navegação e `focus-visible`. **Proibido em barras passivas de orçamento.** |
+| `accent.solid` | `#2563EB` (`hover` `#1D4ED8` / `active` `#1E40AF`) | — | Fundo sólido de botão global `+` (FAB), CTA primário e aba ativa sólida com texto/ícone `text.on-accent` (`5.17:1` AA). **Proibido em barras passivas de orçamento.** |
+| `accent.interactive` | `#4C8DFF` | `rgba(76, 141, 255, 0.14)` | Ícones ativos de navegação, links de ação, bordas de foco/seleção e anel `focus-visible` sobre superfícies escuras (`5.65:1` sobre `#14161B` / `6.18:1` sobre `#090A0D` — AA+). **Proibido em barras passivas de orçamento e como fundo de texto `#FFFFFF`.** |
 | `semantic.positive` | `#34D399` | `rgba(52, 211, 153, 0.13)` | Entradas (`+ R$`), taxa de economia, curva saudável de 60 dias, cobertura 100% (`Reservada`), reserva de emergência e barra de *Meta de aporte*. |
 | `semantic.warning` | `#F5B027` | `rgba(245, 176, 39, 0.14)` | Pendência de hoje no ponto indicador, percentual de teto em atenção (`80%–99%`), reserva parcial, fiados a vencer e banner offline. |
 | `semantic.danger` | `#FB7185` | `rgba(251, 113, 133, 0.14)` | Contas atrasadas, déficit projetado no *Livre para gastar*, teto estourado (`≥ 100%`), erros de operação e ações destrutivas. |

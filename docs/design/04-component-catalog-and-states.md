@@ -14,7 +14,7 @@ depends_on:
   - UX-001
   - UX-002
   - AUD-002
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 ---
 
 # Catálogo de Componentes Base, Estados de Interação e Acessibilidade (`DS-002`)
@@ -30,11 +30,11 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 ### `DS-COMP-001` — Botões e Controles de Ação
 | Variante | Tokens Aplicados | Uso Exclusivo |
 | :--- | :--- | :--- |
-| **Primário** | Fundo `accent.interactive`, texto `text.on-accent` (`≥ 600`), raio `10px–11px` | CTA principal de formulário/diálogo (`Confirmar`, `Salvar`, `Quitar lote`). Máximo 1 por superfície visível. |
+| **Primário** | Fundo `accent.solid`, texto `text.on-accent` (`≥ 600`, `DS-TOK-003/004`), raio `10px–11px` | CTA principal de formulário/diálogo (`Confirmar`, `Salvar`, `Quitar lote`). Máximo 1 por superfície visível. |
 | **Operacional de Linha** | Fundo `surface.elevated`, borda `border.strong`, texto `text.primary`, raio `8px` | Ações diretas em listas/pendências com verbo explícito (**`Pagar`**, **`Receber`**, **`Amortizar`**, **`Bater saldo`**). **Proibido usar `semantic.positive` em botão de pagar.** |
 | **Secundário / Fantasma** | Fundo transparente ou `surface.subtle`, borda `border.strong` (ou sem borda), texto `text.secondary` | Ações de apoio (`Cancelar`, `Selecionar`, `Ver faturas`, `+ Recorrência`, `+ Observação`). |
 | **Destrutivo** | Fundo `semantic.danger-soft` ou `semantic.danger`, texto contrastado `≥ 4.5:1` | Exclusão confirmada (`Excluir só esta`, `Excluir todas`) e revogação/encerramento irreversível. |
-| **FAB Global `+`** | Fundo `accent.interactive`, ícone vetorial `+` em `text.on-accent`, raio `14px`, área `≥ 44×44px` | Atalho global central da barra inferior mobile e botão fixo de ação rápida no desktop (`UX-IA-003`). |
+| **FAB Global `+`** | Fundo `accent.solid`, ícone vetorial `+` em `text.on-accent` (`DS-TOK-003/004`), raio `14px`, área `≥ 44×44px` | Atalho global central da barra inferior mobile e botão fixo de ação rápida no desktop (`UX-IA-003`). |
 
 - **Estados obrigatórios:**
   1. `default` → leitura nítida (`≥ 4.5:1`);
@@ -71,7 +71,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
   - `Coberta` / `Meta atingida`: `semantic.positive` sobre `semantic.positive-soft`.
 
 ### `DS-COMP-005` — Barras de Progresso, Anéis e Visualizações de Dados
-- **Barra de Teto de Despesa (`DS-TOK-005`):** Trilho em `surface.elevated` (`6px–8px`, raio `999px`). Preenchimento em `semantic.neutral-bar` (`#949DB2`) de `0%` a `99%` (com apenas o percentual em `semantic.warning` entre `80%` e `99%`); barra travada em `100%` e percentual em `semantic.danger` quando `≥ 100%`. **Proibido usar `accent.interactive` em barras passivas.**
+- **Barra de Teto de Despesa (`DS-TOK-005`):** Trilho em `surface.elevated` (`6px–8px`, raio `999px`). Preenchimento em `semantic.neutral-bar` (`#949DB2`) de `0%` a `99%` (com apenas o percentual em `semantic.warning` entre `80%` e `99%`); barra travada em `100%` e percentual em `semantic.danger` quando `≥ 100%`. **Proibido usar `accent.*` em barras passivas.**
 - **Barra / Anel de Meta de Aporte e Caixinhas:** Preenchimento exclusivamente em `semantic.positive`, sempre em seção separada dos tetos por divisor *hairline*.
 - **Curva de Projeção 60 Dias (*Livre para gastar*):** Linha vetorial SVG contínua em `semantic.positive` (ou `semantic.danger` abaixo da linha tracejada de zero quando há déficit), com marcador explícito no ponto de vale mínimo (`BR-005`). Zero prosa explicativa no card.
 - **Gráfico de Evolução (`6m | 12m`):** Séries claras para Entradas (`semantic.positive`), Despesas (`semantic.neutral-bar` / `semantic.danger` no déficit) e Balanço, com tooltip acessível por toque ou teclado.
@@ -109,7 +109,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 Para preservar a prioridade nº 1 do Canário 1.0 durante os Blocos 4, 5 e 6, é **estritamente proibido** a qualquer agente de arquitetura ou implementação:
 
 1. Criar cores hexadecimais avulsas, tokens paralelos ou modos de privacidade (ocultar valores) fora de `DS-001`;
-2. Usar `semantic.positive` (verde) em botões de pagar despesa ou `accent.interactive` (azul cobalto) em barras passivas de orçamento;
+2. Usar `semantic.positive` (verde) em botões de pagar despesa ou `accent.*` (azul cobalto) em barras passivas de orçamento;
 3. Duplicar fluxos/formulários entre Mobile e Desktop ou ocultar rotas em estado local sem URL canônica (`UX-IA-001`);
 4. Entregar qualquer tela ou mutação sem os 6 estados transversais (`UX-SCR-000`), sem feedback `≤ 50 ms` ou sem trava de duplo clique (`NFR-PERF-002`);
 5. Introduzir componentes de módulos descartados (`PRD-001`: tags livres, estoque, WhatsApp, Pix, clube, onboarding de 7 segmentos);
