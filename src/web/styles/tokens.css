@@ -50,6 +50,12 @@
 
   --color-semantic-neutral-bar: #949DB2;
 
+  /* Fundos sutis de linhas de lista hairline por estado (DS-COMP-004) */
+  --color-row-hover: rgba(255, 255, 255, 0.04);
+  --color-row-overdue: rgba(251, 113, 133, 0.05);
+  --color-row-pending: rgba(245, 176, 39, 0.045);
+  --color-row-reserved: rgba(147, 197, 253, 0.045);
+
   /* Tipografia (DS-TOK-006 — mínimo absoluto 12px) */
   --font-sans: 'Inter', -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 

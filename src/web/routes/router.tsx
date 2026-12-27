@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Outlet,
   createRootRoute,
@@ -28,9 +28,29 @@ import {
   type QuickActionKind,
 } from '@web/features/shared/quick-action-sheet';
 import { ScreenStateView } from '@web/features/shared/screen-state-view';
+import {
+  TransactionSheet,
+  type TransactionFormKind,
+} from '@web/features/transactions/transaction-sheet';
+import {
+  useAccountsQuery,
+  useCategoriesQuery,
+} from '@web/features/wallet/use-wallet';
 import { isApiClientError } from '@web/lib/api-client';
 import { useToast } from '@web/lib/toast-context';
 import { useNetworkStatus } from '@web/offline/network-status';
+
+const ExtractPage = lazy(() =>
+  import('@web/features/extract/extract-page').then((m) => ({
+    default: m.ExtractPage,
+  })),
+);
+
+const WalletPage = lazy(() =>
+  import('@web/features/wallet/wallet-page').then((m) => ({
+    default: m.WalletPage,
+  })),
+);
 
 export interface LoginSearchParams {
   error?: string;
@@ -133,8 +153,12 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
       const { showToast } = useToast();
       const { isOnline, lastSyncMinutesAgo, queuedCount } = useNetworkStatus();
       const [quickActionOpen, setQuickActionOpen] = useState(false);
+      const [globalTxOpen, setGlobalTxOpen] = useState(false);
+      const [globalTxKind, setGlobalTxKind] = useState<TransactionFormKind>('expense');
 
       const meQuery = useMeQuery();
+      const accountsQuery = useAccountsQuery({ enabled: globalTxOpen });
+      const categoriesQuery = useCategoriesQuery({ enabled: globalTxOpen });
       const redirectedRef = useRef(false);
 
       const isUnauthorized =
@@ -194,13 +218,15 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
       const user = meQuery.data.user;
 
       function handleQuickActionSelect(action: QuickActionKind) {
-        const labels: Record<QuickActionKind, string> = {
-          expense: 'Fluxo de nova despesa será liberado na próxima entrega.',
-          income: 'Fluxo de nova entrada será liberado na próxima entrega.',
-          transfer: 'Fluxo de transferência e caixinhas será liberado na próxima entrega.',
-          sale: 'Fluxo de nova venda será liberado no módulo Comercial.',
-        };
-        showToast({ message: labels[action], variant: 'info' });
+        if (action === 'sale') {
+          showToast({
+            message: 'Fluxo de nova venda será liberado no módulo Comercial.',
+            variant: 'info',
+          });
+          return;
+        }
+        setGlobalTxKind(action);
+        setGlobalTxOpen(true);
       }
 
       return (
@@ -235,6 +261,15 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
             onOpenChange={setQuickActionOpen}
             commercialEnabled={user.businessModeEnabled}
             onSelectAction={handleQuickActionSelect}
+          />
+
+          <TransactionSheet
+            open={globalTxOpen}
+            onOpenChange={setGlobalTxOpen}
+            initialKind={globalTxKind}
+            accounts={accountsQuery.data?.accounts ?? []}
+            categories={categoriesQuery.data?.categories ?? []}
+            commercialEnabled={user.businessModeEnabled}
           />
         </>
       );
@@ -272,18 +307,18 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/extrato',
     component: function ExtratoRouteComponent() {
-      const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Extrato"
-          subtitle="Lançamentos, filtros combinados, quitação em lote e PDF."
-          currentPath="/extrato"
-          icon="extract"
-          emptyTitle="Nenhum lançamento encontrado"
-          emptyDescription="Suas entradas, despesas, transferências e pendências aparecerão aqui em ordem cronológica."
-          emptyActionLabel="Ir para o Painel"
-          onEmptyAction={() => go('/painel')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="card" className="h-28 w-full" />
+              <Skeleton rounded="card" className="h-64 w-full" />
+            </div>
+          }
+        >
+          <ExtractPage />
+        </Suspense>
       );
     },
   });
@@ -294,18 +329,17 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function CarteiraRouteComponent() {
       const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Carteira"
-          subtitle="Contas operacionais, Caixinha de Contas, metas CDI e patrimônio."
-          currentPath="/carteira"
-          icon="wallet"
-          subTabs={WALLET_SUB_TABS}
-          onNavigate={go}
-          emptyTitle="Nenhuma conta cadastrada"
-          emptyDescription="Organize contas operacionais, caixinhas e reserva de emergência com acompanhamento patrimonial."
-          emptyActionLabel="Ver Cartões & Faturas"
-          onEmptyAction={() => go('/carteira/cartoes')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="card" className="h-64 w-full" />
+              <Skeleton rounded="card" className="h-44 w-full" />
+            </div>
+          }
+        >
+          <WalletPage onNavigate={go} />
+        </Suspense>
       );
     },
   });

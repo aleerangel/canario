@@ -8,6 +8,13 @@
       "when": 1798373135700,
       "tag": "0000_cheerful_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798378904977,
+      "tag": "0001_unique_speed_demon",
+      "breakpoints": true
     }
   ]
 }

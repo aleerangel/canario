@@ -1,18 +1,35 @@
 export { cn } from './cn';
 
 export {
+  AlertCircleIcon,
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  BankIcon,
   BellIcon,
+  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CloseIcon,
   CreditCardIcon,
   DashboardIcon,
+  EditIcon,
   ExtractIcon,
+  FilePdfIcon,
+  FilterIcon,
   PlanningIcon,
   PlusIcon,
+  RefundIcon,
+  SearchIcon,
   SettingsIcon,
   SpinnerIcon,
   StoreIcon,
+  TargetIcon,
+  TransferIcon,
+  TrashIcon,
+  TrendingUpIcon,
+  VaultIcon,
   WalletIcon,
   WifiOffIcon,
   type IconProps,
@@ -32,6 +49,47 @@ export {
   parsePastedMoneyToCents,
   type MoneyInputProps,
 } from './money-input';
+
+export {
+  Field,
+  Textarea,
+  TextInput,
+  type FieldProps,
+  type TextareaProps,
+  type TextInputProps,
+  type TextInputType,
+} from './field';
+
+export {
+  SegmentedControl,
+  type SegmentedControlOption,
+  type SegmentedControlProps,
+  type SegmentedControlSize,
+  type SegmentedControlTone,
+} from './segmented-control';
+
+export { MonthPicker, type MonthPickerProps } from './month-picker';
+
+export {
+  ListRow,
+  type ListRowIconTone,
+  type ListRowProps,
+  type ListRowStatus,
+  type ListRowValueTone,
+} from './list-row';
+
+export {
+  ProgressBar,
+  ProgressRing,
+  type ProgressBarProps,
+  type ProgressBarVariant,
+  type ProgressRingProps,
+} from './progress';
+
+export {
+  BatchActionBar,
+  type BatchActionBarProps,
+} from './batch-action-bar';
 
 export {
   Dialog,
