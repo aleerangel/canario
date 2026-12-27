@@ -327,7 +327,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                 variant="secondary"
                 size="sm"
                 onClick={openEditActiveCard}
-                className="rounded-pill"
+                className="rounded-pill min-h-11 lg:min-h-9"
               >
                 Configurar
               </Button>
@@ -336,7 +336,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                 variant="row-action"
                 size="sm"
                 onClick={() => openNewCardTransaction('expense')}
-                className="rounded-pill"
+                className="rounded-pill min-h-11 lg:min-h-9"
               >
                 <PlusIcon size={14} />
                 <span>Compra</span>
@@ -349,7 +349,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
             variant="primary"
             size="sm"
             onClick={openNewCard}
-            className="rounded-pill"
+            className="rounded-pill min-h-11 lg:min-h-9"
           >
             <PlusIcon size={14} />
             <span>Cartão</span>
@@ -554,6 +554,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                     variant="secondary"
                     size="sm"
                     onClick={() => invoiceDetailQuery.refetch()}
+                    className="min-h-11 lg:min-h-9"
                   >
                     Tentar novamente
                   </Button>
@@ -571,6 +572,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                     variant="secondary"
                     size="sm"
                     onClick={() => openNewCardTransaction('expense')}
+                    className="min-h-11 lg:min-h-9"
                   >
                     Nova compra
                   </Button>
