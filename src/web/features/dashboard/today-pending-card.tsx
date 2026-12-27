@@ -11,12 +11,14 @@ import {
   Card,
   CardDivider,
   ChevronDownIcon,
+  CreditCardIcon,
   ListRow,
   RefundIcon,
   cn,
   formatCentsToBRL,
   type ListRowIconTone,
 } from '@web/components/ui';
+import { usePayInvoiceMutation } from '@web/features/cards/use-cards';
 import { useSettleTransactionMutation } from '@web/features/extract/use-transactions';
 import { generateIdempotencyKey, isApiClientError } from '@web/lib/api-client';
 import { formatRelativeDateGroup } from '@web/lib/format';
@@ -31,6 +33,12 @@ function getPendingItemIcon(item: TodayPendingItemDto): {
   icon: React.ReactNode;
   tone: ListRowIconTone;
 } {
+  if (item.itemType === 'invoice') {
+    return {
+      icon: <CreditCardIcon size={17} />,
+      tone: item.isOverdue ? 'danger' : 'neutral',
+    };
+  }
   if (item.kind === 'income') {
     return {
       icon: <ArrowDownLeftIcon size={17} />,
@@ -61,6 +69,7 @@ export function TodayPendingCard({
 }: TodayPendingCardProps) {
   const { showToast } = useToast();
   const settleMutation = useSettleTransactionMutation();
+  const payInvoiceMutation = usePayInvoiceMutation();
   const [collapsed, setCollapsed] = useState(false);
   const [submittingIds, setSubmittingIds] = useState<Set<string>>(() => new Set());
   const submittingRef = useRef<Set<string>>(new Set());
@@ -98,14 +107,27 @@ export function TodayPendingCard({
     }
 
     try {
-      await settleMutation.mutateAsync({
-        id: item.id,
-        input: {
-          paidDate: referenceDate,
-          expectedVersion: item.version,
-        },
-        idempotencyKey: key,
-      });
+      if (item.itemType === 'invoice') {
+        await payInvoiceMutation.mutateAsync({
+          invoiceId: item.invoiceId ?? item.id,
+          input: {
+            paymentType: 'full',
+            accountId: item.accountId ?? undefined,
+            paidDate: referenceDate,
+            expectedVersion: item.version,
+          },
+          idempotencyKey: key,
+        });
+      } else {
+        await settleMutation.mutateAsync({
+          id: item.id,
+          input: {
+            paidDate: referenceDate,
+            expectedVersion: item.version,
+          },
+          idempotencyKey: key,
+        });
+      }
 
       idempotencyKeysRef.current.delete(item.id);
 

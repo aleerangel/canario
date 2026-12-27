@@ -2,6 +2,12 @@ import { hc, type InferResponseType } from 'hono/client';
 import type { AppType } from '@server/app';
 import { sanitizeReturnToPath } from '@domain/auth';
 import type {
+  CreateCreditCardInput,
+  CreateInvoicePaymentInput,
+  ListCardInvoicesQuery,
+  UpdateCreditCardInput,
+} from '@domain/contracts/cards';
+import type {
   CategoriesResponse,
   CategoryResponse,
   CreateCategoryInput,
@@ -259,6 +265,25 @@ export type SettleTransactionResponse = InferResponseType<
 >;
 export type BatchTransactionsResponse = InferResponseType<
   RpcClient['api']['v1']['transactions']['batch']['$post']
+>;
+export type CardsListResponse = InferResponseType<RpcClient['api']['v1']['cards']['$get'], 200>;
+export type CardMutationResponse = InferResponseType<RpcClient['api']['v1']['cards']['$post']>;
+export type UpdateCardResponse = InferResponseType<
+  RpcClient['api']['v1']['cards'][':id']['$patch']
+>;
+export type DeleteCardResponse = InferResponseType<
+  RpcClient['api']['v1']['cards'][':id']['$delete']
+>;
+export type CardInvoicesListResponse = InferResponseType<
+  RpcClient['api']['v1']['cards'][':id']['invoices']['$get'],
+  200
+>;
+export type InvoiceDetailResponse = InferResponseType<
+  RpcClient['api']['v1']['invoices'][':id']['$get'],
+  200
+>;
+export type PayInvoiceResponse = InferResponseType<
+  RpcClient['api']['v1']['invoices'][':id']['payments']['$post']
 >;
 
 export interface MutationRequestOptions {
@@ -546,6 +571,8 @@ export interface FetchTransactionsParams {
   status?: 'all' | 'pending' | 'paid';
   kind?: string;
   accountId?: string;
+  creditCardId?: string;
+  invoiceId?: string;
   categoryId?: string;
   q?: string;
   cursor?: string;
@@ -563,6 +590,8 @@ export async function fetchTransactions(
   if (params.status && params.status !== 'all') query.status = params.status;
   if (params.kind) query.kind = params.kind;
   if (params.accountId) query.accountId = params.accountId;
+  if (params.creditCardId) query.creditCardId = params.creditCardId;
+  if (params.invoiceId) query.invoiceId = params.invoiceId;
   if (params.categoryId) query.categoryId = params.categoryId;
   if (params.q && params.q.trim().length > 0) query.q = params.q.trim();
   if (params.cursor) query.cursor = params.cursor;
@@ -654,4 +683,115 @@ export async function batchTransactions(
     options,
   });
   return (await response.json()) as BatchTransactionsResponse;
+}
+
+// ---- Cartões de Crédito, Faturas e Pagamentos (MOD-004) ----
+
+export async function fetchCards(customFetch?: typeof fetch): Promise<CardsListResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(client.api.v1.cards.$url(), {
+    method: 'GET',
+    customFetch,
+  });
+  return (await response.json()) as CardsListResponse;
+}
+
+export async function createCard(
+  input: CreateCreditCardInput,
+  options?: MutationRequestOptions,
+): Promise<CardMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.cards.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as CardMutationResponse;
+}
+
+export async function updateCard(
+  id: string,
+  input: UpdateCreditCardInput,
+  options?: MutationRequestOptions,
+): Promise<UpdateCardResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.cards[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as UpdateCardResponse;
+}
+
+export async function deleteCard(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteCardResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.cards[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteCardResponse;
+}
+
+export async function fetchCardInvoices(
+  cardId: string,
+  query?: ListCardInvoicesQuery,
+  customFetch?: typeof fetch,
+): Promise<CardInvoicesListResponse> {
+  const client = createRpcClient(customFetch);
+  const queryParams: Record<string, string> = {};
+  if (query?.month) {
+    queryParams.month = query.month;
+  }
+  const response = await rpcJsonRequest(
+    client.api.v1.cards[':id'].invoices.$url({ param: { id: cardId } }),
+    {
+      method: 'GET',
+      query: queryParams,
+      customFetch,
+    },
+  );
+  return (await response.json()) as CardInvoicesListResponse;
+}
+
+export async function fetchInvoiceDetail(
+  invoiceId: string,
+  customFetch?: typeof fetch,
+): Promise<InvoiceDetailResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.invoices[':id'].$url({ param: { id: invoiceId } }),
+    {
+      method: 'GET',
+      customFetch,
+    },
+  );
+  return (await response.json()) as InvoiceDetailResponse;
+}
+
+export async function payInvoice(
+  invoiceId: string,
+  input: CreateInvoicePaymentInput,
+  options?: MutationRequestOptions,
+): Promise<PayInvoiceResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.invoices[':id'].payments.$url({ param: { id: invoiceId } }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as PayInvoiceResponse;
 }

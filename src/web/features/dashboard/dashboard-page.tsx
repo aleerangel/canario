@@ -28,6 +28,11 @@ import {
   type SegmentedControlOption,
 } from '@web/components/ui';
 import { useMeQuery } from '@web/features/auth/use-session';
+import {
+  CardWalletStack,
+  type CardWalletStackItem,
+} from '@web/features/cards/card-wallet-stack';
+import { useCardsQuery } from '@web/features/cards/use-cards';
 import { LiquidityCurveChart } from '@web/features/dashboard/liquidity-curve-chart';
 import { LiquidityDetailSheet } from '@web/features/dashboard/liquidity-detail-sheet';
 import { TodayPendingCard } from '@web/features/dashboard/today-pending-card';
@@ -187,6 +192,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
   const needsSupportData = txSheetOpen || reserveSheetOpen || radarSelecting;
   const accountsQuery = useAccountsQuery({ enabled: needsSupportData });
+  const cardsQuery = useCardsQuery({ enabled: txSheetOpen });
   const categoriesQuery = useCategoriesQuery({ enabled: txSheetOpen });
   const batchMutation = useBatchTransactionsMutation();
   const batchGuard = useSubmissionGuard();
@@ -194,6 +200,10 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const accounts = useMemo(
     () => accountsQuery.data?.accounts ?? [],
     [accountsQuery.data],
+  );
+  const cards = useMemo(
+    () => cardsQuery.data?.cards ?? [],
+    [cardsQuery.data],
   );
   const categories = useMemo(
     () => categoriesQuery.data?.categories ?? [],
@@ -232,9 +242,31 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     );
   }, [data, effectiveScope]);
 
+  const walletStackItems: CardWalletStackItem[] = useMemo(
+    () =>
+      (data?.walletCards ?? []).map((card) => ({
+        cardId: card.cardId,
+        name: card.name,
+        currentInvoiceCents: card.currentInvoiceCents,
+        closingDate: card.closingDate,
+        dueDate: card.dueDate,
+        usedLimitCents:
+          card.usedLimitCents ?? Math.max(0, card.limitCents - card.availableLimitCents),
+        availableLimitCents: card.availableLimitCents,
+        limitCents: card.limitCents,
+        invoiceStatus: card.invoiceStatus,
+        reservedCents: card.reservedCents,
+        coverageStatus: card.coverageStatus,
+      })),
+    [data],
+  );
+
   const radarItems = useMemo(() => data?.radar ?? [], [data]);
   const selectedRadarItems = useMemo(
-    () => radarItems.filter((item) => selectedRadarIds.has(item.id)),
+    () =>
+      radarItems.filter(
+        (item) => item.itemType !== 'invoice' && selectedRadarIds.has(item.id),
+      ),
     [radarItems, selectedRadarIds],
   );
   const selectedRadarTotalCents = useMemo(
@@ -887,7 +919,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                   </button>
                 </div>
 
-                {data.walletCards.length === 0 ? (
+                {walletStackItems.length === 0 ? (
                   <Card>
                     <CardContent className="py-5 flex items-center gap-3">
                       <span
@@ -907,27 +939,10 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                     </CardContent>
                   </Card>
                 ) : (
-                  <div className="space-y-2">
-                    {data.walletCards.map((card) => (
-                      <Card key={card.cardId}>
-                        <CardContent className="py-3.5">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="text-sm font-bold text-text-primary truncate">
-                                {card.name}
-                              </p>
-                              <p className="text-xs text-text-secondary tabular-nums mt-0.5">
-                                Vence {formatIsoDateShort(card.dueDate)}
-                              </p>
-                            </div>
-                            <strong className="money-value text-base font-extrabold text-text-primary">
-                              {formatCentsToBRL(card.currentInvoiceCents)}
-                            </strong>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
+                  <CardWalletStack
+                    cards={walletStackItems}
+                    ariaLabel="Cartões ordenados por próximo vencimento"
+                  />
                 )}
               </section>
 
@@ -970,7 +985,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 ) : (
                   <div>
                     {radarItems.map((item) => {
-                      const isChecked = selectedRadarIds.has(item.id);
+                      const isInvoiceItem = item.itemType === 'invoice';
+                      const isChecked = !isInvoiceItem && selectedRadarIds.has(item.id);
                       const status = item.isOverdue
                         ? 'overdue'
                         : item.coverageStatus === 'reserved'
@@ -980,9 +996,11 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                       return (
                         <ListRow
                           key={item.id}
+                          icon={isInvoiceItem ? <CreditCardIcon size={17} /> : undefined}
+                          iconTone={isInvoiceItem ? (item.isOverdue ? 'danger' : 'neutral') : undefined}
                           status={status}
                           leadingSlot={
-                            radarSelecting ? (
+                            radarSelecting && !isInvoiceItem ? (
                               <Checkbox
                                 checked={isChecked}
                                 onCheckedChange={() => handleToggleRadarItem(item.id)}
@@ -1002,11 +1020,15 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                                 {formatRelativeDateGroup(item.dueDate, data.referenceDate)}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span>{item.accountName ?? 'Sem conta'}</span>
+                              <span>{item.accountName ?? (isInvoiceItem ? 'Fatura' : 'Sem conta')}</span>
                             </>
                           }
                           value={formatCentsToBRL(item.amountCents)}
                           onClick={() => {
+                            if (isInvoiceItem) {
+                              onNavigate?.('/carteira/cartoes');
+                              return;
+                            }
                             if (radarSelecting) {
                               handleToggleRadarItem(item.id);
                             } else {
@@ -1014,7 +1036,11 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                             }
                           }}
                           actionLabel={
-                            radarSelecting ? 'Alternar seleção' : 'Abrir lançamento'
+                            isInvoiceItem
+                              ? 'Abrir fatura em Cartões'
+                              : radarSelecting
+                                ? 'Alternar seleção'
+                                : 'Abrir lançamento'
                           }
                         />
                       );
@@ -1065,6 +1091,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         }}
         transaction={editingTx}
         accounts={accounts}
+        cards={cards}
         categories={categories}
         commercialEnabled={commercialEnabled}
         onRequestReserve={handleRequestReserve}

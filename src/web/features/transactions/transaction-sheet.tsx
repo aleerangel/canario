@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { CreditCardSummaryDto } from '@domain/contracts/cards';
 import type { CategoryDto } from '@domain/contracts/categories';
 import type { TransactionDto } from '@domain/contracts/transactions';
 import type { AccountSummaryDto } from '@domain/contracts/wallet';
 import { getTodayInSaoPaulo } from '@domain/date';
+import { splitInstallmentsCents } from '@domain/ledger';
 import {
   Button,
   Dialog,
@@ -30,13 +32,17 @@ import { useToast } from '@web/lib/toast-context';
 import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 
 export type TransactionFormKind = 'expense' | 'income' | 'refund' | 'transfer';
+export type TransactionPaymentMethod = 'account' | 'card';
 
 export interface TransactionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialKind?: TransactionFormKind;
+  initialPaymentMethod?: TransactionPaymentMethod;
+  initialCardId?: string | null;
   transaction?: TransactionDto | null;
   accounts: readonly AccountSummaryDto[];
+  cards?: readonly CreditCardSummaryDto[];
   categories: readonly CategoryDto[];
   commercialEnabled: boolean;
   onRequestReserve?: (tx: TransactionDto) => void;
@@ -50,14 +56,23 @@ const KIND_OPTIONS: readonly SegmentedControlOption<TransactionFormKind>[] = [
   { value: 'transfer', label: 'Transf.' },
 ];
 
+const PAYMENT_METHOD_OPTIONS: readonly SegmentedControlOption<TransactionPaymentMethod>[] = [
+  { value: 'account', label: 'Conta' },
+  { value: 'card', label: 'Cartão' },
+];
+
 const INSTALLMENT_OPTIONS = [
   { value: '1', label: 'À vista (1x)' },
   { value: '2', label: '2x' },
   { value: '3', label: '3x' },
   { value: '4', label: '4x' },
+  { value: '5', label: '5x' },
   { value: '6', label: '6x' },
+  { value: '8', label: '8x' },
   { value: '10', label: '10x' },
   { value: '12', label: '12x' },
+  { value: '18', label: '18x' },
+  { value: '24', label: '24x' },
 ];
 
 const NONE_CATEGORY_VALUE = '__none__';
@@ -66,8 +81,11 @@ export function TransactionSheet({
   open,
   onOpenChange,
   initialKind = 'expense',
+  initialPaymentMethod = 'account',
+  initialCardId = null,
   transaction = null,
   accounts,
+  cards = [],
   categories,
   commercialEnabled,
   onRequestReserve,
@@ -81,6 +99,7 @@ export function TransactionSheet({
   const createTransfer = useCreateTransferMutation();
 
   const isEditing = Boolean(transaction);
+  const isCardEditing = Boolean(transaction?.creditCardId);
   const isTransferEditing =
     transaction?.kind === 'transfer' ||
     transaction?.kind === 'balance_adjustment' ||
@@ -91,14 +110,22 @@ export function TransactionSheet({
     [accounts],
   );
 
+  const activeCards = useMemo(
+    () => cards.filter((card) => card.archivedAt === null),
+    [cards],
+  );
+
   const submitGuard = useSubmissionGuard();
   const settleGuard = useSubmissionGuard();
   const deleteGuard = useSubmissionGuard();
 
   const [kind, setKind] = useState<TransactionFormKind>(initialKind);
+  const [paymentMethod, setPaymentMethod] =
+    useState<TransactionPaymentMethod>(initialPaymentMethod);
   const [amountCents, setAmountCents] = useState(0);
   const [description, setDescription] = useState('');
   const [accountId, setAccountId] = useState('');
+  const [creditCardId, setCreditCardId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
   const [categoryId, setCategoryId] = useState(NONE_CATEGORY_VALUE);
   const [scope, setScope] = useState<'personal' | 'business'>('personal');
@@ -135,9 +162,11 @@ export function TransactionSheet({
           : 'expense';
 
       setKind(normalizedKind);
+      setPaymentMethod(transaction.creditCardId ? 'card' : 'account');
       setAmountCents(transaction.amountCents);
       setDescription(transaction.description);
       setAccountId(transaction.accountId ?? activeAccounts[0]?.id ?? '');
+      setCreditCardId(transaction.creditCardId ?? activeCards[0]?.id ?? '');
       setDestinationAccountId(activeAccounts[1]?.id ?? activeAccounts[0]?.id ?? '');
       setCategoryId(transaction.categoryId ?? NONE_CATEGORY_VALUE);
       setScope(transaction.scope);
@@ -149,7 +178,16 @@ export function TransactionSheet({
       return;
     }
 
+    const canUseCard =
+      (initialKind === 'expense' || initialKind === 'refund') &&
+      activeCards.length > 0;
+    const resolvedMethod: TransactionPaymentMethod =
+      canUseCard && (initialPaymentMethod === 'card' || Boolean(initialCardId))
+        ? 'card'
+        : 'account';
+
     setKind(initialKind);
+    setPaymentMethod(resolvedMethod);
     setAmountCents(0);
     setDescription('');
     const defaultSource =
@@ -159,15 +197,31 @@ export function TransactionSheet({
     const defaultDest =
       activeAccounts.find((a) => a.id !== defaultSource)?.id ?? defaultSource;
     setAccountId(defaultSource);
+    setCreditCardId(
+      (initialCardId && activeCards.some((c) => c.id === initialCardId)
+        ? initialCardId
+        : activeCards[0]?.id) ?? '',
+    );
     setDestinationAccountId(defaultDest);
     setCategoryId(NONE_CATEGORY_VALUE);
     setScope('personal');
     setDate(getTodayInSaoPaulo());
-    setStatus('paid');
+    setStatus(resolvedMethod === 'card' ? 'pending' : 'paid');
     setInstallmentTotal('1');
     setNotes('');
     setShowNotes(false);
-  }, [open, transaction, initialKind, activeAccounts]);
+  }, [
+    open,
+    transaction,
+    initialKind,
+    initialPaymentMethod,
+    initialCardId,
+    activeAccounts,
+    activeCards,
+    submitGuard,
+    settleGuard,
+    deleteGuard,
+  ]);
 
   const compatibleCategories = useMemo(() => {
     const active = categories.filter((c) => c.archivedAt === null);
@@ -205,6 +259,42 @@ export function TransactionSheet({
     [compatibleCategories],
   );
 
+  const cardOptions = useMemo(
+    () =>
+      activeCards.map((card) => ({
+        value: card.id,
+        label: card.name,
+      })),
+    [activeCards],
+  );
+
+  const canChooseCard =
+    !isEditing &&
+    (kind === 'expense' || kind === 'refund') &&
+    activeCards.length > 0;
+  const isCardFlow = isCardEditing || (canChooseCard && paymentMethod === 'card');
+
+  const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
+  const installmentPreview = useMemo(() => {
+    if (
+      isEditing ||
+      kind !== 'expense' ||
+      parsedInstallments <= 1 ||
+      amountCents < parsedInstallments
+    ) {
+      return null;
+    }
+    const parts = splitInstallmentsCents(amountCents, parsedInstallments);
+    const first = parts[0] ?? 0;
+    const rest = parts[1] ?? first;
+    return {
+      count: parsedInstallments,
+      firstCents: first,
+      restCents: rest,
+      hasRemainder: first !== rest,
+    };
+  }, [isEditing, kind, parsedInstallments, amountCents]);
+
   const isSubmitting =
     createTransaction.isPending ||
     updateTransaction.isPending ||
@@ -225,7 +315,11 @@ export function TransactionSheet({
     if (kind !== 'transfer' && description.trim().length === 0) {
       nextErrors.description = 'Informe uma descrição para o lançamento.';
     }
-    if (!accountId) {
+    if (isCardFlow) {
+      if (!isCardEditing && !creditCardId) {
+        nextErrors.creditCardId = 'Selecione um cartão de crédito.';
+      }
+    } else if (!accountId) {
       nextErrors.accountId = 'Selecione uma conta.';
     }
     if (kind === 'transfer') {
@@ -271,7 +365,7 @@ export function TransactionSheet({
               scope,
               dueDate: transaction.status === 'pending' ? date : undefined,
               paidDate: transaction.status === 'paid' ? date : undefined,
-              accountId,
+              ...(isCardEditing ? {} : { accountId }),
               categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
               notes: showNotes && notes.trim() ? notes.trim() : null,
               expectedVersion: transaction.version,
@@ -282,8 +376,35 @@ export function TransactionSheet({
             message: `Lançamento "${description.trim()}" atualizado.`,
             variant: 'positive',
           });
+        } else if (isCardFlow) {
+          const effectiveInstallments = kind === 'refund' ? 1 : parsedInstallments;
+          await createTransaction.mutateAsync({
+            input: {
+              kind: kind === 'refund' ? 'refund' : 'expense',
+              scope,
+              status: 'pending',
+              amountCents,
+              description: description.trim(),
+              notes: showNotes && notes.trim() ? notes.trim() : null,
+              dueDate: date,
+              creditCardId,
+              categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
+              installmentTotal: effectiveInstallments,
+            },
+            idempotencyKey,
+          });
+          const cardName =
+            activeCards.find((card) => card.id === creditCardId)?.name ?? 'cartão';
+          showToast({
+            message:
+              kind === 'refund'
+                ? `Estorno de ${formatCentsToBRL(amountCents)} lançado no ${cardName}.`
+                : effectiveInstallments > 1
+                  ? `Compra de ${formatCentsToBRL(amountCents)} (${effectiveInstallments}x) lançada no ${cardName}.`
+                  : `Compra de ${formatCentsToBRL(amountCents)} lançada no ${cardName}.`,
+            variant: 'positive',
+          });
         } else {
-          const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
           const effectiveStatus = parsedInstallments > 1 ? 'pending' : status;
           await createTransaction.mutateAsync({
             input: {
@@ -442,6 +563,36 @@ export function TransactionSheet({
               value={kind}
               onValueChange={(nextKind) => {
                 setKind(nextKind);
+                if (nextKind === 'income' || nextKind === 'transfer') {
+                  setPaymentMethod('account');
+                }
+                if (nextKind === 'refund') {
+                  setInstallmentTotal('1');
+                }
+                setFieldErrors({});
+                setFormError(null);
+              }}
+              size="sm"
+              fullWidth
+              className="mb-3"
+            />
+          ) : null}
+
+          {canChooseCard ? (
+            <SegmentedControl
+              label="Meio de pagamento"
+              options={PAYMENT_METHOD_OPTIONS}
+              value={paymentMethod}
+              onValueChange={(nextMethod) => {
+                setPaymentMethod(nextMethod);
+                if (nextMethod === 'card') {
+                  setStatus('pending');
+                  if (!creditCardId && activeCards[0]) {
+                    setCreditCardId(activeCards[0].id);
+                  }
+                } else {
+                  setInstallmentTotal('1');
+                }
                 setFieldErrors({});
                 setFormError(null);
               }}
@@ -453,7 +604,17 @@ export function TransactionSheet({
 
           {kind === 'refund' && !isEditing ? (
             <div className="rounded-control bg-semantic-info-soft px-3 py-2.5 text-xs text-semantic-info mb-4">
-              Estorno soma no saldo da conta e <strong>abate a categoria de despesa</strong> sem inflar suas entradas.
+              {isCardFlow ? (
+                <>
+                  Estorno no cartão entra como crédito na fatura,{' '}
+                  <strong>abatendo o total a pagar e o limite usado</strong>.
+                </>
+              ) : (
+                <>
+                  Estorno soma no saldo da conta e{' '}
+                  <strong>abate a categoria de despesa</strong> sem inflar suas entradas.
+                </>
+              )}
             </div>
           ) : null}
 
@@ -507,17 +668,31 @@ export function TransactionSheet({
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                label={kind === 'transfer' ? 'Conta de origem' : 'Conta'}
-                value={accountId}
-                onValueChange={setAccountId}
-                options={accountOptions}
-                placeholder={
-                  accountOptions.length === 0 ? 'Cadastre uma conta' : 'Selecionar conta'
-                }
-                error={fieldErrors.accountId || undefined}
-                disabled={isSubmitting || isTransferEditing || accountOptions.length === 0}
-              />
+              {isCardFlow ? (
+                <Select
+                  label="Cartão de crédito"
+                  value={creditCardId}
+                  onValueChange={setCreditCardId}
+                  options={cardOptions}
+                  placeholder={
+                    cardOptions.length === 0 ? 'Cadastre um cartão' : 'Selecionar cartão'
+                  }
+                  error={fieldErrors.creditCardId || undefined}
+                  disabled={isSubmitting || isCardEditing || cardOptions.length === 0}
+                />
+              ) : (
+                <Select
+                  label={kind === 'transfer' ? 'Conta de origem' : 'Conta'}
+                  value={accountId}
+                  onValueChange={setAccountId}
+                  options={accountOptions}
+                  placeholder={
+                    accountOptions.length === 0 ? 'Cadastre uma conta' : 'Selecionar conta'
+                  }
+                  error={fieldErrors.accountId || undefined}
+                  disabled={isSubmitting || isTransferEditing || accountOptions.length === 0}
+                />
+              )}
 
               {kind === 'transfer' && !isEditing ? (
                 <Select
@@ -556,7 +731,7 @@ export function TransactionSheet({
               ) : null}
 
               <TextInput
-                label="Data"
+                label={isCardFlow ? 'Data da compra' : 'Data'}
                 type="date"
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
@@ -565,32 +740,63 @@ export function TransactionSheet({
             </div>
 
             {kind !== 'transfer' && !isEditing ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Select
-                  label="Status"
-                  value={status}
-                  onValueChange={(value) => {
-                    const nextStatus = value as 'paid' | 'pending';
-                    setStatus(nextStatus);
-                    if (nextStatus === 'paid') {
-                      setInstallmentTotal('1');
-                    }
-                  }}
-                  options={[
-                    { value: 'paid', label: 'Consolidado (pago/recebido)' },
-                    { value: 'pending', label: 'Pendente' },
-                  ]}
-                  disabled={isSubmitting}
-                />
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {!isCardFlow ? (
+                    <Select
+                      label="Status"
+                      value={status}
+                      onValueChange={(value) => {
+                        const nextStatus = value as 'paid' | 'pending';
+                        setStatus(nextStatus);
+                        if (nextStatus === 'paid') {
+                          setInstallmentTotal('1');
+                        }
+                      }}
+                      options={[
+                        { value: 'paid', label: 'Consolidado (pago/recebido)' },
+                        { value: 'pending', label: 'Pendente' },
+                      ]}
+                      disabled={isSubmitting}
+                    />
+                  ) : null}
 
-                {kind === 'expense' && status === 'pending' ? (
-                  <Select
-                    label="Parcelas"
-                    value={installmentTotal}
-                    onValueChange={setInstallmentTotal}
-                    options={INSTALLMENT_OPTIONS}
-                    disabled={isSubmitting}
-                  />
+                  {kind === 'expense' && (isCardFlow || status === 'pending') ? (
+                    <Select
+                      label="Parcelas"
+                      value={installmentTotal}
+                      onValueChange={setInstallmentTotal}
+                      options={INSTALLMENT_OPTIONS}
+                      disabled={isSubmitting}
+                    />
+                  ) : null}
+                </div>
+
+                {installmentPreview ? (
+                  <div
+                    role="status"
+                    className="rounded-control bg-surface-subtle border border-border-hairline px-3 py-2 text-xs text-text-secondary tabular-nums"
+                  >
+                    {installmentPreview.hasRemainder ? (
+                      <>
+                        1ª parcela:{' '}
+                        <strong className="money-value text-text-primary">
+                          {formatCentsToBRL(installmentPreview.firstCents)}
+                        </strong>{' '}
+                        · demais {installmentPreview.count - 1}x de{' '}
+                        <strong className="money-value text-text-primary">
+                          {formatCentsToBRL(installmentPreview.restCents)}
+                        </strong>
+                      </>
+                    ) : (
+                      <>
+                        {installmentPreview.count}x de{' '}
+                        <strong className="money-value text-text-primary">
+                          {formatCentsToBRL(installmentPreview.firstCents)}
+                        </strong>
+                      </>
+                    )}
+                  </div>
                 ) : null}
               </div>
             ) : null}
@@ -624,8 +830,8 @@ export function TransactionSheet({
               </div>
             ) : null}
 
-            {/* Ações contextuais quando editando pendência */}
-            {isEditing && transaction && transaction.status === 'pending' ? (
+            {/* Ações contextuais quando editando pendência de conta */}
+            {isEditing && transaction && transaction.status === 'pending' && !isCardEditing ? (
               <div className="rounded-control bg-surface-subtle border border-border-hairline p-3 space-y-2.5">
                 <div>
                   <p className="text-xs font-bold text-text-primary">Pendência em aberto</p>

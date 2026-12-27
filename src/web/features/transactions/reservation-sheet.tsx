@@ -17,7 +17,8 @@ import { useToast } from '@web/lib/toast-context';
 import { useSubmissionGuard } from '@web/lib/use-submission-guard';
 
 export interface ReservationTarget {
-  transactionId: string;
+  transactionId?: string;
+  invoiceId?: string;
   description: string;
   amountCents: number;
   currentReservedCents: number;
@@ -30,6 +31,7 @@ export interface ReservationSheetProps {
   onOpenChange: (open: boolean) => void;
   target: ReservationTarget | null;
   billsPocket: AccountSummaryDto | null;
+  onNavigateToBillsPocket?: () => void;
   onSuccess?: () => void;
 }
 
@@ -38,6 +40,7 @@ export function ReservationSheet({
   onOpenChange,
   target,
   billsPocket,
+  onNavigateToBillsPocket,
   onSuccess,
 }: ReservationSheetProps) {
   const { showToast } = useToast();
@@ -48,6 +51,7 @@ export function ReservationSheet({
 
   const [valueCents, setValueCents] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [insufficientFreeBalance, setInsufficientFreeBalance] = useState(false);
 
   useEffect(() => {
     submitGuard.resetIdempotencyKey();
@@ -58,6 +62,7 @@ export function ReservationSheet({
           : target.amountCents;
       setValueCents(initial);
       setErrorMessage(null);
+      setInsufficientFreeBalance(false);
     }
   }, [open, target, submitGuard]);
 
@@ -98,8 +103,9 @@ export function ReservationSheet({
 
     if (valueCents > target.amountCents) {
       setErrorMessage(
-        `O valor reservado não pode ultrapassar o valor da conta (${formatCentsToBRL(target.amountCents)}).`,
+        `O valor reservado não pode ultrapassar o valor ${target.invoiceId ? 'da fatura' : 'da conta'} (${formatCentsToBRL(target.amountCents)}).`,
       );
+      setInsufficientFreeBalance(false);
       return;
     }
 
@@ -107,10 +113,12 @@ export function ReservationSheet({
       setErrorMessage(
         `Saldo livre insuficiente na Caixinha de Contas (livre: ${formatCentsToBRL(pocketFreeCents)}). Reduza o valor ou desreserve outra pendência.`,
       );
+      setInsufficientFreeBalance(true);
       return;
     }
 
     setErrorMessage(null);
+    setInsufficientFreeBalance(false);
 
     await submitGuard.runExclusive(async (idempotencyKey) => {
       try {
@@ -143,11 +151,17 @@ export function ReservationSheet({
           });
         } else {
           await createReservation.mutateAsync({
-            input: {
-              billsPocketAccountId: billsPocket.id,
-              transactionId: target.transactionId,
-              reservedAmountCents: valueCents,
-            },
+            input: target.invoiceId
+              ? {
+                  billsPocketAccountId: billsPocket.id,
+                  invoiceId: target.invoiceId,
+                  reservedAmountCents: valueCents,
+                }
+              : {
+                  billsPocketAccountId: billsPocket.id,
+                  transactionId: target.transactionId,
+                  reservedAmountCents: valueCents,
+                },
             idempotencyKey,
           });
           showToast({
@@ -161,8 +175,10 @@ export function ReservationSheet({
       } catch (error) {
         if (isApiClientError(error)) {
           setErrorMessage(error.message);
+          setInsufficientFreeBalance(error.code === 'POCKET_INSUFFICIENT_FREE_BALANCE');
         } else {
           setErrorMessage('Não foi possível atualizar a reserva. Nenhum saldo foi alterado.');
+          setInsufficientFreeBalance(false);
         }
         throw error;
       }
@@ -202,16 +218,37 @@ export function ReservationSheet({
         )}
 
         <MoneyInput
-          label="Valor reservado para esta conta"
+          label={
+            target.invoiceId
+              ? 'Valor reservado para esta fatura'
+              : 'Valor reservado para esta conta'
+          }
           valueCents={valueCents}
           onValueChange={(next) => {
             setValueCents(next);
             setErrorMessage(null);
+            setInsufficientFreeBalance(false);
           }}
           error={errorMessage ?? undefined}
           disabled={isSubmitting || !billsPocket}
           className="mb-3"
         />
+
+        {insufficientFreeBalance && onNavigateToBillsPocket ? (
+          <div className="mb-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onNavigateToBillsPocket();
+              }}
+            >
+              Gerenciar reservas na Caixinha de Contas
+            </Button>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap gap-2 mb-5">
           <Button
