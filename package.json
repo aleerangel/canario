@@ -31,6 +31,8 @@
     "arctic": "^3.7.0",
     "drizzle-orm": "^0.44.0",
     "hono": "^4.7.10",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "pg": "^8.15.6",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

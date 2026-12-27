@@ -1,11 +1,33 @@
-import { hc } from 'hono/client';
+import { hc, type InferResponseType } from 'hono/client';
 import type { AppType } from '@server/app';
 import { sanitizeReturnToPath } from '@domain/auth';
+import type {
+  CategoriesResponse,
+  CategoryResponse,
+  CreateCategoryInput,
+} from '@domain/contracts/categories';
 import {
   meResponseSchema,
   type MeResponse,
   type UpdatePreferencesInput,
 } from '@domain/contracts/me';
+import type {
+  BatchTransactionsInput,
+  CreateTransactionInput,
+  DeleteTransactionQuery,
+  SettleTransactionInput,
+  UpdateTransactionInput,
+} from '@domain/contracts/transactions';
+import type {
+  CreateAccountInput,
+  CreateReservationInput,
+  CreateTransferInput,
+  ReconcileAccountInput,
+  RecordYieldInput,
+  ReservationMutationResponse,
+  UpdateAccountInput,
+  UpdateReservationInput,
+} from '@domain/contracts/wallet';
 import {
   errorEnvelopeSchema,
   type ErrorCode,
@@ -194,4 +216,409 @@ export async function logoutSession(customFetch?: typeof fetch): Promise<void> {
 export function getGoogleLoginUrl(returnTo?: string | null): string {
   const safePath = sanitizeReturnToPath(returnTo, '/painel');
   return `/api/v1/auth/google?returnTo=${encodeURIComponent(safePath)}`;
+}
+
+// ============================================================================
+// Tipos inferidos via Hono RPC (AppType) — zero import runtime de src/server/**
+// ============================================================================
+
+type RpcClient = ReturnType<typeof createRpcClient>;
+
+export type WalletOverviewResponse = InferResponseType<RpcClient['api']['v1']['wallet']['$get'], 200>;
+export type AccountsListResponse = InferResponseType<RpcClient['api']['v1']['accounts']['$get'], 200>;
+export type AccountMutationResponse = InferResponseType<RpcClient['api']['v1']['accounts']['$post']>;
+export type ReconcileAccountResponse = InferResponseType<
+  RpcClient['api']['v1']['accounts'][':id']['reconcile']['$post']
+>;
+export type RecordYieldResponse = InferResponseType<
+  RpcClient['api']['v1']['accounts'][':id']['yield']['$post']
+>;
+export type TransferMutationResponse = InferResponseType<
+  RpcClient['api']['v1']['transfers']['$post']
+>;
+export type TransactionsListResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions']['$get'],
+  200
+>;
+export type CreateTransactionResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions']['$post']
+>;
+export type UpdateTransactionResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions'][':id']['$patch']
+>;
+export type DeleteTransactionResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions'][':id']['$delete']
+>;
+export type SettleTransactionResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions'][':id']['settle']['$post']
+>;
+export type BatchTransactionsResponse = InferResponseType<
+  RpcClient['api']['v1']['transactions']['batch']['$post']
+>;
+
+export interface MutationRequestOptions {
+  idempotencyKey?: string;
+  fetch?: typeof fetch;
+}
+
+async function rpcJsonRequest(
+  url: URL,
+  init: {
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    query?: Record<string, string>;
+    json?: unknown;
+    options?: MutationRequestOptions;
+    customFetch?: typeof fetch;
+  },
+): Promise<Response> {
+  const target = new URL(url.toString());
+  if (init.query) {
+    for (const [key, value] of Object.entries(init.query)) {
+      target.searchParams.set(key, value);
+    }
+  }
+
+  const headers: Record<string, string> = {};
+  if (init.method !== 'GET') {
+    headers['Idempotency-Key'] = init.options?.idempotencyKey ?? generateIdempotencyKey();
+  }
+  if (init.json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const fetchImpl = init.options?.fetch ?? init.customFetch ?? globalThis.fetch;
+  const response = await fetchImpl(target.toString(), {
+    method: init.method,
+    credentials: 'include',
+    headers,
+    body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  return response;
+}
+
+// ---- Categorias ----
+
+export async function fetchCategories(
+  query?: {
+    scope?: 'all' | 'personal' | 'business';
+    type?: 'all' | 'income' | 'expense' | 'both';
+    includeArchived?: boolean;
+  },
+  customFetch?: typeof fetch,
+): Promise<CategoriesResponse> {
+  const client = createRpcClient(customFetch);
+  const queryParams: Record<string, string> = {};
+  if (query?.scope) queryParams.scope = query.scope;
+  if (query?.type) queryParams.type = query.type;
+  if (query?.includeArchived !== undefined) {
+    queryParams.includeArchived = query.includeArchived ? 'true' : 'false';
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.categories.$url(), {
+    method: 'GET',
+    query: queryParams,
+    customFetch,
+  });
+  return (await response.json()) as CategoriesResponse;
+}
+
+export async function createCategory(
+  input: CreateCategoryInput,
+  options?: MutationRequestOptions,
+): Promise<CategoryResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.categories.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as CategoryResponse;
+}
+
+// ---- Carteira, Contas, Caixinhas, Reservas e Transferências (MOD-003) ----
+
+export async function fetchWalletOverview(
+  evolutionMonths: 6 | 12 = 6,
+  customFetch?: typeof fetch,
+): Promise<WalletOverviewResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(client.api.v1.wallet.$url(), {
+    method: 'GET',
+    query: { evolutionMonths: String(evolutionMonths) },
+    customFetch,
+  });
+  return (await response.json()) as WalletOverviewResponse;
+}
+
+export async function fetchAccounts(customFetch?: typeof fetch): Promise<AccountsListResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await client.api.v1.accounts.$get();
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return (await response.json()) as AccountsListResponse;
+}
+
+export async function createAccount(
+  input: CreateAccountInput,
+  options?: MutationRequestOptions,
+): Promise<AccountMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.accounts.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as AccountMutationResponse;
+}
+
+export async function updateAccount(
+  id: string,
+  input: UpdateAccountInput,
+  options?: MutationRequestOptions,
+): Promise<AccountMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.accounts[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as AccountMutationResponse;
+}
+
+export async function deleteAccount(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<{ deleted?: boolean; archived?: boolean }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.accounts[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as { deleted?: boolean; archived?: boolean };
+}
+
+export async function reconcileAccount(
+  id: string,
+  input: ReconcileAccountInput,
+  options?: MutationRequestOptions,
+): Promise<ReconcileAccountResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.accounts[':id'].reconcile.$url({ param: { id } }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as ReconcileAccountResponse;
+}
+
+export async function recordAccountYield(
+  id: string,
+  input: RecordYieldInput,
+  options?: MutationRequestOptions,
+): Promise<RecordYieldResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.accounts[':id'].yield.$url({ param: { id } }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as RecordYieldResponse;
+}
+
+export async function createTransfer(
+  input: CreateTransferInput,
+  options?: MutationRequestOptions,
+): Promise<TransferMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.transfers.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as TransferMutationResponse;
+}
+
+export async function createReservation(
+  input: CreateReservationInput,
+  options?: MutationRequestOptions,
+): Promise<ReservationMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.reservations.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as ReservationMutationResponse;
+}
+
+export async function updateReservation(
+  id: string,
+  input: UpdateReservationInput,
+  options?: MutationRequestOptions,
+): Promise<ReservationMutationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.reservations[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as ReservationMutationResponse;
+}
+
+export async function deleteReservation(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<{ deleted: true; pocketFreeBalanceCents?: number }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.reservations[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as { deleted: true; pocketFreeBalanceCents?: number };
+}
+
+// ---- Extrato e Lançamentos (MOD-002) ----
+
+export interface FetchTransactionsParams {
+  month?: string;
+  scope?: 'all' | 'personal' | 'business';
+  status?: 'all' | 'pending' | 'paid';
+  kind?: string;
+  accountId?: string;
+  categoryId?: string;
+  q?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export async function fetchTransactions(
+  params: FetchTransactionsParams = {},
+  customFetch?: typeof fetch,
+): Promise<TransactionsListResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.month) query.month = params.month;
+  if (params.scope && params.scope !== 'all') query.scope = params.scope;
+  if (params.status && params.status !== 'all') query.status = params.status;
+  if (params.kind) query.kind = params.kind;
+  if (params.accountId) query.accountId = params.accountId;
+  if (params.categoryId) query.categoryId = params.categoryId;
+  if (params.q && params.q.trim().length > 0) query.q = params.q.trim();
+  if (params.cursor) query.cursor = params.cursor;
+  if (params.limit !== undefined) query.limit = String(params.limit);
+
+  const response = await rpcJsonRequest(client.api.v1.transactions.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as TransactionsListResponse;
+}
+
+export async function createTransaction(
+  input: CreateTransactionInput,
+  options?: MutationRequestOptions,
+): Promise<CreateTransactionResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.transactions.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as CreateTransactionResponse;
+}
+
+export async function updateTransaction(
+  id: string,
+  input: UpdateTransactionInput,
+  options?: MutationRequestOptions,
+): Promise<UpdateTransactionResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.transactions[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as UpdateTransactionResponse;
+}
+
+export async function deleteTransaction(
+  id: string,
+  query: DeleteTransactionQuery,
+  options?: MutationRequestOptions,
+): Promise<DeleteTransactionResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.transactions[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: {
+        scope: query.scope,
+        expectedVersion: String(query.expectedVersion),
+      },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteTransactionResponse;
+}
+
+export async function settleTransaction(
+  id: string,
+  input: SettleTransactionInput,
+  options?: MutationRequestOptions,
+): Promise<SettleTransactionResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.transactions[':id'].settle.$url({ param: { id } }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as SettleTransactionResponse;
+}
+
+export async function batchTransactions(
+  input: BatchTransactionsInput,
+  options?: MutationRequestOptions,
+): Promise<BatchTransactionsResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.transactions.batch.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as BatchTransactionsResponse;
 }

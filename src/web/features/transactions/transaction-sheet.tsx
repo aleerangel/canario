@@ -1,0 +1,740 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { CategoryDto } from '@domain/contracts/categories';
+import type { TransactionDto } from '@domain/contracts/transactions';
+import type { AccountSummaryDto } from '@domain/contracts/wallet';
+import { getTodayInSaoPaulo } from '@domain/date';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  MoneyInput,
+  SegmentedControl,
+  Select,
+  Sheet,
+  SheetContent,
+  TextInput,
+  Textarea,
+  TrashIcon,
+  formatCentsToBRL,
+  type SegmentedControlOption,
+} from '@web/components/ui';
+import {
+  useCreateTransactionMutation,
+  useDeleteTransactionMutation,
+  useSettleTransactionMutation,
+  useUpdateTransactionMutation,
+} from '@web/features/extract/use-transactions';
+import { useCreateTransferMutation } from '@web/features/wallet/use-wallet';
+import { isApiClientError } from '@web/lib/api-client';
+import { useToast } from '@web/lib/toast-context';
+
+export type TransactionFormKind = 'expense' | 'income' | 'refund' | 'transfer';
+
+export interface TransactionSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initialKind?: TransactionFormKind;
+  transaction?: TransactionDto | null;
+  accounts: readonly AccountSummaryDto[];
+  categories: readonly CategoryDto[];
+  commercialEnabled: boolean;
+  onRequestReserve?: (tx: TransactionDto) => void;
+  onSuccess?: () => void;
+}
+
+const KIND_OPTIONS: readonly SegmentedControlOption<TransactionFormKind>[] = [
+  { value: 'expense', label: 'Despesa' },
+  { value: 'income', label: 'Entrada' },
+  { value: 'refund', label: 'Estorno' },
+  { value: 'transfer', label: 'Transf.' },
+];
+
+const INSTALLMENT_OPTIONS = [
+  { value: '1', label: 'À vista (1x)' },
+  { value: '2', label: '2x' },
+  { value: '3', label: '3x' },
+  { value: '4', label: '4x' },
+  { value: '6', label: '6x' },
+  { value: '10', label: '10x' },
+  { value: '12', label: '12x' },
+];
+
+const NONE_CATEGORY_VALUE = '__none__';
+
+export function TransactionSheet({
+  open,
+  onOpenChange,
+  initialKind = 'expense',
+  transaction = null,
+  accounts,
+  categories,
+  commercialEnabled,
+  onRequestReserve,
+  onSuccess,
+}: TransactionSheetProps) {
+  const { showToast } = useToast();
+  const createTransaction = useCreateTransactionMutation();
+  const updateTransaction = useUpdateTransactionMutation();
+  const deleteTransaction = useDeleteTransactionMutation();
+  const settleTransaction = useSettleTransactionMutation();
+  const createTransfer = useCreateTransferMutation();
+
+  const isEditing = Boolean(transaction);
+  const isTransferEditing =
+    transaction?.kind === 'transfer' ||
+    transaction?.kind === 'balance_adjustment' ||
+    transaction?.kind === 'yield';
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((account) => account.archivedAt === null),
+    [accounts],
+  );
+
+  const [kind, setKind] = useState<TransactionFormKind>(initialKind);
+  const [amountCents, setAmountCents] = useState(0);
+  const [description, setDescription] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [destinationAccountId, setDestinationAccountId] = useState('');
+  const [categoryId, setCategoryId] = useState(NONE_CATEGORY_VALUE);
+  const [scope, setScope] = useState<'personal' | 'business'>('personal');
+  const [date, setDate] = useState(() => getTodayInSaoPaulo());
+  const [status, setStatus] = useState<'paid' | 'pending'>('paid');
+  const [installmentTotal, setInstallmentTotal] = useState('1');
+  const [showNotes, setShowNotes] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    setFieldErrors({});
+    setFormError(null);
+    setDeleteDialogOpen(false);
+
+    if (transaction) {
+      const normalizedKind: TransactionFormKind =
+        transaction.kind === 'income' ||
+        transaction.kind === 'expense' ||
+        transaction.kind === 'refund'
+          ? transaction.kind
+          : 'expense';
+
+      setKind(normalizedKind);
+      setAmountCents(transaction.amountCents);
+      setDescription(transaction.description);
+      setAccountId(transaction.accountId ?? activeAccounts[0]?.id ?? '');
+      setDestinationAccountId(activeAccounts[1]?.id ?? activeAccounts[0]?.id ?? '');
+      setCategoryId(transaction.categoryId ?? NONE_CATEGORY_VALUE);
+      setScope(transaction.scope);
+      setDate(transaction.status === 'paid' && transaction.paidDate ? transaction.paidDate : transaction.dueDate);
+      setStatus(transaction.status);
+      setInstallmentTotal(String(transaction.installmentTotal ?? 1));
+      setNotes(transaction.notes ?? '');
+      setShowNotes(Boolean(transaction.notes && transaction.notes.trim().length > 0));
+      return;
+    }
+
+    setKind(initialKind);
+    setAmountCents(0);
+    setDescription('');
+    const defaultSource =
+      activeAccounts.find((a) => a.role === 'operational')?.id ??
+      activeAccounts[0]?.id ??
+      '';
+    const defaultDest =
+      activeAccounts.find((a) => a.id !== defaultSource)?.id ?? defaultSource;
+    setAccountId(defaultSource);
+    setDestinationAccountId(defaultDest);
+    setCategoryId(NONE_CATEGORY_VALUE);
+    setScope('personal');
+    setDate(getTodayInSaoPaulo());
+    setStatus('paid');
+    setInstallmentTotal('1');
+    setNotes('');
+    setShowNotes(false);
+  }, [open, transaction, initialKind, activeAccounts]);
+
+  const compatibleCategories = useMemo(() => {
+    const active = categories.filter((c) => c.archivedAt === null);
+    return active.filter((c) => {
+      if (!commercialEnabled && c.scope === 'business') {
+        return false;
+      }
+      if (kind === 'income') {
+        return c.type === 'income' || c.type === 'both';
+      }
+      if (kind === 'expense' || kind === 'refund') {
+        return c.type === 'expense' || c.type === 'both';
+      }
+      return true;
+    });
+  }, [categories, commercialEnabled, kind]);
+
+  const accountOptions = useMemo(
+    () =>
+      activeAccounts.map((account) => ({
+        value: account.id,
+        label: account.name,
+      })),
+    [activeAccounts],
+  );
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: NONE_CATEGORY_VALUE, label: 'Sem categoria' },
+      ...compatibleCategories.map((category) => ({
+        value: category.id,
+        label: category.name,
+      })),
+    ],
+    [compatibleCategories],
+  );
+
+  const isSubmitting =
+    createTransaction.isPending ||
+    updateTransaction.isPending ||
+    deleteTransaction.isPending ||
+    settleTransaction.isPending ||
+    createTransfer.isPending;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
+    const nextErrors: Record<string, string> = {};
+    if (amountCents <= 0) {
+      nextErrors.amountCents = 'Informe um valor maior que R$ 0,00.';
+    }
+    if (kind !== 'transfer' && description.trim().length === 0) {
+      nextErrors.description = 'Informe uma descrição para o lançamento.';
+    }
+    if (!accountId) {
+      nextErrors.accountId = 'Selecione uma conta.';
+    }
+    if (kind === 'transfer') {
+      if (!destinationAccountId) {
+        nextErrors.destinationAccountId = 'Selecione a conta de destino.';
+      } else if (destinationAccountId === accountId) {
+        nextErrors.destinationAccountId = 'A conta de destino deve ser diferente da origem.';
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    setFormError(null);
+
+    try {
+      if (kind === 'transfer' && !isEditing) {
+        await createTransfer.mutateAsync({
+          sourceAccountId: accountId,
+          destinationAccountId,
+          amountCents,
+          date,
+          description: description.trim() || undefined,
+          notes: showNotes && notes.trim() ? notes.trim() : null,
+        });
+        showToast({
+          message: `Transferência de ${formatCentsToBRL(amountCents)} registrada.`,
+          variant: 'positive',
+        });
+      } else if (transaction) {
+        await updateTransaction.mutateAsync({
+          id: transaction.id,
+          input: {
+            description: description.trim(),
+            amountCents,
+            scope,
+            dueDate: transaction.status === 'pending' ? date : undefined,
+            paidDate: transaction.status === 'paid' ? date : undefined,
+            accountId,
+            categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
+            notes: showNotes && notes.trim() ? notes.trim() : null,
+            expectedVersion: transaction.version,
+          },
+        });
+        showToast({
+          message: `Lançamento "${description.trim()}" atualizado.`,
+          variant: 'positive',
+        });
+      } else {
+        const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
+        const effectiveStatus = parsedInstallments > 1 ? 'pending' : status;
+        await createTransaction.mutateAsync({
+          kind: kind === 'transfer' ? 'expense' : kind,
+          scope,
+          status: effectiveStatus,
+          amountCents,
+          description: description.trim(),
+          notes: showNotes && notes.trim() ? notes.trim() : null,
+          dueDate: date,
+          paidDate: effectiveStatus === 'paid' ? date : undefined,
+          accountId,
+          categoryId: categoryId === NONE_CATEGORY_VALUE ? null : categoryId,
+          installmentTotal: parsedInstallments,
+        });
+        const labelMap: Record<TransactionFormKind, string> = {
+          expense: 'Despesa',
+          income: 'Entrada',
+          refund: 'Estorno',
+          transfer: 'Transferência',
+        };
+        showToast({
+          message: `${labelMap[kind]} de ${formatCentsToBRL(amountCents)} salva com sucesso.`,
+          variant: 'positive',
+        });
+      }
+
+      onSuccess?.();
+      onOpenChange(false);
+    } catch (error) {
+      if (isApiClientError(error)) {
+        const serverFieldErrors = error.fieldErrors;
+        const mapped: Record<string, string> = {};
+        for (const [key, messages] of Object.entries(serverFieldErrors)) {
+          if (messages[0]) {
+            mapped[key] = messages[0];
+          }
+        }
+        if (Object.keys(mapped).length > 0) {
+          setFieldErrors(mapped);
+        }
+        setFormError(error.message);
+      } else {
+        setFormError('Não foi possível salvar o lançamento. Nenhum saldo foi alterado.');
+      }
+    }
+  }
+
+  async function handleSettleNow() {
+    if (!transaction || isSubmitting) {
+      return;
+    }
+
+    setFormError(null);
+    try {
+      await settleTransaction.mutateAsync({
+        id: transaction.id,
+        input: {
+          accountId: accountId || undefined,
+          paidDate: getTodayInSaoPaulo(),
+          expectedVersion: transaction.version,
+        },
+      });
+      showToast({
+        message: `${transaction.description} (${formatCentsToBRL(transaction.amountCents)}) confirmado.`,
+        variant: 'positive',
+      });
+      onSuccess?.();
+      onOpenChange(false);
+    } catch (error) {
+      if (isApiClientError(error)) {
+        setFormError(error.message);
+      } else {
+        setFormError('Não foi possível quitar o lançamento. Nenhum saldo foi alterado.');
+      }
+    }
+  }
+
+  async function handleConfirmDelete(deleteScope: 'single' | 'all_installments') {
+    if (!transaction || isSubmitting) {
+      return;
+    }
+
+    setFormError(null);
+    try {
+      await deleteTransaction.mutateAsync({
+        id: transaction.id,
+        query: {
+          scope: deleteScope,
+          expectedVersion: transaction.version,
+        },
+      });
+      setDeleteDialogOpen(false);
+      showToast({
+        message:
+          deleteScope === 'all_installments'
+            ? `Todas as parcelas de "${transaction.description}" foram excluídas.`
+            : `Lançamento "${transaction.description}" excluído.`,
+        variant: 'positive',
+      });
+      onSuccess?.();
+      onOpenChange(false);
+    } catch (error) {
+      setDeleteDialogOpen(false);
+      if (isApiClientError(error)) {
+        setFormError(error.message);
+      } else {
+        setFormError('Não foi possível excluir o lançamento. Nenhum saldo foi alterado.');
+      }
+    }
+  }
+
+  const isInstallmentGroup = Boolean(
+    transaction?.installmentGroupId && (transaction.installmentTotal ?? 1) > 1,
+  );
+
+  const sheetTitle = isEditing
+    ? transaction?.kind === 'transfer'
+      ? 'Detalhes da transferência'
+      : 'Editar lançamento'
+    : 'Novo lançamento';
+
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          title={sheetTitle}
+          description={
+            isEditing && transaction
+              ? `${transaction.status === 'paid' ? 'Consolidado' : 'Pendente'} · ${formatCentsToBRL(transaction.amountCents)}`
+              : 'Preencha os dados essenciais para registrar.'
+          }
+        >
+          {!isEditing ? (
+            <SegmentedControl
+              label="Natureza do lançamento"
+              options={KIND_OPTIONS}
+              value={kind}
+              onValueChange={(nextKind) => {
+                setKind(nextKind);
+                setFieldErrors({});
+                setFormError(null);
+              }}
+              size="sm"
+              fullWidth
+              className="mb-4"
+            />
+          ) : null}
+
+          {kind === 'refund' && !isEditing ? (
+            <div className="rounded-control bg-semantic-info-soft px-3 py-2.5 text-xs text-semantic-info mb-4">
+              Estorno soma no saldo da conta e <strong>abate a categoria de despesa</strong> sem inflar suas entradas.
+            </div>
+          ) : null}
+
+          {kind === 'transfer' && !isEditing ? (
+            <div className="rounded-control bg-semantic-info-soft px-3 py-2.5 text-xs text-semantic-info mb-4">
+              Movimentação entre suas contas — não conta como entrada nem despesa.
+            </div>
+          ) : null}
+
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-control bg-semantic-danger-soft border border-semantic-danger-border px-3 py-2.5 text-xs font-medium text-semantic-danger mb-4"
+            >
+              {formError}
+            </div>
+          ) : null}
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+            <MoneyInput
+              label="Valor"
+              valueCents={amountCents}
+              onValueChange={(next) => {
+                setAmountCents(next);
+                if (fieldErrors.amountCents) {
+                  setFieldErrors((prev) => ({ ...prev, amountCents: '' }));
+                }
+              }}
+              error={fieldErrors.amountCents || undefined}
+              disabled={isSubmitting || isTransferEditing}
+              required
+            />
+
+            <TextInput
+              label="Descrição"
+              placeholder={
+                kind === 'transfer'
+                  ? 'Opcional (ex.: Reserva para contas do mês)'
+                  : 'Ex.: Supermercado, Aluguel, Salário…'
+              }
+              value={description}
+              onChange={(event) => {
+                setDescription(event.target.value);
+                if (fieldErrors.description) {
+                  setFieldErrors((prev) => ({ ...prev, description: '' }));
+                }
+              }}
+              error={fieldErrors.description || undefined}
+              disabled={isSubmitting || isTransferEditing}
+              required={kind !== 'transfer'}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                label={kind === 'transfer' ? 'Conta de origem' : 'Conta'}
+                value={accountId}
+                onValueChange={setAccountId}
+                options={accountOptions}
+                placeholder={
+                  accountOptions.length === 0 ? 'Cadastre uma conta' : 'Selecionar conta'
+                }
+                error={fieldErrors.accountId || undefined}
+                disabled={isSubmitting || isTransferEditing || accountOptions.length === 0}
+              />
+
+              {kind === 'transfer' && !isEditing ? (
+                <Select
+                  label="Conta de destino"
+                  value={destinationAccountId}
+                  onValueChange={setDestinationAccountId}
+                  options={accountOptions}
+                  placeholder="Selecionar destino"
+                  error={fieldErrors.destinationAccountId || undefined}
+                  disabled={isSubmitting || accountOptions.length < 2}
+                />
+              ) : (
+                <Select
+                  label="Categoria"
+                  value={categoryId}
+                  onValueChange={setCategoryId}
+                  options={categoryOptions}
+                  placeholder="Sem categoria"
+                  disabled={isSubmitting || isTransferEditing}
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {commercialEnabled && kind !== 'transfer' ? (
+                <Select
+                  label="Escopo"
+                  value={scope}
+                  onValueChange={(value) => setScope(value as 'personal' | 'business')}
+                  options={[
+                    { value: 'personal', label: 'Pessoal' },
+                    { value: 'business', label: 'Comercial' },
+                  ]}
+                  disabled={isSubmitting || isTransferEditing}
+                />
+              ) : null}
+
+              <TextInput
+                label="Data"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                disabled={isSubmitting || isTransferEditing}
+              />
+            </div>
+
+            {kind !== 'transfer' && !isEditing ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Select
+                  label="Status"
+                  value={status}
+                  onValueChange={(value) => {
+                    const nextStatus = value as 'paid' | 'pending';
+                    setStatus(nextStatus);
+                    if (nextStatus === 'paid') {
+                      setInstallmentTotal('1');
+                    }
+                  }}
+                  options={[
+                    { value: 'paid', label: 'Consolidado (pago/recebido)' },
+                    { value: 'pending', label: 'Pendente' },
+                  ]}
+                  disabled={isSubmitting}
+                />
+
+                {kind === 'expense' && status === 'pending' ? (
+                  <Select
+                    label="Parcelas"
+                    value={installmentTotal}
+                    onValueChange={setInstallmentTotal}
+                    options={INSTALLMENT_OPTIONS}
+                    disabled={isSubmitting}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Campo secundário recolhido sob demanda */}
+            {!isTransferEditing ? (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowNotes((prev) => !prev)}
+                  className={
+                    showNotes
+                      ? 'pressable inline-flex items-center min-h-9 px-3 rounded-btn-row border border-accent-interactive bg-accent-interactive-soft text-xs font-semibold text-accent-interactive cursor-pointer'
+                      : 'pressable inline-flex items-center min-h-9 px-3 rounded-btn-row border border-dashed border-border-strong text-xs font-semibold text-text-secondary hover:text-text-primary cursor-pointer'
+                  }
+                >
+                  {showNotes ? 'Ocultar observação' : '+ Observação'}
+                </button>
+
+                {showNotes ? (
+                  <Textarea
+                    label="Observação"
+                    placeholder="Nota opcional para referência futura"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    disabled={isSubmitting}
+                    rows={2}
+                    containerClassName="mt-2.5"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Ações contextuais quando editando pendência */}
+            {isEditing && transaction && transaction.status === 'pending' ? (
+              <div className="rounded-control bg-surface-subtle border border-border-hairline p-3 space-y-2.5">
+                <div>
+                  <p className="text-xs font-bold text-text-primary">Pendência em aberto</p>
+                  <p className="text-xs text-text-secondary tabular-nums mt-0.5">
+                    {transaction.reservedAmountCents > 0
+                      ? `${formatCentsToBRL(transaction.reservedAmountCents)} reservados na Caixinha de Contas`
+                      : 'Sem reserva vinculada na Caixinha de Contas'}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="row-action"
+                    size="sm"
+                    className="flex-1 min-h-10"
+                    submitting={settleTransaction.isPending}
+                    disabled={isSubmitting}
+                    onClick={handleSettleNow}
+                  >
+                    {transaction.kind === 'income' ? 'Receber agora' : 'Pagar agora'}
+                  </Button>
+                  {transaction.kind === 'expense' && onRequestReserve ? (
+                    <Button
+                      type="button"
+                      variant="row-action"
+                      size="sm"
+                      className="flex-1 min-h-10"
+                      disabled={isSubmitting}
+                      onClick={() => onRequestReserve(transaction)}
+                    >
+                      {transaction.reservedAmountCents > 0 ? 'Ajustar reserva' : 'Reservar'}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-2.5 pt-2">
+              {isEditing && transaction ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isSubmitting}
+                  onClick={() => setDeleteDialogOpen(true)}
+                  aria-label="Excluir lançamento"
+                >
+                  <TrashIcon size={16} />
+                  <span>Excluir</span>
+                </Button>
+              ) : null}
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="flex-1"
+                disabled={isSubmitting}
+                onClick={() => onOpenChange(false)}
+              >
+                Cancelar
+              </Button>
+
+              {!isTransferEditing ? (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="flex-1"
+                  submitting={
+                    createTransaction.isPending ||
+                    updateTransaction.isPending ||
+                    createTransfer.isPending
+                  }
+                  submittingLabel="Salvando…"
+                >
+                  Salvar
+                </Button>
+              ) : null}
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Diálogo dedicado de exclusão segura — Escape sempre cancela sem efeito colateral */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent
+          title="Confirmar exclusão"
+          description={
+            isInstallmentGroup
+              ? `"${transaction?.description}" faz parte de um parcelamento (${transaction?.installmentNumber}/${transaction?.installmentTotal}). Escolha o alcance da exclusão:`
+              : `Deseja excluir "${transaction?.description}" (${formatCentsToBRL(transaction?.amountCents ?? 0)})? Esta ação não pode ser desfeita.`
+          }
+        >
+          <div className="flex flex-col gap-2.5">
+            {isInstallmentGroup ? (
+              <>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  submitting={deleteTransaction.isPending}
+                  onClick={() => handleConfirmDelete('single')}
+                >
+                  Excluir só esta parcela
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  submitting={deleteTransaction.isPending}
+                  onClick={() => handleConfirmDelete('all_installments')}
+                >
+                  Excluir todas as parcelas
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={deleteTransaction.isPending}
+                  onClick={() => setDeleteDialogOpen(false)}
+                >
+                  Cancelar
+                </Button>
+              </>
+            ) : (
+              <div className="flex gap-2.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={deleteTransaction.isPending}
+                  onClick={() => setDeleteDialogOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="flex-1"
+                  submitting={deleteTransaction.isPending}
+                  onClick={() => handleConfirmDelete('single')}
+                >
+                  Excluir
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

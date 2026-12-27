@@ -1,0 +1,436 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UserProfile } from '@domain/contracts/me';
+import { ExtractPage } from '@web/features/extract/extract-page';
+import { createQueryClient } from '@web/lib/query-client';
+import { ToastProvider } from '@web/lib/toast-context';
+import { expectNoA11yViolations } from '../ui/a11y';
+
+const USER_PROFILE: UserProfile = {
+  id: '99999999-9999-4999-8999-999999999999',
+  email: 'alexandre@gmail.com',
+  name: 'Alexandre Rangel',
+  businessModeEnabled: true,
+  businessDisplayName: 'Estúdio Rangel',
+  emergencyCostOverrideCents: null,
+  createdAt: '2026-01-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+};
+
+const OP_ACC_ID = '11111111-1111-4111-8111-111111111111';
+const BILLS_POCKET_ID = '22222222-2222-4222-8222-222222222222';
+const CAT_FOOD_ID = '33333333-3333-4333-8333-333333333333';
+const TX_PAID_ID = '44444444-4444-4444-8444-444444444444';
+const TX_PENDING_1_ID = '55555555-5555-4555-8555-555555555555';
+const TX_PENDING_2_ID = '66666666-6666-4666-8666-666666666666';
+const TX_INSTALLMENT_ID = '77777777-7777-4777-8777-777777777777';
+
+const ACCOUNTS_FIXTURE = [
+  {
+    id: OP_ACC_ID,
+    name: 'Itaú Conta',
+    role: 'operational',
+    initialBalanceCents: 500_000,
+    currentBalanceCents: 500_000,
+    reservedTotalCents: 0,
+    freeBalanceCents: 500_000,
+    cdiPercentBps: null,
+    targetAmountCents: null,
+    targetDate: null,
+    targetMonths: null,
+    totalYieldCents: 0,
+    averageMonthlyContributionCents: 0,
+    cdiProjection: null,
+    archivedAt: null,
+    version: 1,
+    createdAt: '2026-01-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+  {
+    id: BILLS_POCKET_ID,
+    name: 'Caixinha de Contas',
+    role: 'bills_pocket',
+    initialBalanceCents: 300_000,
+    currentBalanceCents: 300_000,
+    reservedTotalCents: 100_000,
+    freeBalanceCents: 200_000,
+    cdiPercentBps: null,
+    targetAmountCents: null,
+    targetDate: null,
+    targetMonths: null,
+    totalYieldCents: 0,
+    averageMonthlyContributionCents: 0,
+    cdiProjection: null,
+    archivedAt: null,
+    version: 1,
+    createdAt: '2026-01-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+];
+
+const CATEGORIES_FIXTURE = [
+  {
+    id: CAT_FOOD_ID,
+    name: 'Alimentação',
+    type: 'expense',
+    scope: 'personal',
+    colorToken: null,
+    icon: null,
+    archivedAt: null,
+    version: 1,
+    createdAt: '2026-01-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+];
+
+const TRANSACTIONS_FIXTURE = [
+  {
+    id: TX_PAID_ID,
+    kind: 'expense',
+    direction: 'out',
+    scope: 'personal',
+    status: 'paid',
+    amountCents: 34_280,
+    description: 'Supermercado Pão de Açúcar',
+    notes: null,
+    dueDate: '2026-12-27',
+    paidDate: '2026-12-27',
+    paidAt: '2026-12-27T15:00:00.000Z',
+    effectiveDate: '2026-12-27',
+    accountId: OP_ACC_ID,
+    categoryId: CAT_FOOD_ID,
+    transferGroupId: null,
+    installmentGroupId: null,
+    installmentNumber: null,
+    installmentTotal: null,
+    reservedAmountCents: 0,
+    coverageStatus: 'unreserved',
+    version: 1,
+    createdAt: '2026-12-27T10:00:00.000Z',
+    updatedAt: '2026-12-27T10:00:00.000Z',
+  },
+  {
+    id: TX_PENDING_1_ID,
+    kind: 'expense',
+    direction: 'out',
+    scope: 'personal',
+    status: 'pending',
+    amountCents: 185_000,
+    description: 'Aluguel Apartamento',
+    notes: null,
+    dueDate: '2026-12-20',
+    paidDate: null,
+    paidAt: null,
+    effectiveDate: '2026-12-20',
+    accountId: OP_ACC_ID,
+    categoryId: null,
+    transferGroupId: null,
+    installmentGroupId: null,
+    installmentNumber: null,
+    installmentTotal: null,
+    reservedAmountCents: 0,
+    coverageStatus: 'unreserved',
+    version: 1,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+  {
+    id: TX_PENDING_2_ID,
+    kind: 'expense',
+    direction: 'out',
+    scope: 'personal',
+    status: 'pending',
+    amountCents: 24_890,
+    description: 'Energia Elétrica Enel',
+    notes: null,
+    dueDate: '2026-12-30',
+    paidDate: null,
+    paidAt: null,
+    effectiveDate: '2026-12-30',
+    accountId: OP_ACC_ID,
+    categoryId: null,
+    transferGroupId: null,
+    installmentGroupId: null,
+    installmentNumber: null,
+    installmentTotal: null,
+    reservedAmountCents: 24_890,
+    coverageStatus: 'reserved',
+    version: 1,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+  {
+    id: TX_INSTALLMENT_ID,
+    kind: 'expense',
+    direction: 'out',
+    scope: 'personal',
+    status: 'pending',
+    amountCents: 15_000,
+    description: 'Tênis Corrida',
+    notes: null,
+    dueDate: '2026-12-28',
+    paidDate: null,
+    paidAt: null,
+    effectiveDate: '2026-12-28',
+    accountId: OP_ACC_ID,
+    categoryId: null,
+    transferGroupId: null,
+    installmentGroupId: '88888888-8888-4888-8888-888888888888',
+    installmentNumber: 2,
+    installmentTotal: 6,
+    reservedAmountCents: 0,
+    coverageStatus: 'unreserved',
+    version: 1,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  },
+];
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function renderExtract() {
+  const queryClient = createQueryClient();
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <ExtractPage />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (TransactionSheet)', () => {
+  it('renderiza extrato com badges de pendências, paginação por cursor e passa axe-core', async () => {
+    const requestedUrls: string[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(url);
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        if (url.includes('cursor=')) {
+          return jsonResponse(
+            {
+              transactions: [
+                {
+                  ...TRANSACTIONS_FIXTURE[0],
+                  id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                  description: 'Padaria Bairro',
+                },
+              ],
+              nextCursor: null,
+            },
+            200,
+          );
+        }
+        return jsonResponse(
+          {
+            transactions: TRANSACTIONS_FIXTURE,
+            nextCursor: '2026-12-20|55555555-5555-4555-8555-555555555555',
+          },
+          200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderExtract();
+
+    expect(await screen.findByText('Supermercado Pão de Açúcar')).toBeInTheDocument();
+    expect(screen.getByText('Aluguel Apartamento')).toBeInTheDocument();
+    expect(screen.getByText('Atrasada')).toBeInTheDocument();
+    expect(screen.getByText('Reservada')).toBeInTheDocument();
+
+    // Paginação por cursor
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    expect(await screen.findByText('Padaria Bairro')).toBeInTheDocument();
+    expect(requestedUrls.some((u) => u.includes('cursor='))).toBe(true);
+
+    await expectNoA11yViolations(view.container);
+  });
+
+  it('ativa modo Selecionar pendentes, fixa BatchActionBar e executa Quitar lote com Idempotency-Key', async () => {
+    let batchPayload: Record<string, unknown> | null = null;
+    let idempotencyKey: string | null = null;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions/batch')) {
+        batchPayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        const headers = init?.headers as Record<string, string> | undefined;
+        idempotencyKey = headers?.['Idempotency-Key'] ?? null;
+        return jsonResponse({ updatedCount: 1 }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        const onlyPending = url.includes('status=pending');
+        const list = onlyPending
+          ? TRANSACTIONS_FIXTURE.filter((tx) => tx.status === 'pending')
+          : TRANSACTIONS_FIXTURE;
+        return jsonResponse({ transactions: list, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Supermercado Pão de Açúcar')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Selecionar pendentes' }));
+
+    // Consolidado some automaticamente no modo Selecionar pendentes
+    await waitFor(() => {
+      expect(screen.queryByText('Supermercado Pão de Açúcar')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Selecionar Aluguel Apartamento' }));
+
+    expect(screen.getByRole('region', { name: 'Ações em lote' })).toBeInTheDocument();
+    expect(screen.getByText('1 selecionada')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Quitar lote' }));
+
+    await waitFor(() => {
+      expect(batchPayload).not.toBeNull();
+    });
+    expect(batchPayload).toMatchObject({
+      action: 'settle',
+      transactionIds: [TX_PENDING_1_ID],
+    });
+    expect(idempotencyKey).toBeTruthy();
+  });
+
+  it('abre TransactionSheet para criação com MoneyInput em centavos fixos e + Observação recolhido', async () => {
+    let createdPayload: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions') && init?.method === 'POST') {
+        createdPayload = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
+        return jsonResponse({ transaction: TRANSACTIONS_FIXTURE[0] }, 201);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: TRANSACTIONS_FIXTURE, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Supermercado Pão de Açúcar')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Novo lançamento' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    // Campo de observação começa recolhido
+    expect(screen.queryByLabelText('Observação')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '+ Observação' }));
+    expect(screen.getByLabelText('Observação')).toBeInTheDocument();
+
+    const moneyInput = screen.getByLabelText('Valor');
+    await user.click(moneyInput);
+    await user.keyboard('12550');
+
+    await user.type(screen.getByLabelText(/Descrição/i), 'Almoço Executivo');
+    await user.type(screen.getByLabelText('Observação'), 'Reunião cliente');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(createdPayload).not.toBeNull();
+    });
+    expect(createdPayload).toMatchObject({
+      kind: 'expense',
+      amountCents: 12550,
+      description: 'Almoço Executivo',
+      notes: 'Reunião cliente',
+      accountId: OP_ACC_ID,
+    });
+  });
+
+  it('oferece 3 opções explícitas na exclusão de parcelado e Escape sempre cancela sem efeito colateral', async () => {
+    const deleteSpy = vi.fn();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (init?.method === 'DELETE') {
+        deleteSpy(url);
+        return jsonResponse({ deleted: true }, 200);
+      }
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: TRANSACTIONS_FIXTURE, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Tênis Corrida' }));
+    expect(await screen.findByRole('heading', { name: 'Editar lançamento' })).toBeInTheDocument();
+    // Ações contextuais de pendência disponíveis
+    expect(screen.getByRole('button', { name: 'Pagar agora' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reservar' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Excluir lançamento' }));
+    expect(await screen.findByRole('heading', { name: 'Confirmar exclusão' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir só esta parcela' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir todas as parcelas' })).toBeInTheDocument();
+
+    // Pressionar Escape cancela sem chamar DELETE
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Confirmar exclusão' })).not.toBeInTheDocument();
+    });
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+});
