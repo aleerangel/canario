@@ -46,4 +46,21 @@ describe('Contrato de tokens.css (DS-001)', () => {
     expect(css).not.toMatch(/html\s*\{[^}]*font-size\s*:/);
     expect(css).toMatch(/body\s*\{[^}]*font-size\s*:\s*0\.875rem/);
   });
+
+  it('garante zero cores hexadecimais avulsas e zero fonte < 12px nos componentes UI (DS-GOV-001)', () => {
+    const uiDir = path.resolve(process.cwd(), 'src/web/components/ui');
+    const files = fs
+      .readdirSync(uiDir)
+      .filter((file) => file.endsWith('.ts') || file.endsWith('.tsx'));
+
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(uiDir, file), 'utf-8');
+      expect(content, `Cor hexadecimal fora de tokens.css em ${file}`).not.toMatch(
+        /#[0-9a-fA-F]{3,8}\b/,
+      );
+      expect(content, `Fonte < 12px proibida em ${file}`).not.toMatch(
+        /text-\[(?:[0-9]|10|11)(?:\.\d+)?px\]/,
+      );
+    }
+  });
 });
