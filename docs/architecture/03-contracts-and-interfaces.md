@@ -1,0 +1,134 @@
+---
+doc_id: CTR-001
+title: Contratos Públicos, Erros Estruturados e Fronteira com o Design System — Canário 1.0
+status: approved
+normative: true
+owner_scope: architecture
+depends_on:
+  - GOV-005
+  - ADR-003
+  - ADR-005
+  - ARC-001
+  - DB-001
+  - PRD-002
+  - PRD-003
+  - PRD-004
+  - DS-001
+  - UX-001
+  - UX-002
+  - DS-002
+last_updated: 2026-12-27
+---
+
+# Contratos Públicos, Erros Estruturados e Fronteira com o Design System (`CTR-001`)
+
+Este documento especifica os contratos públicos tipados de consulta e comando da API (`/api/v1/*`), o protocolo de idempotência e erros estruturados (`UX-SCR-000`), o contrato da fila offline (`ADR-005`) e a fronteira normativa de implementação do Design System (`DS-001`/`DS-002`) na stack escolhida (`ADR-003`).
+
+---
+
+## 1. Protocolo Geral, Idempotência e Erros Estruturados (`CTR-ERR-001`)
+
+1. **Tipagem ponta a ponta:** Todas as rotas são expostas em `/api/v1/*` via **Hono RPC** com validação de entrada/saída em **Zod** (`src/domain/contracts/`). Valores monetários trafegam estritamente em **centavos inteiros (`*_cents`)**, datas de negócio em `YYYY-MM-DD` (`America/Sao_Paulo`) e timestamps em ISO 8601 UTC.
+2. **Idempotência obrigatória (`BR-012`):** Toda mutação (`POST`, `PATCH`, `DELETE`) exige o header `Idempotency-Key: <uuid-v4>`. Retentativas com a mesma chave retornam exatamente o status e o corpo persistidos em `idempotency_keys`, sem reexecutar efeitos colaterais.
+3. **Concorrência otimista (`ADR-005`):** Toda edição ou exclusão de entidade versionada envia `expectedVersion: number`. Divergência retorna HTTP `409` (`VERSION_CONFLICT`) com o snapshot atual do servidor para resolução explícita pelo usuário.
+4. **Envelope canônico de erro (`UX-SCR-000`):** Toda falha retorna JSON previsível confirmando se o estado permaneceu intacto:
+
+```json
+{
+  "error": {
+    "code": "POCKET_INSUFFICIENT_FREE_BALANCE",
+    "message": "Saldo livre insuficiente na Caixinha de Contas. Nenhum saldo foi alterado.",
+    "stateMutated": false,
+    "details": { "freeBalanceCents": 12000, "requestedCents": 25000 }
+  }
+}
+```
+
+### Catálogo Fechado de Códigos Semânticos de Erro
+
+| Código | HTTP | Comportamento Esperado na UI (`UX-SCR-000`) |
+| :--- | :---: | :--- |
+| `UNAUTHORIZED` | `401` | Redireciona para `/entrar` preservando rota de retorno (não apaga fila offline local). |
+| `FORBIDDEN_USER` | `403` | Bloqueio de acesso na tela `/entrar` para conta Google fora da *allowlist*. |
+| `VALIDATION_ERROR` | `422` | Exibe erros inline nos campos indicados em `details.fieldErrors`. |
+| `VERSION_CONFLICT` | `409` | Abre diálogo explícito: **Manter servidor** vs. **Aplicar minha alteração** (`ADR-005`). |
+| `POCKET_INSUFFICIENT_FREE_BALANCE` | `409` | Bloqueio inline com atalho direto para reduzir/desreservar pendências (`BR-004`). |
+| `SALE_TOTAL_BELOW_PAID` | `409` | Bloqueio inline orientando estornar amortizações excedentes antes de reduzir venda (`BR-007`). |
+| `YIELD_BALANCE_BELOW_CURRENT` | `422` | Bloqueio inline orientando registrar resgate ou ajuste de saldo (`BR-009`). |
+| `INTERNAL_ERROR` | `500` | Estado `error` confirmando que nenhum saldo foi alterado + botão `Tentar novamente`. |
+
+---
+
+## 2. Catálogo Canônico de Consultas e Comandos (`CTR-API-001`)
+
+### 2.1 Painel Principal e Retrospectiva *Wrapped* (`MOD-006`)
+- **`GET /api/v1/dashboard?month=YYYY-MM&scope=all|personal|business&evolutionMonths=6|12`**
+  - *Retorna em 1 payload consolidado (zero escrita em leitura):*
+    - **Blocos globais (não alterados por `scope`):**
+      - `todayPendingCard`: `{ count, overdueCount, items[] }` (`REQ-016`);
+      - `freeToSpend`: `{ freeCents, deficitCents, bottleneckDate?, bottleneckLabel?, operationalTotalCents, upcomingUncoveredCents, curve60d: Array<{ date, balanceCents }> }` (`BR-005`);
+      - `walletCards`: cartões ativos ordenados pelo próximo vencimento com fatura atual, fechamento, vencimento e limite disponível (`BR-013`).
+    - **Blocos filtrados por `scope`:**
+      - `monthlySummary`: `{ consolidated: { incomeCents, expenseCents, balanceCents, savingsRateBps }, planned: { incomeCents, expenseCents, balanceCents }, savingsGoalProgress? }`;
+      - `categoriesBreakdown`: `{ expenses: CategoryBreakdownItem[], incomes: CategoryBreakdownItem[] }` — cada item traz `categoryId`, `name`, `colorToken`, `consolidatedCents`, `plannedTotalCents`, `shareBps` e, em despesas, `budgetAlert?: { status: 'warning' | 'exceeded', percentBps }` (`UX-SCR-001`);
+      - `evolution`: série mensal (`6` ou `12` pontos) de entradas, despesas líquidas e balanço;
+      - `radar`: próximas pendências com `coverageStatus` (`unreserved` | `partially_reserved` | `reserved`), `reservedCents` e `uncoveredCents`.
+- **`GET /api/v1/wrapped?month=YYYY-MM`**
+  - Retorna os 8 blocos canônicos da Retrospectiva *Wrapped* (`REQ-013`) derivados exatamente da mesma agregação SQL do Painel e do Raio-X Comercial.
+
+### 2.2 Extrato Unificado, Lançamentos e Ações em Lote (`MOD-002`)
+- **`GET /api/v1/transactions?month=YYYY-MM&scope=&status=&accountId=&categoryId=&q=&cursor=&limit=50`** — paginação por cursor determinístico `(effectiveDate, id)`.
+- **`POST /api/v1/transactions`** — cria `income`, `expense`, `refund` (conta ou cartão; à vista ou parcelado com diferença de centavos na 1ª parcela — `BR-008`).
+- **`PATCH /api/v1/transactions/:id`** — edita campos com `expectedVersion` e reequilibra reserva vinculada se o valor mudar (`BR-004`).
+- **`DELETE /api/v1/transactions/:id?scope=single|all_installments`** — exclusão explícita segura (`AUD-UX-018` eliminado).
+- **`POST /api/v1/transactions/:id/settle`** — confirma pagamento/recebimento na data efetiva; se for entrada recorrente com `allocation_rules`, retorna `allocationSuggestions[]` para confirmação opcional (`UX-FLOW-001`).
+- **`POST /api/v1/transactions/batch`** — `{ action: 'settle' | 'reserve', transactionIds[], accountId?, billsPocketAccountId? }` em transação ACID única (`REQ-009`).
+
+### 2.3 Carteira, Caixinhas, Reservas e Cartões (`MOD-003`, `MOD-004`)
+- **`GET /api/v1/wallet?evolutionMonths=6|12`** — Patrimônio consolidado decomposto por papel, série histórica, contas operacionais, caixinhas (com saldo livre/reservado, CDI vigente, projeção líquida e média de aportes) e cobertura da Reserva de Emergência (`REQ-015`).
+- **`POST /api/v1/transfers`** — transferência atômica pareada (`transfer_group_id`).
+- **`POST /api/v1/accounts/:id/reconcile`** — fluxo *"Bater Saldo"* retornando diferença, pendências abertas e confirmando `balance_adjustment` atômico (`REQ-005`).
+- **`POST /api/v1/accounts/:id/yield`** — `{ mode: 'yield_amount' | 'bank_balance', valueCents, date }` com bloqueio `YIELD_BALANCE_BELOW_CURRENT` (`BR-009`).
+- **`POST/PATCH/DELETE /api/v1/reservations`** — gestão reversível de reservas em `bills_pocket` para despesas ou faturas (`REQ-006`).
+- **`GET /api/v1/cards`**, **`GET /api/v1/invoices/:id`**, **`POST /api/v1/invoices/:id/payments`** — suporta `paymentType: 'full' | 'specific_items' | 'generic_partial'` (`BR-008`).
+
+### 2.4 Planejamento, Comercial e Notificações (`MOD-005`, `MOD-007`, `MOD-008`)
+- **`GET /api/v1/planning?month=YYYY-MM`** + CRUD de `/categories`, `/recurrences` (materializando ≥ 60 dias e limpando futuros pendentes ao pausar/excluir — `BR-011`), `/budgets` e `POST /api/v1/recurrences/:id/apply-allocations`.
+- **`GET /api/v1/commercial/overview?month=YYYY-MM`** (Faturamento, Despesas, Lucro, Participação %, Ticket Médio, Fiados a receber/vencidos, Top Clientes e Produtos/Serviços por regime de caixa — `BR-006`) + CRUD de `/commercial/sales`, `POST/DELETE /commercial/sales/:id/amortizations`, `/commercial/clients` e `/commercial/catalog`.
+- **`GET /api/v1/me`**, **`PATCH /api/v1/me/preferences`**, **`GET /api/v1/notifications`**, **`PATCH /api/v1/notifications/:id/read`**, **`PUT /api/v1/notifications/preferences`**, **`POST/DELETE /api/v1/push/subscriptions`**.
+
+---
+
+## 3. Contrato da Fila Offline (`CTR-OFF-001`)
+
+Armazenada no banco IndexedDB `canario_outbox` (store `outbox_mutations`) e drenada em FIFO por `MOD-009` (`ADR-005`):
+
+```ts
+type OutboxMutation = {
+  clientMutationId: string; // UUID v4 -> enviado como header Idempotency-Key
+  operation:
+    | 'transaction.create' | 'transaction.update' | 'transaction.delete' | 'transaction.settle' | 'transaction.batch'
+    | 'transfer.create' | 'reservation.upsert' | 'reservation.delete'
+    | 'sale.create' | 'sale.update' | 'sale.delete' | 'sale.amortize';
+  method: 'POST' | 'PATCH' | 'DELETE';
+  path: string;
+  payload: unknown;
+  expectedVersion?: number;
+  status: 'queued' | 'syncing' | 'conflict' | 'failed';
+  retryCount: number;
+  lastError?: { code: string; message: string };
+  createdAt: string;
+};
+```
+
+> Operações administrativas/estruturais (configurações OAuth, arquivar contas/cartões, alterar ciclo de cartão, exportar PDF) permanecem *online-only* com aviso explícito quando offline (`ADR-005`).
+
+---
+
+## 4. Fronteira de Implementação com o Design System (`CTR-DS-001`)
+
+Para garantir fidelidade absoluta a [`DS-001`](../design/01-visual-identity-and-tokens.md), [`UX-001`](../design/02-information-architecture-and-flows.md), [`UX-002`](../design/03-screens-and-interaction-specs.md) e [`DS-002`](../design/04-component-catalog-and-states.md) no Bloco 5+:
+
+1. **Fonte única de tokens no Tailwind CSS v4:** `src/web/styles/tokens.css` declara 100% dos tokens semânticos de `DS-001` (`surface.*`, `text.*`, `border.*`, `highlight.*`, `accent.*`, `semantic.*`, `type.*` com `tabular-nums`, raios e `env(safe-area-inset-bottom)`) via `@theme`. É proibido usar cores hexadecimais literais ou escalas paralelas fora de `tokens.css` (`DS-GOV-001`).
+2. **Primitivos acessíveis em `src/web/components/ui/`:** Construídos sobre **Radix UI** (`Dialog`/`Sheet`, `Popover`, `Select`, `Tabs`, `Checkbox`, `Switch`) com `role="dialog"`, `aria-modal="true"`, associação obrigatória `htmlFor`/`id`, foco visível (`focus-visible`) e `Escape` não destrutivo (`DS-A11Y-001`).
+3. **Componentes canônicos únicos (Mobile = Desktop):** `MoneyInput` (separador decimal fixo em centavos inteiros), `TransactionSheet`, `SaleSheet`, `AllocationSuggestionSheet`, `CardWalletStack` e `OfflineStatusBanner` possuem **uma única implementação responsiva**, eliminando definitivamente árvores duplicadas (`AUD-SYN-002`).

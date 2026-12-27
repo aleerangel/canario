@@ -20,8 +20,8 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | **Bloco 1** | Fundação de Conhecimento, GitHub e Modelo Base de Agentes | `completed` | `IDX-001`, `GOV-001`, `ADR-001`, `ADR-002` |
 | **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `completed` | `AUD-001`–`004`, `GOV-003`, `PRD-001`–`004` aprovados |
 | **Bloco 3** | Identidade Visual, UX e Design System | `completed` | `GOV-004`, `DS-001`–`002` e `UX-001`–`002` aprovados |
-| **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `in_progress` | `GOV-005` e `AGT-ARC-001` prontos; aguardando execução na branch `arch/architecture-and-data` |
-| **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Depende dos Blocos 3 e 4 |
+| **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `completed` | `GOV-005`, `ADR-003`–`006`, `ARC-001`, `DB-001` e `CTR-001` aprovados |
+| **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Pronto para iniciar (Blocos 3 e 4 concluídos) |
 | **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
 
 ## 2. Catálogo de Documentos Canônicos
@@ -36,6 +36,10 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `GOV-005` | [`docs/governance/architecture-and-data-protocol.md`](./governance/architecture-and-data-protocol.md) | `approved` | `true` | `governance` | Protocolo de Arquitetura de Software, Dados, Stack (orçamento custo zero) e papel `AGT-ARC-001`. |
 | `ADR-001` | [`docs/decisions/ADR-001-knowledge-and-github-governance.md`](./decisions/ADR-001-knowledge-and-github-governance.md) | `approved` | `true` | `governance` | Decisão sobre arquitetura documental, *Frontmatter*, IDs planos e *Trunk-Based* no GitHub. |
 | `ADR-002` | [`docs/decisions/ADR-002-progressive-multi-agent-model.md`](./decisions/ADR-002-progressive-multi-agent-model.md) | `approved` | `true` | `governance` | Decisão sobre governança declarativa de agentes no Git e definição progressiva em 3 ondas. |
+| `ADR-003` | [`docs/decisions/ADR-003-fullstack-pwa-stack.md`](./decisions/ADR-003-fullstack-pwa-stack.md) | `approved` | `true` | `architecture` | Decisão sobre stack full-stack tipada e PWA-first (React 19, Vite, TanStack, Tailwind v4, Radix UI, Hono RPC, Drizzle). |
+| `ADR-004` | [`docs/decisions/ADR-004-zero-cost-hosting-and-database.md`](./decisions/ADR-004-zero-cost-hosting-and-database.md) | `approved` | `true` | `architecture` | Decisão sobre hospedagem e banco em orçamento estrito custo zero (Cloudflare Workers + Neon Postgres São Paulo). |
+| `ADR-005` | [`docs/decisions/ADR-005-ios-pwa-offline-sync.md`](./decisions/ADR-005-ios-pwa-offline-sync.md) | `approved` | `true` | `architecture` | Decisão sobre arquitetura real de offline e sincronização para iOS Safari PWA (IndexedDB, Outbox Queue e Foreground Sync). |
+| `ADR-006` | [`docs/decisions/ADR-006-web-push-and-cron.md`](./decisions/ADR-006-web-push-and-cron.md) | `approved` | `true` | `architecture` | Decisão sobre Web Push via Web Crypto API nativa (VAPID/RFC 8291) e agendamento com Cloudflare Cron Triggers. |
 | `AUD-001` | [`docs/legacy-audit/01-product-and-domain.md`](./legacy-audit/01-product-and-domain.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: inventário funcional, entidades e regras de domínio (`AUD-DOM-*`). |
 | `AUD-002` | [`docs/legacy-audit/02-ux-and-interface.md`](./legacy-audit/02-ux-and-interface.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: navegação, fricção de fluxos, estados, dívida visual e acessibilidade (`AUD-UX-*`). |
 | `AUD-003` | [`docs/legacy-audit/03-architecture-and-database.md`](./legacy-audit/03-architecture-and-database.md) | `approved` | `false` | `legacy-audit` | Diagnóstico não-normativo do legado: stack, acoplamento, modelagem/RLS/índices e causa-raiz da lentidão (`AUD-TEC-*`, `AUD-DB-*`). |
@@ -48,6 +52,9 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `UX-001` | [`docs/design/02-information-architecture-and-flows.md`](./design/02-information-architecture-and-flows.md) | `approved` | `true` | `design` | Mapa único de rotas/URLs, navegação Mobile iOS PWA e Desktop, catálogo do `+`, escopo de filtros e jornadas críticas (`UX-IA-*`, `UX-FLOW-*`). |
 | `UX-002` | [`docs/design/03-screens-and-interaction-specs.md`](./design/03-screens-and-interaction-specs.md) | `approved` | `true` | `design` | Anatomia verificável e estados completos (carregamento, vazio, erro, offline, feedback `≤ 50 ms`) de todas as telas principais (`UX-SCR-*`). |
 | `DS-002` | [`docs/design/04-component-catalog-and-states.md`](./design/04-component-catalog-and-states.md) | `approved` | `true` | `design` | Catálogo verificável de componentes base, inputs monetários, diálogos acessíveis, WCAG 2.1 AA e regras contra improvisação visual (`DS-COMP-*`). |
+| `ARC-001` | [`docs/architecture/01-system-architecture-and-modules.md`](./architecture/01-system-architecture-and-modules.md) | `approved` | `true` | `architecture` | Topologia de deploy, decomposição modular (`MOD-001`–`009`), fronteiras UI/Domínio/Infra, pipeline offline e jobs assíncronos. |
+| `DB-001` | [`docs/architecture/02-data-model-and-performance.md`](./architecture/02-data-model-and-performance.md) | `approved` | `true` | `architecture` | Modelagem canônica de dados (`DB-*`), centavos `BIGINT`, `paid_date` SARGable, transações ACID e plano de índices `p95 ≤ 500 ms`. |
+| `CTR-001` | [`docs/architecture/03-contracts-and-interfaces.md`](./architecture/03-contracts-and-interfaces.md) | `approved` | `true` | `architecture` | Contratos públicos de API (`CTR-*`), idempotência, envelope de erros estruturados, fila offline e fronteira com `DS-001`/`DS-002`. |
 
 *(Novas pastas e documentos — como `legacy-audit/`, `product/`, `design/` e `architecture/` — são adicionados e indexados aqui sob demanda conforme cada bloco avança).*
 
