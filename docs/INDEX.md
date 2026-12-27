@@ -21,8 +21,8 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | **Bloco 2** | Diagnóstico do Legado, Domínio e Requisitos | `completed` | `AUD-001`–`004`, `GOV-003`, `PRD-001`–`004` aprovados |
 | **Bloco 3** | Identidade Visual, UX e Design System | `completed` | `GOV-004`, `DS-001`–`002` e `UX-001`–`002` aprovados |
 | **Bloco 4** | Arquitetura de Software, Dados e Stack Tecnológica | `completed` | `GOV-005`, `ADR-003`–`006`, `ARC-001`, `DB-001` e `CTR-001` aprovados |
-| **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `pending` | Pronto para iniciar (Blocos 3 e 4 concluídos) |
-| **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `pending` | Depende dos Blocos 1 a 5 |
+| **Bloco 5** | Processo de Desenvolvimento, Qualidade e Agentes de Construção | `completed` | `GOV-006` e Onda 3 (`AGT-UI-001`, `AGT-BE-001`, `AGT-FE-001`, `AGT-QA-001`) aprovados |
+| **Bloco 6** | Estratégia de Implementação Incremental e *Readiness Gate* | `completed` | `GOV-007` aprovado; ***Readiness Gate* (`GOV-GATE-001`) APROVADO** — Fatia 0 liberada |
 
 ## 2. Catálogo de Documentos Canônicos
 
@@ -34,6 +34,8 @@ Ponto único de roteamento e de **estado vivo do planejamento** para humanos e a
 | `GOV-003` | [`docs/governance/requirements-engineering-protocol.md`](./governance/requirements-engineering-protocol.md) | `approved` | `true` | `governance` | Protocolo de Descoberta de Produto (triagem, benchmark, *storytelling*) e Engenharia de Requisitos (`AGT-REQ-001`). |
 | `GOV-004` | [`docs/governance/ux-and-design-system-protocol.md`](./governance/ux-and-design-system-protocol.md) | `approved` | `true` | `governance` | Protocolo de Identidade Visual (*dark-first*), UX, Laboratório Visual Empírico e Design System (`AGT-DES-001`). |
 | `GOV-005` | [`docs/governance/architecture-and-data-protocol.md`](./governance/architecture-and-data-protocol.md) | `approved` | `true` | `governance` | Protocolo de Arquitetura de Software, Dados, Stack (orçamento custo zero) e papel `AGT-ARC-001`. |
+| `GOV-006` | [`docs/governance/development-and-quality-process.md`](./governance/development-and-quality-process.md) | `approved` | `true` | `governance` | Processo de desenvolvimento orientado a specs, pirâmide de testes/CI (Postgres Docker) e contratos da Onda 3 (`AGT-UI/BE/FE/QA-001`). |
+| `GOV-007` | [`docs/governance/implementation-roadmap.md`](./governance/implementation-roadmap.md) | `approved` | `true` | `governance` | Roteiro incremental das Fatias 0 a 6, escopo da Fatia 0 (*Walking Skeleton*) e verificação formal do *Readiness Gate* (`GOV-GATE-001`). |
 | `ADR-001` | [`docs/decisions/ADR-001-knowledge-and-github-governance.md`](./decisions/ADR-001-knowledge-and-github-governance.md) | `approved` | `true` | `governance` | Decisão sobre arquitetura documental, *Frontmatter*, IDs planos e *Trunk-Based* no GitHub. |
 | `ADR-002` | [`docs/decisions/ADR-002-progressive-multi-agent-model.md`](./decisions/ADR-002-progressive-multi-agent-model.md) | `approved` | `true` | `governance` | Decisão sobre governança declarativa de agentes no Git e definição progressiva em 3 ondas. |
 | `ADR-003` | [`docs/decisions/ADR-003-fullstack-pwa-stack.md`](./decisions/ADR-003-fullstack-pwa-stack.md) | `approved` | `true` | `architecture` | Decisão sobre stack full-stack tipada e PWA-first (React 19, Vite, TanStack, Tailwind v4, Radix UI, Hono RPC, Drizzle). |
