@@ -18,10 +18,9 @@ import {
 } from '@web/components/ui';
 import { LoginPage } from '@web/features/auth/login-page';
 import { getUserInitials, useMeQuery } from '@web/features/auth/use-session';
-import {
-  RoutePlaceholderPage,
-  type SubTabLink,
-} from '@web/features/placeholders/route-placeholder-page';
+import { SaleSheet } from '@web/features/commercial/sale-sheet';
+import type { SalesFilterKind } from '@web/features/commercial/commercial-page';
+import { RoutePlaceholderPage } from '@web/features/placeholders/route-placeholder-page';
 import { SettingsPage } from '@web/features/settings/settings-page';
 import {
   QuickActionSheet,
@@ -38,7 +37,6 @@ import {
   useCategoriesQuery,
 } from '@web/features/wallet/use-wallet';
 import { isApiClientError } from '@web/lib/api-client';
-import { useToast } from '@web/lib/toast-context';
 import { useNetworkStatus } from '@web/offline/network-status';
 
 const DashboardPage = lazy(() =>
@@ -71,17 +69,44 @@ const PlanningPage = lazy(() =>
   })),
 );
 
+const CommercialPage = lazy(() =>
+  import('@web/features/commercial/commercial-page').then((m) => ({
+    default: m.CommercialPage,
+  })),
+);
+
 export interface LoginSearchParams {
   error?: string;
   returnTo?: string;
 }
 
-const COMMERCIAL_SUB_TABS: SubTabLink[] = [
-  { path: '/comercial', label: 'Raio-X' },
-  { path: '/comercial/vendas', label: 'Vendas' },
-  { path: '/comercial/clientes', label: 'Clientes' },
-  { path: '/comercial/catalogo', label: 'Catálogo' },
-];
+export interface CommercialSalesSearchParams {
+  clientId?: string;
+  action?: 'new';
+  status?: SalesFilterKind;
+}
+
+function parseCommercialSalesSearch(
+  search: Record<string, unknown>,
+): CommercialSalesSearchParams {
+  const result: CommercialSalesSearchParams = {};
+  if (typeof search.clientId === 'string' && search.clientId.trim().length > 0) {
+    result.clientId = search.clientId.trim();
+  }
+  if (search.action === 'new') {
+    result.action = 'new';
+  }
+  if (
+    search.status === 'all' ||
+    search.status === 'cash' ||
+    search.status === 'open' ||
+    search.status === 'overdue' ||
+    search.status === 'paid'
+  ) {
+    result.status = search.status;
+  }
+  return result;
+}
 
 export interface CreateAppRouterOptions {
   history?: RouterHistory;
@@ -164,11 +189,11 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function AuthenticatedLayoutComponent() {
       const navigate = useNavigate();
       const location = useLocation();
-      const { showToast } = useToast();
       const { isOnline, lastSyncMinutesAgo, queuedCount } = useNetworkStatus();
       const [quickActionOpen, setQuickActionOpen] = useState(false);
       const [globalTxOpen, setGlobalTxOpen] = useState(false);
       const [globalTxKind, setGlobalTxKind] = useState<TransactionFormKind>('expense');
+      const [globalSaleOpen, setGlobalSaleOpen] = useState(false);
 
       const meQuery = useMeQuery();
       const accountsQuery = useAccountsQuery({ enabled: globalTxOpen });
@@ -234,10 +259,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
 
       function handleQuickActionSelect(action: QuickActionKind) {
         if (action === 'sale') {
-          showToast({
-            message: 'Fluxo de nova venda será liberado no módulo Comercial.',
-            variant: 'info',
-          });
+          setGlobalSaleOpen(true);
           return;
         }
         setGlobalTxKind(action);
@@ -287,6 +309,13 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
             categories={categoriesQuery.data?.categories ?? []}
             commercialEnabled={user.businessModeEnabled}
           />
+
+          {user.businessModeEnabled ? (
+            <SaleSheet
+              open={globalSaleOpen}
+              onOpenChange={setGlobalSaleOpen}
+            />
+          ) : null}
         </>
       );
     },
@@ -295,6 +324,17 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   function useNavigatePath() {
     const navigate = useNavigate();
     return (path: string) => {
+      const queryIndex = path.indexOf('?');
+      if (queryIndex !== -1) {
+        const pathname = path.slice(0, queryIndex);
+        const searchParams = new URLSearchParams(path.slice(queryIndex + 1));
+        const searchObj: Record<string, string> = {};
+        searchParams.forEach((value, key) => {
+          searchObj[key] = value;
+        });
+        void navigate({ to: pathname, search: searchObj as never });
+        return;
+      }
       void navigate({ to: path });
     };
   }
@@ -402,31 +442,23 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     },
   });
 
-  function useCommercialDisabled(): boolean {
-    const meQuery = useMeQuery();
-    return meQuery.data ? !meQuery.data.user.businessModeEnabled : false;
-  }
+  const commercialSuspenseFallback = (
+    <div aria-busy="true" className="space-y-4">
+      <Skeleton rounded="control" className="h-9 w-40" />
+      <Skeleton rounded="control" className="h-11 w-full max-w-[540px]" />
+      <Skeleton rounded="card" className="h-56 w-full" />
+    </div>
+  );
 
   const comercialRoute = createRoute({
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/comercial',
     component: function ComercialRouteComponent() {
       const go = useNavigatePath();
-      const commercialDisabled = useCommercialDisabled();
       return (
-        <RoutePlaceholderPage
-          title="Comercial"
-          subtitle="Raio-X em regime de caixa, fiados em aberto e top clientes."
-          currentPath="/comercial"
-          icon="commercial"
-          subTabs={COMMERCIAL_SUB_TABS}
-          onNavigate={go}
-          commercialDisabled={commercialDisabled}
-          emptyTitle="Nenhuma movimentação comercial no período"
-          emptyDescription="O faturamento recebido, despesas comerciais e lucro líquido aparecerão aqui."
-          emptyActionLabel="Ver Vendas & Fiados"
-          onEmptyAction={() => go('/comercial/vendas')}
-        />
+        <Suspense fallback={commercialSuspenseFallback}>
+          <CommercialPage view="overview" onNavigate={go} />
+        </Suspense>
       );
     },
   });
@@ -434,23 +466,20 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const comercialVendasRoute = createRoute({
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/comercial/vendas',
+    validateSearch: parseCommercialSalesSearch,
     component: function ComercialVendasRouteComponent() {
       const go = useNavigatePath();
-      const commercialDisabled = useCommercialDisabled();
+      const search = comercialVendasRoute.useSearch();
       return (
-        <RoutePlaceholderPage
-          title="Vendas & Fiados"
-          subtitle="Registro à vista ou fiado com amortizações seguras."
-          currentPath="/comercial/vendas"
-          icon="commercial"
-          subTabs={COMMERCIAL_SUB_TABS}
-          onNavigate={go}
-          commercialDisabled={commercialDisabled}
-          emptyTitle="Nenhuma venda registrada"
-          emptyDescription="Acompanhe vendas à vista, recebimentos parciais e vencimentos de fiados."
-          emptyActionLabel="Ver Clientes"
-          onEmptyAction={() => go('/comercial/clientes')}
-        />
+        <Suspense fallback={commercialSuspenseFallback}>
+          <CommercialPage
+            view="sales"
+            onNavigate={go}
+            initialSalesFilter={search.status ?? 'all'}
+            initialClientId={search.clientId}
+            initialOpenNewSale={search.action === 'new'}
+          />
+        </Suspense>
       );
     },
   });
@@ -460,21 +489,10 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     path: '/comercial/clientes',
     component: function ComercialClientesRouteComponent() {
       const go = useNavigatePath();
-      const commercialDisabled = useCommercialDisabled();
       return (
-        <RoutePlaceholderPage
-          title="Clientes"
-          subtitle="Histórico de vendas, saldo em fiado e resumo por cliente."
-          currentPath="/comercial/clientes"
-          icon="commercial"
-          subTabs={COMMERCIAL_SUB_TABS}
-          onNavigate={go}
-          commercialDisabled={commercialDisabled}
-          emptyTitle="Nenhum cliente cadastrado"
-          emptyDescription="Cadastre clientes diretamente ou durante uma nova venda."
-          emptyActionLabel="Ver Catálogo"
-          onEmptyAction={() => go('/comercial/catalogo')}
-        />
+        <Suspense fallback={commercialSuspenseFallback}>
+          <CommercialPage view="clients" onNavigate={go} />
+        </Suspense>
       );
     },
   });
@@ -484,21 +502,10 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     path: '/comercial/catalogo',
     component: function ComercialCatalogoRouteComponent() {
       const go = useNavigatePath();
-      const commercialDisabled = useCommercialDisabled();
       return (
-        <RoutePlaceholderPage
-          title="Catálogo"
-          subtitle="Produtos e serviços com preço padrão editável por venda."
-          currentPath="/comercial/catalogo"
-          icon="commercial"
-          subTabs={COMMERCIAL_SUB_TABS}
-          onNavigate={go}
-          commercialDisabled={commercialDisabled}
-          emptyTitle="Nenhum item no catálogo"
-          emptyDescription="Adicione produtos e serviços recorrentes para agilizar o lançamento de vendas."
-          emptyActionLabel="Voltar ao Raio-X"
-          onEmptyAction={() => go('/comercial')}
-        />
+        <Suspense fallback={commercialSuspenseFallback}>
+          <CommercialPage view="catalog" onNavigate={go} />
+        </Suspense>
       );
     },
   });
