@@ -1,0 +1,199 @@
+import { z } from 'zod';
+import { isoDateSchema, yearMonthSchema } from '../date';
+import { AppError } from '../errors';
+import {
+  COVERAGE_STATUSES,
+  TRANSACTION_DIRECTIONS,
+  TRANSACTION_KINDS,
+  TRANSACTION_SCOPES,
+  TRANSACTION_STATUSES,
+} from '../ledger';
+import { nonNegativeCentsSchema, positiveCentsSchema } from '../money';
+import { expectedVersionSchema } from './wallet';
+
+export const transactionKindSchema = z.enum(TRANSACTION_KINDS);
+export const transactionDirectionSchema = z.enum(TRANSACTION_DIRECTIONS);
+export const transactionScopeSchema = z.enum(TRANSACTION_SCOPES);
+export const transactionStatusSchema = z.enum(TRANSACTION_STATUSES);
+export const coverageStatusSchema = z.enum(COVERAGE_STATUSES);
+
+const CURSOR_REGEX = /^(\d{4}-\d{2}-\d{2})\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+export interface TransactionCursor {
+  effectiveDate: string;
+  id: string;
+}
+
+export function encodeTransactionCursor(cursor: TransactionCursor): string {
+  return `${cursor.effectiveDate}|${cursor.id}`;
+}
+
+export function decodeTransactionCursor(raw: string): TransactionCursor {
+  const match = CURSOR_REGEX.exec(raw.trim());
+  if (!match) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Cursor de paginacao invalido.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          cursor: ['Cursor de paginacao invalido.'],
+        },
+      },
+    });
+  }
+
+  const effectiveDate = isoDateSchema.parse(match[1]);
+  return {
+    effectiveDate,
+    id: match[2]!,
+  };
+}
+
+export const listTransactionsQuerySchema = z
+  .object({
+    month: yearMonthSchema.optional(),
+    scope: z.enum(['all', 'personal', 'business']).default('all'),
+    status: z.enum(['all', 'pending', 'paid']).default('all'),
+    kind: transactionKindSchema.optional(),
+    accountId: z.string().uuid().optional(),
+    categoryId: z.string().uuid().optional(),
+    q: z.string().trim().max(120).optional(),
+    cursor: z.string().trim().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+
+export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
+
+export const createTransactionSchema = z
+  .object({
+    kind: z.enum(['income', 'expense', 'refund']),
+    scope: transactionScopeSchema,
+    status: transactionStatusSchema,
+    amountCents: positiveCentsSchema,
+    description: z
+      .string()
+      .trim()
+      .min(1, 'Descricao e obrigatoria.')
+      .max(200, 'Descricao deve ter no maximo 200 caracteres.'),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    dueDate: isoDateSchema,
+    paidDate: isoDateSchema.optional(),
+    accountId: z.string().uuid('Conta obrigatoria.'),
+    categoryId: z.string().uuid('Categoria invalida.').nullable().optional(),
+    installmentTotal: z.number().int().min(1).max(60).default(1),
+  })
+  .strict()
+  .refine(
+    (payload) => payload.installmentTotal === 1 || payload.status === 'pending',
+    {
+      path: ['status'],
+      message: 'Lancamentos parcelados devem ser criados como pendentes.',
+    },
+  );
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+
+export const updateTransactionSchema = z
+  .object({
+    description: z
+      .string()
+      .trim()
+      .min(1, 'Descricao nao pode ficar vazia.')
+      .max(200, 'Descricao deve ter no maximo 200 caracteres.')
+      .optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    amountCents: positiveCentsSchema.optional(),
+    scope: transactionScopeSchema.optional(),
+    dueDate: isoDateSchema.optional(),
+    paidDate: isoDateSchema.optional(),
+    accountId: z.string().uuid('Conta invalida.').optional(),
+    categoryId: z.string().uuid('Categoria invalida.').nullable().optional(),
+    expectedVersion: expectedVersionSchema,
+  })
+  .strict()
+  .refine(
+    (payload) =>
+      payload.description !== undefined ||
+      payload.notes !== undefined ||
+      payload.amountCents !== undefined ||
+      payload.scope !== undefined ||
+      payload.dueDate !== undefined ||
+      payload.paidDate !== undefined ||
+      payload.accountId !== undefined ||
+      payload.categoryId !== undefined,
+    { message: 'Informe ao menos um campo para atualizar o lancamento.' },
+  );
+
+export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+
+export const deleteTransactionQuerySchema = z
+  .object({
+    scope: z.enum(['single', 'all_installments']).default('single'),
+    expectedVersion: z.coerce.number().int().min(1),
+  })
+  .strict();
+
+export type DeleteTransactionQuery = z.infer<typeof deleteTransactionQuerySchema>;
+
+export const settleTransactionSchema = z
+  .object({
+    accountId: z.string().uuid('Conta invalida.').optional(),
+    paidDate: isoDateSchema.optional(),
+    expectedVersion: expectedVersionSchema,
+  })
+  .strict();
+
+export type SettleTransactionInput = z.infer<typeof settleTransactionSchema>;
+
+export const batchTransactionsSchema = z
+  .object({
+    action: z.enum(['settle', 'reserve']),
+    transactionIds: z
+      .array(z.string().uuid('ID de lancamento invalido.'))
+      .min(1, 'Selecione ao menos um lancamento.')
+      .max(50, 'Maximo de 50 lancamentos por lote.'),
+    accountId: z.string().uuid('Conta invalida.').optional(),
+    billsPocketAccountId: z.string().uuid('Caixinha de Contas invalida.').optional(),
+    paidDate: isoDateSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (payload) =>
+      payload.action !== 'reserve' || payload.billsPocketAccountId !== undefined,
+    {
+      path: ['billsPocketAccountId'],
+      message: 'Informe a Caixinha de Contas para reservar em lote.',
+    },
+  );
+
+export type BatchTransactionsInput = z.infer<typeof batchTransactionsSchema>;
+
+export const transactionDtoSchema = z.object({
+  id: z.string().uuid(),
+  kind: transactionKindSchema,
+  direction: transactionDirectionSchema,
+  scope: transactionScopeSchema,
+  status: transactionStatusSchema,
+  amountCents: positiveCentsSchema,
+  description: z.string(),
+  notes: z.string().nullable(),
+  dueDate: isoDateSchema,
+  paidDate: isoDateSchema.nullable(),
+  paidAt: z.string().datetime().nullable(),
+  effectiveDate: isoDateSchema,
+  accountId: z.string().uuid().nullable(),
+  categoryId: z.string().uuid().nullable(),
+  transferGroupId: z.string().uuid().nullable(),
+  installmentGroupId: z.string().uuid().nullable(),
+  installmentNumber: z.number().int().nullable(),
+  installmentTotal: z.number().int().nullable(),
+  reservedAmountCents: nonNegativeCentsSchema,
+  coverageStatus: coverageStatusSchema,
+  version: expectedVersionSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type TransactionDto = z.infer<typeof transactionDtoSchema>;

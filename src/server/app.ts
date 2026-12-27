@@ -1,9 +1,29 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { sanitizeReturnToPath } from '../domain/auth';
+import { createCategorySchema, listCategoriesQuerySchema } from '../domain/contracts/categories';
 import { updatePreferencesSchema } from '../domain/contracts/me';
+import {
+  batchTransactionsSchema,
+  createTransactionSchema,
+  deleteTransactionQuerySchema,
+  listTransactionsQuerySchema,
+  settleTransactionSchema,
+  updateTransactionSchema,
+} from '../domain/contracts/transactions';
+import {
+  createAccountSchema,
+  createReservationSchema,
+  createTransferSchema,
+  deleteVersionQuerySchema,
+  reconcileAccountSchema,
+  recordYieldSchema,
+  updateAccountSchema,
+  updateReservationSchema,
+  walletQuerySchema,
+} from '../domain/contracts/wallet';
 import { AppError, createErrorEnvelope, zodErrorToFieldErrors } from '../domain/errors';
 import {
   createArcticGoogleOAuthProvider,
@@ -21,12 +41,30 @@ import {
 } from './auth/service';
 import { createDatabase, type Database } from './db/client';
 import { isSecureOrigin, resolveServerEnv, type ServerEnv } from './env';
-import {
-  requireAuth,
-  requireIdempotencyKey,
-  type HonoAppEnv,
-} from './middleware/auth';
+import { requireAuth, requireIdempotencyKey, type HonoAppEnv } from './middleware/auth';
+import { createCategory, listCategories } from './modules/categories/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
+import {
+  batchTransactions,
+  createTransaction,
+  deleteTransaction,
+  listTransactions,
+  settleTransaction,
+  updateTransaction,
+} from './modules/transactions/service';
+import {
+  createAccount,
+  createReservation,
+  createTransfer,
+  deleteAccount,
+  deleteReservation,
+  getWalletOverview,
+  listAccounts,
+  reconcileAccount,
+  recordAccountYield,
+  updateAccount,
+  updateReservation,
+} from './modules/wallet/service';
 
 export interface CreateAppOptions {
   db?: Database;
@@ -35,6 +73,61 @@ export interface CreateAppOptions {
 }
 
 const OAUTH_COOKIE_TTL_SECONDS = 10 * 60;
+const uuidParamSchema = z.string().uuid('Identificador invalido.');
+
+async function parseJsonBody(c: Context<HonoAppEnv>): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Corpo JSON invalido. Nenhum dado foi alterado.',
+      stateMutated: false,
+    });
+  }
+}
+
+function parseUuidParam(rawId: string, fieldName = 'id'): string {
+  const parsed = uuidParamSchema.safeParse(rawId);
+  if (!parsed.success) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Identificador informado e invalido. Nenhum dado foi alterado.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          [fieldName]: ['Identificador deve ser um UUID valido.'],
+        },
+      },
+    });
+  }
+  return parsed.data;
+}
+
+function requireSessionContext(c: Context<HonoAppEnv>) {
+  const user = c.get('user');
+  if (!user) {
+    throw new AppError({
+      code: 'UNAUTHORIZED',
+      message: 'Sessao obrigatoria.',
+      stateMutated: false,
+    });
+  }
+  return { db: c.get('db'), user };
+}
+
+function requireMutationContext(c: Context<HonoAppEnv>) {
+  const user = c.get('user');
+  const idempotencyKey = c.get('idempotencyKey');
+  if (!user || !idempotencyKey) {
+    throw new AppError({
+      code: 'UNAUTHORIZED',
+      message: 'Sessao obrigatoria.',
+      stateMutated: false,
+    });
+  }
+  return { db: c.get('db'), user, idempotencyKey };
+}
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = new Hono<HonoAppEnv>();
@@ -206,46 +299,151 @@ export function createApp(options: CreateAppOptions = {}) {
       return c.json({ ok: true as const }, 200);
     })
     .get('/api/v1/me', requireAuth, async (c) => {
-      const db = c.get('db');
-      const user = c.get('user');
-      if (!user) {
-        throw new AppError({
-          code: 'UNAUTHORIZED',
-          message: 'Sessao obrigatoria.',
-          stateMutated: false,
-        });
-      }
-
+      const { db, user } = requireSessionContext(c);
       const payload = await getMeProfile(db, user.id);
       return c.json(payload, 200);
     })
     .patch('/api/v1/me/preferences', requireAuth, requireIdempotencyKey, async (c) => {
-      const db = c.get('db');
-      const user = c.get('user');
-      const idempotencyKey = c.get('idempotencyKey');
-
-      if (!user || !idempotencyKey) {
-        throw new AppError({
-          code: 'UNAUTHORIZED',
-          message: 'Sessao obrigatoria.',
-          stateMutated: false,
-        });
-      }
-
-      let rawBody: unknown;
-      try {
-        rawBody = await c.req.json();
-      } catch {
-        throw new AppError({
-          code: 'VALIDATION_ERROR',
-          message: 'Corpo JSON invalido. Nenhum dado foi alterado.',
-          stateMutated: false,
-        });
-      }
-
-      const parsed = updatePreferencesSchema.parse(rawBody);
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = updatePreferencesSchema.parse(await parseJsonBody(c));
       const result = await updateMePreferences(db, user.id, idempotencyKey, parsed);
-
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    // ---- Categorias (suporte base para classificacao no extrato) ----
+    .get('/api/v1/categories', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listCategoriesQuerySchema.parse(c.req.query());
+      const payload = await listCategories(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/categories', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createCategorySchema.parse(await parseJsonBody(c));
+      const result = await createCategory(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    // ---- MOD-003: Carteira, Contas, Caixinhas, Reservas e Transferencias ----
+    .get('/api/v1/wallet', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = walletQuerySchema.parse(c.req.query());
+      const payload = await getWalletOverview(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/accounts', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const payload = await listAccounts(db, user.id);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/accounts', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createAccountSchema.parse(await parseJsonBody(c));
+      const result = await createAccount(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/accounts/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const accountId = parseUuidParam(c.req.param('id'), 'accountId');
+      const parsed = updateAccountSchema.parse(await parseJsonBody(c));
+      const result = await updateAccount(db, user.id, accountId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/accounts/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const accountId = parseUuidParam(c.req.param('id'), 'accountId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteAccount(
+        db,
+        user.id,
+        accountId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/accounts/:id/reconcile', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const accountId = parseUuidParam(c.req.param('id'), 'accountId');
+      const parsed = reconcileAccountSchema.parse(await parseJsonBody(c));
+      const result = await reconcileAccount(db, user.id, accountId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/accounts/:id/yield', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const accountId = parseUuidParam(c.req.param('id'), 'accountId');
+      const parsed = recordYieldSchema.parse(await parseJsonBody(c));
+      const result = await recordAccountYield(db, user.id, accountId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/transfers', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createTransferSchema.parse(await parseJsonBody(c));
+      const result = await createTransfer(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/reservations', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createReservationSchema.parse(await parseJsonBody(c));
+      const result = await createReservation(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/reservations/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const reservationId = parseUuidParam(c.req.param('id'), 'reservationId');
+      const parsed = updateReservationSchema.parse(await parseJsonBody(c));
+      const result = await updateReservation(db, user.id, reservationId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/reservations/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const reservationId = parseUuidParam(c.req.param('id'), 'reservationId');
+      const query = deleteVersionQuerySchema.parse(c.req.query());
+      const result = await deleteReservation(
+        db,
+        user.id,
+        reservationId,
+        idempotencyKey,
+        query.expectedVersion,
+      );
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    // ---- MOD-002: Livro-Razao, Extrato e Acoes em Lote ----
+    .get('/api/v1/transactions', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listTransactionsQuerySchema.parse(c.req.query());
+      const payload = await listTransactions(db, user.id, query);
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/transactions', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createTransactionSchema.parse(await parseJsonBody(c));
+      const result = await createTransaction(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/transactions/batch', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = batchTransactionsSchema.parse(await parseJsonBody(c));
+      const result = await batchTransactions(db, user.id, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .patch('/api/v1/transactions/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const transactionId = parseUuidParam(c.req.param('id'), 'transactionId');
+      const parsed = updateTransactionSchema.parse(await parseJsonBody(c));
+      const result = await updateTransaction(db, user.id, transactionId, idempotencyKey, parsed);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/transactions/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const transactionId = parseUuidParam(c.req.param('id'), 'transactionId');
+      const query = deleteTransactionQuerySchema.parse(c.req.query());
+      const result = await deleteTransaction(db, user.id, transactionId, idempotencyKey, query);
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/transactions/:id/settle', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const transactionId = parseUuidParam(c.req.param('id'), 'transactionId');
+      const parsed = settleTransactionSchema.parse(await parseJsonBody(c));
+      const result = await settleTransaction(db, user.id, transactionId, idempotencyKey, parsed);
       return c.json(result.body, result.status as ContentfulStatusCode);
     });
 

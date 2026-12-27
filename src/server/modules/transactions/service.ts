@@ -1,0 +1,1158 @@
+import crypto from 'node:crypto';
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  decodeTransactionCursor,
+  encodeTransactionCursor,
+  type BatchTransactionsInput,
+  type CreateTransactionInput,
+  type DeleteTransactionQuery,
+  type ListTransactionsQuery,
+  type SettleTransactionInput,
+  type TransactionDto,
+  type UpdateTransactionInput,
+} from '../../../domain/contracts/transactions';
+import {
+  addMonthsToIsoDate,
+  getMonthBounds,
+  getTodayInSaoPaulo,
+  resolvePaidTimestamp,
+} from '../../../domain/date';
+import { AppError } from '../../../domain/errors';
+import {
+  assertPocketFreeBalanceAvailable,
+  calculatePocketFreeBalanceCents,
+  calculateRebalancedReservationCents,
+  resolveDirectionForKind,
+  splitInstallmentsCents,
+} from '../../../domain/ledger';
+import type { Database } from '../../db/client';
+import {
+  executeIdempotentTransaction,
+  type DbTransaction,
+  type IdempotentResult,
+} from '../../db/idempotency';
+import {
+  categories,
+  expenseReservations,
+  transactions,
+  type TransactionRow,
+} from '../../db/schema/index';
+import {
+  assertPocketCanCoverDebit,
+  getAccountCurrentBalanceCents,
+  getPocketTotalReservedCents,
+  getTransactionReservedTotalCents,
+  lockAccountForUpdate,
+  lockAccountsForUpdate,
+  toTransactionDto,
+} from '../wallet/pocket-helpers';
+
+export interface ListTransactionsResponse {
+  transactions: TransactionDto[];
+  nextCursor: string | null;
+}
+
+export interface SettleTransactionResponse {
+  transaction: TransactionDto;
+  consumedReservationCents: number;
+  releasedReservationCents: number;
+  allocationSuggestions: never[];
+}
+
+export interface BatchTransactionsResponse {
+  action: 'settle' | 'reserve';
+  processedCount: number;
+  transactions: TransactionDto[];
+}
+
+export async function listTransactions(
+  db: Database,
+  userId: string,
+  query: ListTransactionsQuery,
+): Promise<ListTransactionsResponse> {
+  const effectiveDateExpr = sql<string>`COALESCE(${transactions.paidDate}, ${transactions.dueDate})`;
+  const conditions = [eq(transactions.userId, userId)];
+
+  if (query.month) {
+    const { startDate, endDate } = getMonthBounds(query.month);
+    conditions.push(
+      or(
+        and(
+          eq(transactions.status, 'paid'),
+          gte(transactions.paidDate, startDate),
+          lte(transactions.paidDate, endDate),
+        ),
+        and(
+          eq(transactions.status, 'pending'),
+          gte(transactions.dueDate, startDate),
+          lte(transactions.dueDate, endDate),
+        ),
+      )!,
+    );
+  }
+
+  if (query.scope !== 'all') {
+    conditions.push(eq(transactions.scope, query.scope));
+  }
+
+  if (query.status !== 'all') {
+    conditions.push(eq(transactions.status, query.status));
+  }
+
+  if (query.kind) {
+    conditions.push(eq(transactions.kind, query.kind));
+  }
+
+  if (query.accountId) {
+    conditions.push(eq(transactions.accountId, query.accountId));
+  }
+
+  if (query.categoryId) {
+    conditions.push(eq(transactions.categoryId, query.categoryId));
+  }
+
+  if (query.q && query.q.length > 0) {
+    const pattern = `%${query.q}%`;
+    conditions.push(
+      or(ilike(transactions.description, pattern), ilike(transactions.notes, pattern))!,
+    );
+  }
+
+  if (query.cursor) {
+    const decoded = decodeTransactionCursor(query.cursor);
+    conditions.push(
+      sql`(${effectiveDateExpr}, ${transactions.id}) < (${decoded.effectiveDate}::date, ${decoded.id}::uuid)`,
+    );
+  }
+
+  const rows = await db
+    .select()
+    .from(transactions)
+    .where(and(...conditions))
+    .orderBy(desc(effectiveDateExpr), desc(transactions.id))
+    .limit(query.limit + 1);
+
+  const hasMore = rows.length > query.limit;
+  const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+
+  const reservedByTxId = new Map<string, number>();
+  if (pageRows.length > 0) {
+    const txIds = pageRows.map((row) => row.id);
+    const resRows = await db
+      .select({
+        transactionId: expenseReservations.transactionId,
+        totalReserved: sql<string>`COALESCE(SUM(${expenseReservations.reservedAmountCents}), 0)`,
+      })
+      .from(expenseReservations)
+      .where(
+        and(
+          eq(expenseReservations.userId, userId),
+          inArray(expenseReservations.transactionId, txIds),
+        ),
+      )
+      .groupBy(expenseReservations.transactionId);
+
+    for (const res of resRows) {
+      if (res.transactionId) {
+        reservedByTxId.set(res.transactionId, Number(res.totalReserved ?? 0));
+      }
+    }
+  }
+
+  const items = pageRows.map((row) => toTransactionDto(row, reservedByTxId.get(row.id) ?? 0));
+  const lastItem = items[items.length - 1];
+  const nextCursor =
+    hasMore && lastItem
+      ? encodeTransactionCursor({
+          effectiveDate: lastItem.effectiveDate,
+          id: lastItem.id,
+        })
+      : null;
+
+  return {
+    transactions: items,
+    nextCursor,
+  };
+}
+
+async function assertCategoryOwnership(
+  tx: DbTransaction,
+  userId: string,
+  categoryId: string | null | undefined,
+): Promise<void> {
+  if (!categoryId) return;
+
+  const rows = await tx
+    .select({ id: categories.id })
+    .from(categories)
+    .where(
+      and(
+        eq(categories.id, categoryId),
+        eq(categories.userId, userId),
+        isNull(categories.archivedAt),
+      ),
+    )
+    .limit(1);
+
+  if (rows.length === 0) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Categoria nao encontrada ou arquivada. Nenhum dado foi alterado.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          categoryId: ['Categoria invalida.'],
+        },
+      },
+    });
+  }
+}
+
+export async function createTransaction(
+  db: Database,
+  userId: string,
+  idempotencyKey: string,
+  input: CreateTransactionInput,
+  now = new Date(),
+): Promise<IdempotentResult<{ transaction: TransactionDto; transactions: TransactionDto[] }>> {
+  return executeIdempotentTransaction(
+    db,
+    {
+      userId,
+      idempotencyKey,
+      operationType: 'transactions.create',
+      now,
+    },
+    async (tx) => {
+      const account = await lockAccountForUpdate(tx, userId, input.accountId, 'accountId');
+      if (account.archivedAt) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Nao e possivel lancar em uma conta arquivada. Nenhum saldo foi alterado.',
+          stateMutated: false,
+          details: { fieldErrors: { accountId: ['Conta arquivada.'] } },
+        });
+      }
+
+      await assertCategoryOwnership(tx, userId, input.categoryId);
+
+      const direction = resolveDirectionForKind(input.kind);
+
+      if (input.status === 'paid' && direction === 'out') {
+        await assertPocketCanCoverDebit(
+          tx,
+          userId,
+          account,
+          input.amountCents,
+          'registrar despesa paga na Caixinha de Contas',
+        );
+      }
+
+      if (input.installmentTotal > 1) {
+        const installmentAmounts = splitInstallmentsCents(
+          input.amountCents,
+          input.installmentTotal,
+        );
+        const installmentGroupId = crypto.randomUUID();
+        const values = installmentAmounts.map((cents, idx) => ({
+          userId,
+          kind: input.kind,
+          direction,
+          scope: input.scope,
+          status: 'pending' as const,
+          amountCents: cents,
+          description: `${input.description} (${idx + 1}/${input.installmentTotal})`,
+          notes: input.notes ?? null,
+          dueDate: addMonthsToIsoDate(input.dueDate, idx),
+          paidDate: null,
+          paidAt: null,
+          accountId: account.id,
+          categoryId: input.categoryId ?? null,
+          installmentGroupId,
+          installmentNumber: idx + 1,
+          installmentTotal: input.installmentTotal,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        }));
+
+        const inserted = await tx.insert(transactions).values(values).returning();
+        const dtos = inserted.map((row) => toTransactionDto(row, 0));
+        return {
+          status: 201,
+          body: {
+            transaction: dtos[0]!,
+            transactions: dtos,
+          },
+        };
+      }
+
+      let paidAt: Date | null = null;
+      let paidDate: string | null = null;
+      if (input.status === 'paid') {
+        const resolved = resolvePaidTimestamp(input.paidDate ?? input.dueDate, now);
+        paidAt = resolved.paidAt;
+        paidDate = resolved.paidDate;
+      }
+
+      const [inserted] = await tx
+        .insert(transactions)
+        .values({
+          userId,
+          kind: input.kind,
+          direction,
+          scope: input.scope,
+          status: input.status,
+          amountCents: input.amountCents,
+          description: input.description,
+          notes: input.notes ?? null,
+          dueDate: input.dueDate,
+          paidDate,
+          paidAt,
+          accountId: account.id,
+          categoryId: input.categoryId ?? null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      const dto = toTransactionDto(inserted!, 0);
+      return {
+        status: 201,
+        body: {
+          transaction: dto,
+          transactions: [dto],
+        },
+      };
+    },
+  );
+}
+
+async function rebalanceReservationsForTransaction(
+  tx: DbTransaction,
+  userId: string,
+  transactionId: string,
+  newAmountCents: number,
+  now: Date,
+): Promise<{ totalReservedCents: number; releasedCents: number }> {
+  const existingReservations = await tx
+    .select()
+    .from(expenseReservations)
+    .where(
+      and(
+        eq(expenseReservations.userId, userId),
+        eq(expenseReservations.transactionId, transactionId),
+      ),
+    )
+    .orderBy(desc(expenseReservations.createdAt), desc(expenseReservations.id))
+    .for('update');
+
+  if (existingReservations.length === 0) {
+    return { totalReservedCents: 0, releasedCents: 0 };
+  }
+
+  const currentTotal = existingReservations.reduce((sum, r) => sum + r.reservedAmountCents, 0);
+  const { newReservedCents, releasedCents } = calculateRebalancedReservationCents(
+    newAmountCents,
+    currentTotal,
+  );
+
+  if (releasedCents === 0) {
+    return { totalReservedCents: currentTotal, releasedCents: 0 };
+  }
+
+  let toReduce = releasedCents;
+  for (const res of existingReservations) {
+    if (toReduce <= 0) break;
+    if (res.reservedAmountCents <= toReduce) {
+      toReduce -= res.reservedAmountCents;
+      await tx
+        .delete(expenseReservations)
+        .where(and(eq(expenseReservations.id, res.id), eq(expenseReservations.userId, userId)));
+    } else {
+      const updatedAmount = res.reservedAmountCents - toReduce;
+      toReduce = 0;
+      await tx
+        .update(expenseReservations)
+        .set({
+          reservedAmountCents: updatedAmount,
+          version: res.version + 1,
+          updatedAt: now,
+        })
+        .where(and(eq(expenseReservations.id, res.id), eq(expenseReservations.userId, userId)));
+    }
+  }
+
+  return { totalReservedCents: newReservedCents, releasedCents };
+}
+
+export async function updateTransaction(
+  db: Database,
+  userId: string,
+  transactionId: string,
+  idempotencyKey: string,
+  input: UpdateTransactionInput,
+  now = new Date(),
+): Promise<IdempotentResult<{ transaction: TransactionDto; releasedReservationCents: number }>> {
+  return executeIdempotentTransaction(
+    db,
+    {
+      userId,
+      idempotencyKey,
+      operationType: 'transactions.update',
+      now,
+    },
+    async (tx) => {
+      const rows = await tx
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+        .for('update')
+        .limit(1);
+
+      const existing = rows[0];
+      if (!existing) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Lancamento nao encontrado. Nenhum dado foi alterado.',
+          stateMutated: false,
+        });
+      }
+
+      if (existing.version !== input.expectedVersion) {
+        const reserved = await getTransactionReservedTotalCents(tx, userId, existing.id);
+        throw new AppError({
+          code: 'VERSION_CONFLICT',
+          message:
+            'Este lancamento foi alterado por outra acao. Revise o estado atual do servidor.',
+          stateMutated: false,
+          details: {
+            expectedVersion: input.expectedVersion,
+            currentVersion: existing.version,
+            serverSnapshot: toTransactionDto(existing, reserved),
+          },
+        });
+      }
+
+      // Edicao pareada atomica de transferencia (BR-003)
+      if (existing.kind === 'transfer' && existing.transferGroupId) {
+        const legs = await tx
+          .select()
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, userId),
+              eq(transactions.transferGroupId, existing.transferGroupId),
+            ),
+          )
+          .for('update');
+
+        const accountIds = legs.map((l) => l.accountId).filter((id): id is string => id !== null);
+        const lockedAccounts = await lockAccountsForUpdate(tx, userId, accountIds);
+
+        const newAmountCents = input.amountCents ?? existing.amountCents;
+        const deltaAmount = newAmountCents - existing.amountCents;
+
+        const outLeg = legs.find((l) => l.direction === 'out');
+        const inLeg = legs.find((l) => l.direction === 'in');
+
+        if (deltaAmount > 0 && outLeg?.accountId) {
+          const sourceAccount = lockedAccounts.get(outLeg.accountId);
+          if (sourceAccount) {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              sourceAccount,
+              deltaAmount,
+              'aumentar valor da transferencia',
+            );
+          }
+        } else if (deltaAmount < 0 && inLeg?.accountId) {
+          const destAccount = lockedAccounts.get(inLeg.accountId);
+          if (destAccount) {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              destAccount,
+              Math.abs(deltaAmount),
+              'reduzir valor recebido na transferencia',
+            );
+          }
+        }
+
+        const effectiveDate = input.paidDate ?? input.dueDate ?? existing.paidDate ?? existing.dueDate;
+        const { paidAt, paidDate } = resolvePaidTimestamp(effectiveDate, now);
+
+        let updatedPrimary: TransactionRow | undefined;
+        for (const leg of legs) {
+          const [updatedLeg] = await tx
+            .update(transactions)
+            .set({
+              amountCents: newAmountCents,
+              description: input.description ?? leg.description,
+              notes: input.notes !== undefined ? input.notes : leg.notes,
+              dueDate: paidDate,
+              paidDate,
+              paidAt,
+              version: leg.version + 1,
+              updatedAt: now,
+            })
+            .where(and(eq(transactions.id, leg.id), eq(transactions.userId, userId)))
+            .returning();
+
+          if (leg.id === existing.id) {
+            updatedPrimary = updatedLeg;
+          }
+        }
+
+        return {
+          status: 200,
+          body: {
+            transaction: toTransactionDto(updatedPrimary!, 0),
+            releasedReservationCents: 0,
+          },
+        };
+      }
+
+      if (input.categoryId !== undefined) {
+        await assertCategoryOwnership(tx, userId, input.categoryId);
+      }
+
+      const targetAccountId = input.accountId ?? existing.accountId;
+      const newAmountCents = input.amountCents ?? existing.amountCents;
+
+      const accountsToLock = [existing.accountId, targetAccountId].filter(
+        (id): id is string => id !== null,
+      );
+      const lockedAccounts = await lockAccountsForUpdate(tx, userId, accountsToLock);
+
+      if (targetAccountId) {
+        const targetAccount = lockedAccounts.get(targetAccountId);
+        if (!targetAccount || targetAccount.archivedAt) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Conta de destino nao encontrada ou arquivada. Nenhum dado foi alterado.',
+            stateMutated: false,
+            details: { fieldErrors: { accountId: ['Conta invalida.'] } },
+          });
+        }
+      }
+
+      // Validacao de saldo livre em bills_pocket para lancamentos pagos
+      if (existing.status === 'paid') {
+        const oldAccount = existing.accountId ? lockedAccounts.get(existing.accountId) : undefined;
+        const newAccount = targetAccountId ? lockedAccounts.get(targetAccountId) : undefined;
+
+        if (existing.accountId === targetAccountId && newAccount) {
+          const delta = newAmountCents - existing.amountCents;
+          if (existing.direction === 'out' && delta > 0) {
+            await assertPocketCanCoverDebit(tx, userId, newAccount, delta, 'aumentar saida paga');
+          } else if (existing.direction === 'in' && delta < 0) {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              newAccount,
+              Math.abs(delta),
+              'reduzir entrada paga',
+            );
+          }
+        } else {
+          if (oldAccount && existing.direction === 'in') {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              oldAccount,
+              existing.amountCents,
+              'mover entrada paga para outra conta',
+            );
+          }
+          if (newAccount && existing.direction === 'out') {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              newAccount,
+              newAmountCents,
+              'mover saida paga para esta caixinha',
+            );
+          }
+        }
+      }
+
+      const patch: Partial<typeof transactions.$inferInsert> = {
+        version: existing.version + 1,
+        updatedAt: now,
+      };
+
+      if (input.description !== undefined) patch.description = input.description;
+      if (input.notes !== undefined) patch.notes = input.notes;
+      if (input.amountCents !== undefined) patch.amountCents = input.amountCents;
+      if (input.scope !== undefined) patch.scope = input.scope;
+      if (input.dueDate !== undefined) patch.dueDate = input.dueDate;
+      if (input.accountId !== undefined) patch.accountId = input.accountId;
+      if (input.categoryId !== undefined) patch.categoryId = input.categoryId;
+
+      if (existing.status === 'paid' && input.paidDate !== undefined) {
+        const resolved = resolvePaidTimestamp(input.paidDate, now);
+        patch.paidDate = resolved.paidDate;
+        patch.paidAt = resolved.paidAt;
+      }
+
+      const [updated] = await tx
+        .update(transactions)
+        .set(patch)
+        .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+        .returning();
+
+      let reservedTotal = 0;
+      let releasedReservationCents = 0;
+
+      if (updated!.status === 'pending' && updated!.kind === 'expense') {
+        const rebalanced = await rebalanceReservationsForTransaction(
+          tx,
+          userId,
+          updated!.id,
+          updated!.amountCents,
+          now,
+        );
+        reservedTotal = rebalanced.totalReservedCents;
+        releasedReservationCents = rebalanced.releasedCents;
+      }
+
+      return {
+        status: 200,
+        body: {
+          transaction: toTransactionDto(updated!, reservedTotal),
+          releasedReservationCents,
+        },
+      };
+    },
+  );
+}
+
+export async function deleteTransaction(
+  db: Database,
+  userId: string,
+  transactionId: string,
+  idempotencyKey: string,
+  query: DeleteTransactionQuery,
+  now = new Date(),
+): Promise<IdempotentResult<{ deletedIds: string[] }>> {
+  return executeIdempotentTransaction(
+    db,
+    {
+      userId,
+      idempotencyKey,
+      operationType: 'transactions.delete',
+      now,
+    },
+    async (tx) => {
+      const rows = await tx
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+        .for('update')
+        .limit(1);
+
+      const existing = rows[0];
+      if (!existing) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Lancamento nao encontrado. Nenhum dado foi alterado.',
+          stateMutated: false,
+        });
+      }
+
+      if (existing.version !== query.expectedVersion) {
+        const reserved = await getTransactionReservedTotalCents(tx, userId, existing.id);
+        throw new AppError({
+          code: 'VERSION_CONFLICT',
+          message:
+            'Este lancamento foi alterado por outra acao. Atualize antes de excluir.',
+          stateMutated: false,
+          details: {
+            expectedVersion: query.expectedVersion,
+            currentVersion: existing.version,
+            serverSnapshot: toTransactionDto(existing, reserved),
+          },
+        });
+      }
+
+      let targets: TransactionRow[] = [existing];
+
+      if (existing.kind === 'transfer' && existing.transferGroupId) {
+        targets = await tx
+          .select()
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, userId),
+              eq(transactions.transferGroupId, existing.transferGroupId),
+            ),
+          )
+          .for('update');
+      } else if (query.scope === 'all_installments' && existing.installmentGroupId) {
+        targets = await tx
+          .select()
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, userId),
+              eq(transactions.installmentGroupId, existing.installmentGroupId),
+            ),
+          )
+          .for('update');
+      }
+
+      // Verifica se excluir alguma perna 'in' paga em bills_pocket violaria reservas ativas (BR-004)
+      const affectedAccountIds = targets
+        .filter((t) => t.status === 'paid' && t.direction === 'in' && t.accountId !== null)
+        .map((t) => t.accountId!);
+
+      if (affectedAccountIds.length > 0) {
+        const lockedAccounts = await lockAccountsForUpdate(tx, userId, affectedAccountIds);
+        const removedInByAccount = new Map<string, number>();
+        for (const t of targets) {
+          if (t.status === 'paid' && t.direction === 'in' && t.accountId) {
+            removedInByAccount.set(
+              t.accountId,
+              (removedInByAccount.get(t.accountId) ?? 0) + t.amountCents,
+            );
+          }
+        }
+        for (const [accId, removedCents] of removedInByAccount.entries()) {
+          const account = lockedAccounts.get(accId);
+          if (account) {
+            await assertPocketCanCoverDebit(
+              tx,
+              userId,
+              account,
+              removedCents,
+              'excluir entrada em Caixinha de Contas',
+            );
+          }
+        }
+      }
+
+      const deletedIds = targets.map((t) => t.id);
+      await tx
+        .delete(transactions)
+        .where(and(eq(transactions.userId, userId), inArray(transactions.id, deletedIds)));
+
+      return {
+        status: 200,
+        body: { deletedIds },
+      };
+    },
+  );
+}
+
+async function settleSingleTransactionInTx(
+  tx: DbTransaction,
+  params: {
+    userId: string;
+    existing: TransactionRow;
+    overrideAccountId?: string;
+    paidDate?: string;
+    now: Date;
+  },
+): Promise<SettleTransactionResponse> {
+  const { userId, existing, now } = params;
+
+  if (existing.status !== 'pending') {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Este lancamento ja esta consolidado (pago). Nenhum dado foi alterado.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          status: ['Lancamento ja esta pago.'],
+        },
+      },
+    });
+  }
+
+  const targetAccountId = params.overrideAccountId ?? existing.accountId;
+  if (!targetAccountId) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Conta de liquidacao obrigatoria. Nenhum dado foi alterado.',
+      stateMutated: false,
+      details: {
+        fieldErrors: {
+          accountId: ['Informe a conta para quitar o lancamento.'],
+        },
+      },
+    });
+  }
+
+  const existingReservations = await tx
+    .select()
+    .from(expenseReservations)
+    .where(
+      and(
+        eq(expenseReservations.userId, userId),
+        eq(expenseReservations.transactionId, existing.id),
+      ),
+    )
+    .for('update');
+
+  const accountsToLock = [
+    targetAccountId,
+    ...existingReservations.map((r) => r.billsPocketAccountId),
+  ];
+  const lockedAccounts = await lockAccountsForUpdate(tx, userId, accountsToLock);
+
+  const targetAccount = lockedAccounts.get(targetAccountId);
+  if (!targetAccount || targetAccount.archivedAt) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Conta de liquidacao nao encontrada ou arquivada. Nenhum saldo foi alterado.',
+      stateMutated: false,
+      details: { fieldErrors: { accountId: ['Conta de liquidacao invalida.'] } },
+    });
+  }
+
+  let consumedReservationCents = 0;
+  let releasedReservationCents = 0;
+
+  if (existing.direction === 'out') {
+    if (targetAccount.role === 'bills_pocket') {
+      // Quitar pela bills_pocket: consome reserva desta caixinha e libera eventual reserva de outras caixinhas (BR-004)
+      for (const res of existingReservations) {
+        if (res.billsPocketAccountId === targetAccount.id) {
+          consumedReservationCents += res.reservedAmountCents;
+        } else {
+          releasedReservationCents += res.reservedAmountCents;
+        }
+      }
+
+      const uncoveredDebitCents = Math.max(0, existing.amountCents - consumedReservationCents);
+      if (uncoveredDebitCents > 0) {
+        await assertPocketCanCoverDebit(
+          tx,
+          userId,
+          targetAccount,
+          uncoveredDebitCents,
+          'quitar despesa pela Caixinha de Contas',
+        );
+      }
+    } else {
+      // Quitar por outra conta: libera automaticamente todas as reservas na(s) bills_pocket (BR-004)
+      for (const res of existingReservations) {
+        releasedReservationCents += res.reservedAmountCents;
+      }
+    }
+  }
+
+  if (existingReservations.length > 0) {
+    await tx
+      .delete(expenseReservations)
+      .where(
+        and(
+          eq(expenseReservations.userId, userId),
+          eq(expenseReservations.transactionId, existing.id),
+        ),
+      );
+  }
+
+  const effectivePaidDate = params.paidDate ?? getTodayInSaoPaulo(now);
+  const { paidAt, paidDate } = resolvePaidTimestamp(effectivePaidDate, now);
+
+  const [updated] = await tx
+    .update(transactions)
+    .set({
+      status: 'paid',
+      accountId: targetAccount.id,
+      paidDate,
+      paidAt,
+      version: existing.version + 1,
+      updatedAt: now,
+    })
+    .where(and(eq(transactions.id, existing.id), eq(transactions.userId, userId)))
+    .returning();
+
+  return {
+    transaction: toTransactionDto(updated!, 0),
+    consumedReservationCents,
+    releasedReservationCents,
+    allocationSuggestions: [],
+  };
+}
+
+export async function settleTransaction(
+  db: Database,
+  userId: string,
+  transactionId: string,
+  idempotencyKey: string,
+  input: SettleTransactionInput,
+  now = new Date(),
+): Promise<IdempotentResult<SettleTransactionResponse>> {
+  return executeIdempotentTransaction(
+    db,
+    {
+      userId,
+      idempotencyKey,
+      operationType: 'transactions.settle',
+      now,
+    },
+    async (tx) => {
+      const rows = await tx
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+        .for('update')
+        .limit(1);
+
+      const existing = rows[0];
+      if (!existing) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Lancamento nao encontrado. Nenhum saldo foi alterado.',
+          stateMutated: false,
+        });
+      }
+
+      if (existing.version !== input.expectedVersion) {
+        const reserved = await getTransactionReservedTotalCents(tx, userId, existing.id);
+        throw new AppError({
+          code: 'VERSION_CONFLICT',
+          message:
+            'Este lancamento foi alterado por outra acao. Revise o estado atual do servidor.',
+          stateMutated: false,
+          details: {
+            expectedVersion: input.expectedVersion,
+            currentVersion: existing.version,
+            serverSnapshot: toTransactionDto(existing, reserved),
+          },
+        });
+      }
+
+      const settled = await settleSingleTransactionInTx(tx, {
+        userId,
+        existing,
+        overrideAccountId: input.accountId,
+        paidDate: input.paidDate,
+        now,
+      });
+
+      return {
+        status: 200,
+        body: settled,
+      };
+    },
+  );
+}
+
+export async function batchTransactions(
+  db: Database,
+  userId: string,
+  idempotencyKey: string,
+  input: BatchTransactionsInput,
+  now = new Date(),
+): Promise<IdempotentResult<BatchTransactionsResponse>> {
+  return executeIdempotentTransaction<BatchTransactionsResponse>(
+    db,
+    {
+      userId,
+      idempotencyKey,
+      operationType: `transactions.batch.${input.action}`,
+      now,
+    },
+    async (tx) => {
+      const uniqueIds = [...new Set(input.transactionIds)];
+      const rows = await tx
+        .select()
+        .from(transactions)
+        .where(and(eq(transactions.userId, userId), inArray(transactions.id, uniqueIds)))
+        .orderBy(asc(transactions.id))
+        .for('update');
+
+      if (rows.length !== uniqueIds.length) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message:
+            'Um ou mais lancamentos selecionados nao foram encontrados. Nenhum registro foi alterado.',
+          stateMutated: false,
+          details: {
+            fieldErrors: {
+              transactionIds: ['Um ou mais lancamentos nao foram encontrados.'],
+            },
+          },
+        });
+      }
+
+      if (input.action === 'settle') {
+        const settledDtos: TransactionDto[] = [];
+        for (const row of rows) {
+          const settled = await settleSingleTransactionInTx(tx, {
+            userId,
+            existing: row,
+            overrideAccountId: input.accountId,
+            paidDate: input.paidDate,
+            now,
+          });
+          settledDtos.push(settled.transaction);
+        }
+
+        return {
+          status: 200,
+          body: {
+            action: 'settle',
+            processedCount: settledDtos.length,
+            transactions: settledDtos,
+          },
+        };
+      }
+
+      // action === 'reserve' (all-or-nothing)
+      const pocket = await lockAccountForUpdate(
+        tx,
+        userId,
+        input.billsPocketAccountId!,
+        'billsPocketAccountId',
+      );
+      if (pocket.role !== 'bills_pocket' || pocket.archivedAt) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message:
+            'A reserva em lote exige uma Caixinha de Contas ativa. Nenhum saldo foi alterado.',
+          stateMutated: false,
+          details: {
+            fieldErrors: {
+              billsPocketAccountId: ['Selecione uma Caixinha de Contas ativa.'],
+            },
+          },
+        });
+      }
+
+      let totalNeededCents = 0;
+      const plan: Array<{
+        row: TransactionRow;
+        existingPocketRes: { id: string; reservedAmountCents: number; version: number } | null;
+        addCents: number;
+        finalReservedOnTx: number;
+      }> = [];
+
+      for (const row of rows) {
+        if (row.kind !== 'expense' || row.status !== 'pending') {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message:
+              'Apenas despesas pendentes podem ser reservadas em lote. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                transactionIds: [
+                  `Lancamento "${row.description}" nao e uma despesa pendente.`,
+                ],
+              },
+            },
+          });
+        }
+
+        const currentReservedOnTx = await getTransactionReservedTotalCents(tx, userId, row.id);
+        const uncoveredCents = Math.max(0, row.amountCents - currentReservedOnTx);
+        if (uncoveredCents === 0) {
+          plan.push({
+            row,
+            existingPocketRes: null,
+            addCents: 0,
+            finalReservedOnTx: currentReservedOnTx,
+          });
+          continue;
+        }
+
+        const existingPocketResRows = await tx
+          .select({
+            id: expenseReservations.id,
+            reservedAmountCents: expenseReservations.reservedAmountCents,
+            version: expenseReservations.version,
+          })
+          .from(expenseReservations)
+          .where(
+            and(
+              eq(expenseReservations.userId, userId),
+              eq(expenseReservations.billsPocketAccountId, pocket.id),
+              eq(expenseReservations.transactionId, row.id),
+            ),
+          )
+          .limit(1);
+
+        totalNeededCents += uncoveredCents;
+        plan.push({
+          row,
+          existingPocketRes: existingPocketResRows[0] ?? null,
+          addCents: uncoveredCents,
+          finalReservedOnTx: currentReservedOnTx + uncoveredCents,
+        });
+      }
+
+      const currentBalanceCents = await getAccountCurrentBalanceCents(tx, userId, pocket);
+      const totalReservedInPocket = await getPocketTotalReservedCents(tx, userId, pocket.id);
+
+      assertPocketFreeBalanceAvailable({
+        currentBalanceCents,
+        totalReservedCents: totalReservedInPocket,
+        requestedCents: totalNeededCents,
+        actionLabel: 'reservar lancamentos em lote',
+      });
+
+      const updatedDtos: TransactionDto[] = [];
+      for (const item of plan) {
+        if (item.addCents > 0) {
+          if (item.existingPocketRes) {
+            await tx
+              .update(expenseReservations)
+              .set({
+                reservedAmountCents: item.existingPocketRes.reservedAmountCents + item.addCents,
+                version: item.existingPocketRes.version + 1,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(expenseReservations.id, item.existingPocketRes.id),
+                  eq(expenseReservations.userId, userId),
+                ),
+              );
+          } else {
+            await tx.insert(expenseReservations).values({
+              userId,
+              billsPocketAccountId: pocket.id,
+              transactionId: item.row.id,
+              invoiceId: null,
+              reservedAmountCents: item.addCents,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+        }
+
+        updatedDtos.push(toTransactionDto(item.row, item.finalReservedOnTx));
+      }
+
+      // Garante invariante final apos o lote
+      const finalFreeBalance = calculatePocketFreeBalanceCents(
+        currentBalanceCents,
+        totalReservedInPocket + totalNeededCents,
+      );
+      if (finalFreeBalance < 0) {
+        throw new AppError({
+          code: 'POCKET_INSUFFICIENT_FREE_BALANCE',
+          message: 'Saldo livre insuficiente na Caixinha de Contas. Nenhum saldo foi alterado.',
+          stateMutated: false,
+        });
+      }
+
+      return {
+        status: 200,
+        body: {
+          action: 'reserve',
+          processedCount: updatedDtos.length,
+          transactions: updatedDtos,
+        },
+      };
+    },
+  );
+}

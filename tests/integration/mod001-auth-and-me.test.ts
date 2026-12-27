@@ -7,6 +7,7 @@ import { createDatabase, type DatabaseConnection } from '../../src/server/db/cli
 import { runMigrations } from '../../src/server/db/migrate';
 import { idempotencyKeys, sessions, users } from '../../src/server/db/schema/index';
 import type { ServerEnv } from '../../src/server/env';
+import { acquireIntegrationDbLock, resetDatabase } from './helpers/db-harness';
 
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgres://canario:canario@localhost:5432/canario_dev';
@@ -57,20 +58,25 @@ function createMockGoogleProvider(profile: GoogleUserProfile): GoogleOAuthProvid
 
 describe('MOD-001 — Integracao PostgreSQL 16 (OAuth, Sessao, /api/v1/me e Idempotencia)', () => {
   let connection: DatabaseConnection;
+  let releaseLock: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
+    releaseLock = await acquireIntegrationDbLock(DATABASE_URL);
     await runMigrations(DATABASE_URL);
     connection = createDatabase(DATABASE_URL);
   });
 
   beforeEach(async () => {
-    await connection.db.delete(idempotencyKeys);
-    await connection.db.delete(sessions);
-    await connection.db.delete(users);
+    await resetDatabase(connection.db);
   });
 
   afterAll(async () => {
-    await connection.close();
+    if (connection) {
+      await connection.close();
+    }
+    if (releaseLock) {
+      await releaseLock();
+    }
   });
 
   async function loginViaOAuth(
