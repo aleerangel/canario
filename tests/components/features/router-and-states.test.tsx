@@ -1,7 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryHistory } from '@tanstack/react-router';
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '@domain/contracts/me';
 import { App } from '@web/App';
@@ -271,5 +278,80 @@ describe('Guarda de autenticação, rotas canônicas (UX-IA-001) e 6 estados tra
       'Preferências atualizadas com sucesso.',
     );
     await expectNoA11yViolations(successView.container);
+  });
+
+  it('exibe fallback dark-first em português ao capturar erro inesperado de renderização e preserva notFoundComponent', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    const appRouter = createAppRouter({
+      history: createMemoryHistory({ initialEntries: ['/painel'] }),
+      onLoginRedirect: vi.fn(),
+    });
+    expect(appRouter.options.defaultErrorComponent).toBeDefined();
+
+    let shouldCrash = true;
+
+    const testRootRoute = createRootRoute({
+      component: () => <Outlet />,
+      errorComponent: appRouter.routeTree.options.errorComponent,
+      notFoundComponent: appRouter.routeTree.options.notFoundComponent,
+    });
+
+    const crashingRoute = createRoute({
+      getParentRoute: () => testRootRoute,
+      path: '/configuracoes',
+      component: function CrashingRouteComponent() {
+        if (shouldCrash) {
+          throw new TypeError('Falha inesperada simulada em renderização');
+        }
+        return (
+          <main>
+            <h1>Configurações recuperadas</h1>
+          </main>
+        );
+      },
+    });
+
+    const panelRoute = createRoute({
+      getParentRoute: () => testRootRoute,
+      path: '/painel',
+      component: () => (
+        <main>
+          <h1>Painel recuperado</h1>
+        </main>
+      ),
+    });
+
+    const testRouter = createRouter({
+      routeTree: testRootRoute.addChildren([crashingRoute, panelRoute]),
+      history: createMemoryHistory({ initialEntries: ['/configuracoes'] }),
+      defaultErrorComponent: appRouter.options.defaultErrorComponent,
+    });
+
+    const { container } = render(<RouterProvider router={testRouter} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Nenhum saldo ou configuração foi alterado/i);
+    expect(screen.queryByText(/Something went wrong/i)).not.toBeInTheDocument();
+    expect(container.querySelector('.bg-surface-canvas.text-text-primary')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Voltar ao Painel' })).toBeInTheDocument();
+
+    await expectNoA11yViolations(container);
+
+    // Clicar em "Tentar novamente" chama reset() e recupera a tela
+    shouldCrash = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Configurações recuperadas' }),
+    ).toBeInTheDocument();
+
+    // Rota inexistente continua exibindo notFoundComponent sem ser mascarada
+    await testRouter.navigate({ to: '/rota-inexistente' as never });
+    expect(
+      await screen.findByRole('heading', { name: 'Página não encontrada' }),
+    ).toBeInTheDocument();
+
+    consoleErrorSpy.mockRestore();
   });
 });

@@ -26,6 +26,8 @@ export interface ScreenStateViewProps {
   errorTitle?: string;
   errorDescription?: string;
   onRetry?: () => void | Promise<unknown>;
+  errorSecondaryActionLabel?: string;
+  onErrorSecondaryAction?: () => void | Promise<unknown>;
   offline?: boolean;
   lastSyncMinutesAgo?: number | null;
   queuedCount?: number;
@@ -44,6 +46,8 @@ export function ScreenStateView({
   errorTitle = 'Não foi possível carregar os dados',
   errorDescription = 'Nenhum saldo foi alterado. Verifique sua conexão e tente novamente.',
   onRetry,
+  errorSecondaryActionLabel,
+  onErrorSecondaryAction,
   offline = false,
   lastSyncMinutesAgo = null,
   queuedCount = 0,
@@ -114,10 +118,19 @@ export function ScreenStateView({
             <p className="text-sm text-text-secondary mb-5 max-w-[340px]">
               {errorDescription}
             </p>
-            {onRetry ? (
-              <Button variant="primary" onClick={onRetry}>
-                Tentar novamente
-              </Button>
+            {onRetry || (errorSecondaryActionLabel && onErrorSecondaryAction) ? (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {onRetry ? (
+                  <Button variant="primary" onClick={onRetry}>
+                    Tentar novamente
+                  </Button>
+                ) : null}
+                {errorSecondaryActionLabel && onErrorSecondaryAction ? (
+                  <Button variant="secondary" onClick={onErrorSecondaryAction}>
+                    {errorSecondaryActionLabel}
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </CardContent>
         </Card>

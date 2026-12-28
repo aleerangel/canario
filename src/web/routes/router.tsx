@@ -7,6 +7,8 @@ import {
   redirect,
   useLocation,
   useNavigate,
+  useRouter,
+  type ErrorComponentProps,
   type RouterHistory,
 } from '@tanstack/react-router';
 import { sanitizeReturnToPath } from '@domain/auth';
@@ -154,9 +156,60 @@ function buildReturnTo(pathname: string, searchStr: string): string {
   return sanitizeReturnToPath(fullPath, '/painel');
 }
 
+function RouteErrorContent({
+  reset,
+  asMain = false,
+}: Pick<ErrorComponentProps, 'reset'> & { asMain?: boolean }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+
+  const content = (
+    <ScreenStateView
+      state="error"
+      icon={<AlertCircleIcon size={24} />}
+      emptyTitle="Canário"
+      emptyDescription=""
+      errorTitle="Algo deu errado ao exibir esta tela"
+      errorDescription="Nenhum saldo ou configuração foi alterado. Tente novamente ou volte ao Painel."
+      onRetry={() => {
+        reset();
+        return router.invalidate();
+      }}
+      errorSecondaryActionLabel="Voltar ao Painel"
+      onErrorSecondaryAction={() => {
+        reset();
+        return navigate({ to: '/painel' });
+      }}
+    />
+  );
+
+  if (asMain) {
+    return (
+      <main className="min-h-dvh w-full bg-surface-canvas text-text-primary flex items-center justify-center px-4 py-8 safe-area-top">
+        {content}
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-[60dvh] w-full bg-surface-canvas text-text-primary flex items-center justify-center px-4 py-8">
+      {content}
+    </div>
+  );
+}
+
+function RootRouteErrorFallback({ reset }: ErrorComponentProps) {
+  return <RouteErrorContent reset={reset} asMain />;
+}
+
+function DefaultRouteErrorFallback({ reset }: ErrorComponentProps) {
+  return <RouteErrorContent reset={reset} />;
+}
+
 export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const rootRoute = createRootRoute({
     component: () => <Outlet />,
+    errorComponent: RootRouteErrorFallback,
     notFoundComponent: function NotFoundRoute() {
       const navigate = useNavigate();
       return (
@@ -685,6 +738,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     routeTree,
     history: options.history,
     defaultPreload: 'intent',
+    defaultErrorComponent: DefaultRouteErrorFallback,
   });
 }
 

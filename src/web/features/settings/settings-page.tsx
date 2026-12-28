@@ -317,7 +317,7 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
       {pushQuery.data ? (
         <PushSettingsCard
           vapidPublicKey={pushQuery.data.vapidPublicKey}
-          subscriptionsCount={pushQuery.data.subscriptions.length}
+          subscriptionsCount={pushQuery.data.items?.length ?? 0}
           onManageNotifications={
             onNavigate ? () => onNavigate('/notificacoes') : undefined
           }

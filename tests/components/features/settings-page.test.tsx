@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '@domain/contracts/me';
+import type { PushSubscriptionsListResponseDto } from '@domain/contracts/notifications';
 import { App } from '@web/App';
 import { createQueryClient } from '@web/lib/query-client';
 import { createAppRouter } from '@web/routes/router';
@@ -18,6 +19,27 @@ const BASE_USER: UserProfile = {
   emergencyCostOverrideCents: null,
   createdAt: '2026-10-01T10:00:00.000Z',
   updatedAt: '2026-10-01T10:00:00.000Z',
+};
+
+const PUSH_SUBSCRIPTIONS_RESPONSE: PushSubscriptionsListResponseDto = {
+  vapidPublicKey:
+    'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+  items: [
+    {
+      id: '33333333-3333-4333-8333-333333333331',
+      endpoint: 'https://push.example.com/sub/iphone',
+      userAgent: 'Safari iOS',
+      createdAt: '2026-10-01T10:00:00.000Z',
+      lastUsedAt: '2026-10-02T10:00:00.000Z',
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333332',
+      endpoint: 'https://push.example.com/sub/desktop',
+      userAgent: 'Chrome Desktop',
+      createdAt: '2026-10-01T12:00:00.000Z',
+      lastUsedAt: null,
+    },
+  ],
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -56,6 +78,10 @@ describe('Tela /configuracoes — GET/PATCH /api/v1/me e toggle comercial (UX-SC
         return jsonResponse({ user: currentUser }, 200);
       }
 
+      if (url.endsWith('/api/v1/push/subscriptions') && method === 'GET') {
+        return jsonResponse(PUSH_SUBSCRIPTIONS_RESPONSE, 200);
+      }
+
       if (url.endsWith('/api/v1/me/preferences') && method === 'PATCH') {
         const headers = new Headers(init?.headers);
         capturedHeaders.push(headers.get('Idempotency-Key'));
@@ -86,6 +112,12 @@ describe('Tela /configuracoes — GET/PATCH /api/v1/me e toggle comercial (UX-SC
     expect(
       screen.getByLabelText('Nome de exibição comercial (opcional)'),
     ).toHaveValue('Estúdio Rangel');
+
+    // Card Web Push renderiza com a contagem real vinda de { vapidPublicKey, items } sem crash
+    expect(
+      await screen.findByRole('heading', { name: 'Web Push neste dispositivo' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Inscrito · 2 dispositivos conectados')).toBeInTheDocument();
 
     await expectNoA11yViolations(container);
 
