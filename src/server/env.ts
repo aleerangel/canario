@@ -7,6 +7,9 @@ export interface ServerBindings {
   GOOGLE_CLIENT_SECRET?: string;
   ALLOWED_USER_EMAIL?: string;
   SESSION_SECRET?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export interface ServerEnv {
@@ -16,6 +19,15 @@ export interface ServerEnv {
   GOOGLE_CLIENT_SECRET: string;
   ALLOWED_USER_EMAIL: string;
   SESSION_SECRET: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+}
+
+export interface VapidConfig {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
 }
 
 function readVar(
@@ -37,7 +49,9 @@ function readVar(
 }
 
 export function resolveServerEnv(bindings?: ServerBindings): ServerEnv {
-  const requiredKeys: Array<keyof ServerEnv> = [
+  const requiredKeys: Array<
+    'DATABASE_URL' | 'APP_BASE_URL' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'ALLOWED_USER_EMAIL' | 'SESSION_SECRET'
+  > = [
     'DATABASE_URL',
     'APP_BASE_URL',
     'GOOGLE_CLIENT_ID',
@@ -67,7 +81,28 @@ export function resolveServerEnv(bindings?: ServerBindings): ServerEnv {
     });
   }
 
+  const vapidPublicKey = readVar(bindings, 'VAPID_PUBLIC_KEY');
+  const vapidPrivateKey = readVar(bindings, 'VAPID_PRIVATE_KEY');
+  const vapidSubject = readVar(bindings, 'VAPID_SUBJECT');
+
+  if (vapidPublicKey) resolved.VAPID_PUBLIC_KEY = vapidPublicKey;
+  if (vapidPrivateKey) resolved.VAPID_PRIVATE_KEY = vapidPrivateKey;
+  if (vapidSubject) resolved.VAPID_SUBJECT = vapidSubject;
+
   return resolved as ServerEnv;
+}
+
+export function resolveVapidConfig(env: ServerEnv): VapidConfig | null {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
+    return null;
+  }
+
+  const subject = env.VAPID_SUBJECT ?? `mailto:${env.ALLOWED_USER_EMAIL}`;
+  return {
+    publicKey: env.VAPID_PUBLIC_KEY,
+    privateKey: env.VAPID_PRIVATE_KEY,
+    subject,
+  };
 }
 
 export function isSecureOrigin(appBaseUrl: string): boolean {

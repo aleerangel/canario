@@ -5,6 +5,7 @@ export * from './categories';
 export * from './commercial';
 export * from './enums';
 export * from './indicators';
+export * from './notifications';
 export * from './planning';
 export * from './reservations';
 export * from './transactions';
