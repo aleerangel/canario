@@ -11,11 +11,20 @@ import {
   createTransaction,
   deleteTransaction,
   fetchTransactions,
+  generateIdempotencyKey,
   settleTransaction,
   updateTransaction,
+  type CreateTransactionResponse,
   type FetchTransactionsParams,
+  type SettleTransactionResponse,
+  type UpdateTransactionResponse,
 } from '@web/lib/api-client';
 import { WALLET_QUERY_KEYS } from '@web/features/wallet/use-wallet';
+import {
+  enqueueOutboxMutation,
+  isNavigatorOffline,
+  isOfflineOrNetworkError,
+} from '@web/offline/outbox';
 
 export const TRANSACTIONS_QUERY_KEYS = {
   all: ['transactions'] as const,
@@ -50,24 +59,65 @@ function invalidateAfterTransactionChange(queryClient: ReturnType<typeof useQuer
   void queryClient.invalidateQueries({ queryKey: ['planning'] });
 }
 
+const TRANSACTION_INVALIDATE_KEYS = [
+  ['transactions'],
+  ['wallet'],
+  ['accounts'],
+  ['dashboard'],
+  ['cards'],
+  ['planning'],
+] as const;
+
 export function useCreateTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       input,
       idempotencyKey,
     }: {
       input: CreateTransactionInput;
       idempotencyKey?: string;
-    }) => createTransaction(input, { idempotencyKey }),
-    onSuccess: () => invalidateAfterTransactionChange(queryClient),
+    }): Promise<CreateTransactionResponse & { queuedOffline?: boolean }> => {
+      const key = idempotencyKey ?? generateIdempotencyKey();
+      const enqueue = async () => {
+        await enqueueOutboxMutation({
+          method: 'POST',
+          url: '/api/v1/transactions',
+          body: input as unknown as Record<string, unknown>,
+          idempotencyKey: key,
+          entityLabel: input.description,
+          operationLabel: 'Criar lançamento',
+          invalidateKeys: TRANSACTION_INVALIDATE_KEYS,
+        });
+        return { queuedOffline: true } as unknown as CreateTransactionResponse & {
+          queuedOffline?: boolean;
+        };
+      };
+
+      if (isNavigatorOffline()) {
+        return enqueue();
+      }
+      try {
+        return await createTransaction(input, { idempotencyKey: key });
+      } catch (error) {
+        if (isOfflineOrNetworkError(error)) {
+          return enqueue();
+        }
+        throw error;
+      }
+    },
+    onSuccess: (result) => {
+      if (!result?.queuedOffline) {
+        invalidateAfterTransactionChange(queryClient);
+      }
+    },
   });
 }
 
 export function useUpdateTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       input,
       idempotencyKey,
@@ -75,8 +125,40 @@ export function useUpdateTransactionMutation() {
       id: string;
       input: UpdateTransactionInput;
       idempotencyKey?: string;
-    }) => updateTransaction(id, input, { idempotencyKey }),
-    onSuccess: () => invalidateAfterTransactionChange(queryClient),
+    }): Promise<UpdateTransactionResponse & { queuedOffline?: boolean }> => {
+      const key = idempotencyKey ?? generateIdempotencyKey();
+      const enqueue = async () => {
+        await enqueueOutboxMutation({
+          method: 'PATCH',
+          url: `/api/v1/transactions/${id}`,
+          body: input as unknown as Record<string, unknown>,
+          idempotencyKey: key,
+          entityLabel: input.description ?? 'Lançamento',
+          operationLabel: 'Editar lançamento',
+          invalidateKeys: TRANSACTION_INVALIDATE_KEYS,
+        });
+        return { queuedOffline: true } as unknown as UpdateTransactionResponse & {
+          queuedOffline?: boolean;
+        };
+      };
+
+      if (isNavigatorOffline()) {
+        return enqueue();
+      }
+      try {
+        return await updateTransaction(id, input, { idempotencyKey: key });
+      } catch (error) {
+        if (isOfflineOrNetworkError(error)) {
+          return enqueue();
+        }
+        throw error;
+      }
+    },
+    onSuccess: (result) => {
+      if (!result?.queuedOffline) {
+        invalidateAfterTransactionChange(queryClient);
+      }
+    },
   });
 }
 
@@ -99,7 +181,7 @@ export function useDeleteTransactionMutation() {
 export function useSettleTransactionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       input,
       idempotencyKey,
@@ -107,8 +189,40 @@ export function useSettleTransactionMutation() {
       id: string;
       input: SettleTransactionInput;
       idempotencyKey?: string;
-    }) => settleTransaction(id, input, { idempotencyKey }),
-    onSuccess: () => invalidateAfterTransactionChange(queryClient),
+    }): Promise<SettleTransactionResponse & { queuedOffline?: boolean }> => {
+      const key = idempotencyKey ?? generateIdempotencyKey();
+      const enqueue = async () => {
+        await enqueueOutboxMutation({
+          method: 'POST',
+          url: `/api/v1/transactions/${id}/settle`,
+          body: input as unknown as Record<string, unknown>,
+          idempotencyKey: key,
+          entityLabel: 'Pendência financeira',
+          operationLabel: 'Quitar lançamento',
+          invalidateKeys: TRANSACTION_INVALIDATE_KEYS,
+        });
+        return { queuedOffline: true } as unknown as SettleTransactionResponse & {
+          queuedOffline?: boolean;
+        };
+      };
+
+      if (isNavigatorOffline()) {
+        return enqueue();
+      }
+      try {
+        return await settleTransaction(id, input, { idempotencyKey: key });
+      } catch (error) {
+        if (isOfflineOrNetworkError(error)) {
+          return enqueue();
+        }
+        throw error;
+      }
+    },
+    onSuccess: (result) => {
+      if (!result?.queuedOffline) {
+        invalidateAfterTransactionChange(queryClient);
+      }
+    },
   });
 }
 

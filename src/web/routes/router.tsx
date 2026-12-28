@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { sanitizeReturnToPath } from '@domain/auth';
 import {
+  AlertCircleIcon,
   AppShell,
   Button,
   OfflineStatusBanner,
@@ -20,7 +21,7 @@ import { LoginPage } from '@web/features/auth/login-page';
 import { getUserInitials, useMeQuery } from '@web/features/auth/use-session';
 import { SaleSheet } from '@web/features/commercial/sale-sheet';
 import type { SalesFilterKind } from '@web/features/commercial/commercial-page';
-import { RoutePlaceholderPage } from '@web/features/placeholders/route-placeholder-page';
+import { useUnreadNotificationsCountQuery } from '@web/features/notifications/use-notifications';
 import { SettingsPage } from '@web/features/settings/settings-page';
 import {
   QuickActionSheet,
@@ -37,6 +38,7 @@ import {
   useCategoriesQuery,
 } from '@web/features/wallet/use-wallet';
 import { isApiClientError } from '@web/lib/api-client';
+import { ConflictResolutionDialog } from '@web/offline/conflict-resolution-dialog';
 import { useNetworkStatus } from '@web/offline/network-status';
 
 const DashboardPage = lazy(() =>
@@ -74,6 +76,29 @@ const CommercialPage = lazy(() =>
     default: m.CommercialPage,
   })),
 );
+
+const WrappedPage = lazy(() =>
+  import('@web/features/wrapped/wrapped-page').then((m) => ({
+    default: m.WrappedPage,
+  })),
+);
+
+const NotificationsPage = lazy(() =>
+  import('@web/features/notifications/notifications-page').then((m) => ({
+    default: m.NotificationsPage,
+  })),
+);
+
+export interface WrappedSearchParams {
+  month?: string;
+}
+
+function parseWrappedSearch(search: Record<string, unknown>): WrappedSearchParams {
+  if (typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)) {
+    return { month: search.month };
+  }
+  return {};
+}
 
 export interface LoginSearchParams {
   error?: string;
@@ -189,13 +214,25 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function AuthenticatedLayoutComponent() {
       const navigate = useNavigate();
       const location = useLocation();
-      const { isOnline, lastSyncMinutesAgo, queuedCount } = useNetworkStatus();
+      const {
+        isOnline,
+        lastSyncMinutesAgo,
+        queuedCount,
+        conflictCount,
+        conflictItems,
+        isSyncing,
+        syncNow,
+      } = useNetworkStatus();
       const [quickActionOpen, setQuickActionOpen] = useState(false);
       const [globalTxOpen, setGlobalTxOpen] = useState(false);
       const [globalTxKind, setGlobalTxKind] = useState<TransactionFormKind>('expense');
       const [globalSaleOpen, setGlobalSaleOpen] = useState(false);
+      const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
 
       const meQuery = useMeQuery();
+      const unreadQuery = useUnreadNotificationsCountQuery({
+        enabled: isOnline && Boolean(meQuery.data?.user),
+      });
       const accountsQuery = useAccountsQuery({ enabled: globalTxOpen });
       const cardsQuery = useCardsQuery({ enabled: globalTxOpen });
       const categoriesQuery = useCategoriesQuery({ enabled: globalTxOpen });
@@ -266,6 +303,8 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
         setGlobalTxOpen(true);
       }
 
+      const activeConflict = conflictItems[0] ?? null;
+
       return (
         <>
           <AppShell
@@ -275,23 +314,77 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
             }}
             onQuickAction={() => setQuickActionOpen(true)}
             commercialEnabled={user.businessModeEnabled}
-            unreadNotifications={0}
+            unreadNotifications={unreadQuery.data?.unreadCount ?? 0}
             user={{
               name: user.name,
               initials: getUserInitials(user.name),
             }}
             banner={
-              !isOnline || queuedCount > 0 ? (
-                <OfflineStatusBanner
-                  offline={!isOnline}
-                  lastSyncMinutesAgo={lastSyncMinutesAgo}
-                  queuedCount={queuedCount}
-                />
+              !isOnline || queuedCount > 0 || conflictCount > 0 ? (
+                <div className="space-y-2 mb-3.5">
+                  <OfflineStatusBanner
+                    offline={!isOnline}
+                    lastSyncMinutesAgo={lastSyncMinutesAgo}
+                    queuedCount={queuedCount}
+                    className="mb-0"
+                  />
+
+                  {isOnline && queuedCount > 0 && conflictCount === 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-control bg-surface-subtle border border-border-hairline text-xs text-text-secondary">
+                      <span>
+                        {isSyncing
+                          ? 'Sincronizando alterações salvas offline…'
+                          : 'Conexão restabelecida com itens pendentes na fila segura.'}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isSyncing}
+                        submitting={isSyncing}
+                        submittingLabel="Sincronizando…"
+                        onClick={() => {
+                          void syncNow();
+                        }}
+                      >
+                        Sincronizar agora
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {conflictCount > 0 && activeConflict ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-control bg-semantic-danger-soft border border-semantic-danger-border text-xs text-semantic-danger font-semibold"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircleIcon size={16} />
+                        <span>
+                          {conflictCount === 1
+                            ? '1 alteração offline precisa de resolução de conflito.'
+                            : `${conflictCount} alterações offline precisam de resolução de conflito.`}
+                        </span>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConflictDialogOpen(true)}
+                      >
+                        Resolver conflito
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
               ) : undefined
             }
           >
             <Outlet />
           </AppShell>
+
+          <ConflictResolutionDialog
+            open={conflictDialogOpen && Boolean(activeConflict)}
+            onOpenChange={setConflictDialogOpen}
+            conflictItem={activeConflict}
+          />
 
           <QuickActionSheet
             open={quickActionOpen}
@@ -513,24 +606,21 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const retrospectivaRoute = createRoute({
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/retrospectiva',
+    validateSearch: parseWrappedSearch,
     component: function RetrospectivaRouteComponent() {
       const go = useNavigatePath();
+      const search = retrospectivaRoute.useSearch();
       return (
-        <RoutePlaceholderPage
-          title="Retrospectiva"
-          subtitle="Resumo mensal consolidado de meses anteriores fechados."
-          currentPath="/retrospectiva"
-          icon="wrapped"
-          headerAction={
-            <Button variant="secondary" size="sm" onClick={() => go('/painel')}>
-              Fechar
-            </Button>
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="max-w-[460px] mx-auto space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="card" className="h-[440px] w-full" />
+            </div>
           }
-          emptyTitle="Nenhuma retrospectiva disponível"
-          emptyDescription="Ao concluir um mês fechado com movimentações, seus indicadores aparecerão aqui."
-          emptyActionLabel="Voltar ao Painel"
-          onEmptyAction={() => go('/painel')}
-        />
+        >
+          <WrappedPage initialMonth={search.month} onNavigate={go} />
+        </Suspense>
       );
     },
   });
@@ -541,16 +631,16 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     component: function NotificacoesRouteComponent() {
       const go = useNavigatePath();
       return (
-        <RoutePlaceholderPage
-          title="Notificações"
-          subtitle="Alertas de vencimentos, faturas, fiados e preferências de Web Push."
-          currentPath="/notificacoes"
-          icon="notifications"
-          emptyTitle="Tudo em dia por aqui"
-          emptyDescription="Nenhum alerta pendente no momento."
-          emptyActionLabel="Voltar ao Painel"
-          onEmptyAction={() => go('/painel')}
-        />
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="max-w-[680px] space-y-4">
+              <Skeleton rounded="control" className="h-9 w-40" />
+              <Skeleton rounded="card" className="h-56 w-full" />
+            </div>
+          }
+        >
+          <NotificationsPage onNavigate={go} />
+        </Suspense>
       );
     },
   });
@@ -560,8 +650,10 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     path: '/configuracoes',
     component: function ConfiguracoesRouteComponent() {
       const navigate = useNavigate();
+      const go = useNavigatePath();
       return (
         <SettingsPage
+          onNavigate={go}
           onLoggedOut={() => {
             void navigate({ to: '/entrar', replace: true });
           }}
