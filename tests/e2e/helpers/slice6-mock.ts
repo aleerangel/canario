@@ -4,6 +4,7 @@ import type {
   NotificationPreferencesDto,
   NotificationsListResponseDto,
   PushSubscriptionDto,
+  PushSubscriptionsListResponseDto,
 } from '../../../src/domain/contracts/notifications';
 import type { WrappedResponseDto } from '../../../src/domain/contracts/wrapped';
 import { addMonthsToYearMonth } from '../../../src/domain/date';
@@ -526,10 +527,14 @@ export async function mockSlice6Api(
   await page.route('**/api/v1/push/subscriptions*', async (route) => {
     const method = route.request().method();
     if (method === 'GET') {
+      const payload: PushSubscriptionsListResponseDto = {
+        vapidPublicKey,
+        items: subscriptions,
+      };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ vapidPublicKey, subscriptions }),
+        body: JSON.stringify(payload),
       });
       return;
     }

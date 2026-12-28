@@ -48,6 +48,7 @@ import type {
   NotificationPreferencesDto,
   NotificationsListResponseDto,
   PushSubscriptionDto,
+  PushSubscriptionsListResponseDto,
   PushTestResponseDto,
   UpdateNotificationPreferencesInput,
 } from '@domain/contracts/notifications';
@@ -1489,16 +1490,13 @@ export async function updateNotificationPreferences(
 
 export async function fetchPushSubscriptions(
   customFetch?: typeof fetch,
-): Promise<{ vapidPublicKey: string | null; subscriptions: PushSubscriptionDto[] }> {
+): Promise<PushSubscriptionsListResponseDto> {
   const client = createRpcClient(customFetch);
   const response = await rpcJsonRequest(client.api.v1.push.subscriptions.$url(), {
     method: 'GET',
     customFetch,
   });
-  return (await response.json()) as {
-    vapidPublicKey: string | null;
-    subscriptions: PushSubscriptionDto[];
-  };
+  return (await response.json()) as PushSubscriptionsListResponseDto;
 }
 
 export async function createPushSubscription(

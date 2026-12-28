@@ -132,6 +132,11 @@ export interface PushSubscriptionDto {
   lastUsedAt: string | null;
 }
 
+export interface PushSubscriptionsListResponseDto {
+  vapidPublicKey: string | null;
+  items: PushSubscriptionDto[];
+}
+
 export interface NotificationsListResponseDto {
   unreadCount: number;
   items: NotificationDto[];

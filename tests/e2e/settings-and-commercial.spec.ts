@@ -6,6 +6,7 @@ import {
   assertNoInternalSpecCodes,
   mockAuthenticatedSession,
 } from './helpers/auth-mock';
+import { mockSlice6Api } from './helpers/slice6-mock';
 
 test.describe('Configurações /configuracoes e Toggle Modo Comercial (REQ-002, UX-SCR-007, UX-IA-002)', () => {
   test('alterna Modo Comercial ocultando grupo Comercial sem mover as 4 abas mobile e passa axe-core', async ({
@@ -142,5 +143,99 @@ test.describe('Configurações /configuracoes e Toggle Modo Comercial (REQ-002, 
     await page.waitForURL((url) => url.pathname === '/entrar');
     expect(controller.getLogoutCount()).toBe(1);
     await expect(page.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
+  });
+
+  test('navega para /configuracoes pelo shell com contrato real { vapidPublicKey, items }, sem crash, sem erros de console e sem violações axe-core (CR-003)', async ({
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    await mockSlice6Api(page, {
+      user: {
+        name: 'Alexandre Rangel',
+        businessModeEnabled: true,
+        businessDisplayName: 'Estúdio Rangel',
+      },
+      initialPushSubscriptions: [
+        {
+          id: '66666666-1001-4000-8000-000000000001',
+          endpoint: 'https://web.push.apple.com/iphone-sub',
+          userAgent: 'Safari iOS',
+          createdAt: '2026-12-27T12:00:00.000Z',
+          lastUsedAt: '2026-12-28T10:00:00.000Z',
+        },
+        {
+          id: '66666666-1002-4000-8000-000000000002',
+          endpoint: 'https://fcm.googleapis.com/fcm/send/desktop-sub',
+          userAgent: 'Chrome Desktop',
+          createdAt: '2026-12-27T14:00:00.000Z',
+          lastUsedAt: null,
+        },
+      ],
+    });
+
+    await page.goto('/notificacoes');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Notificações' }),
+    ).toBeVisible();
+
+    const isMobile = testInfo.project.name === 'iphone-390';
+    if (isMobile) {
+      await page.locator('header').getByRole('button', { name: 'Configurações' }).click();
+    } else {
+      const sidebar = page.locator('aside[aria-label="Navegação principal"]');
+      await sidebar.getByRole('button', { name: 'Abrir configurações' }).click();
+    }
+
+    await page.waitForURL((url) => url.pathname === '/configuracoes');
+
+    // Renderização integral: Perfil, Modo Comercial, Web Push (com contagem real de items) e Sessão
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Configurações' }),
+    ).toBeVisible();
+    await expect(page.getByText('titular@canario.test · Google OAuth')).toBeVisible();
+    await expect(page.getByLabel('Nome de exibição', { exact: true })).toHaveValue(
+      'Alexandre Rangel',
+    );
+    await expect(page.getByRole('switch', { name: /Modo comercial/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(
+      page.getByLabel('Nome de exibição comercial (opcional)'),
+    ).toHaveValue('Estúdio Rangel');
+    await expect(
+      page.getByRole('heading', { name: 'Web Push neste dispositivo' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Inscrito · 2 dispositivos conectados'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
+    await expect(page.getByText(/Something went wrong/i)).toHaveCount(0);
+
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoInternalSpecCodes(page);
+    await assertNoCriticalOrSeriousA11yViolations(
+      page,
+      `/configuracoes via shell (${testInfo.project.name})`,
+    );
+
+    expect(pageErrors, `Exceções não tratadas na página: ${pageErrors.join(' | ')}`).toEqual(
+      [],
+    );
+    expect(
+      consoleErrors,
+      `Erros no console detectados: ${consoleErrors.join(' | ')}`,
+    ).toEqual([]);
   });
 });

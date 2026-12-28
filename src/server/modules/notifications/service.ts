@@ -7,6 +7,7 @@ import type {
   NotificationPreferencesDto,
   NotificationsListResponseDto,
   PushSubscriptionDto,
+  PushSubscriptionsListResponseDto,
   PushTestResponseDto,
   UpdateNotificationPreferencesInput,
 } from '../../../domain/contracts/notifications';
@@ -362,7 +363,7 @@ export async function listPushSubscriptions(
   db: Database,
   userId: string,
   env: ServerEnv,
-): Promise<{ vapidPublicKey: string | null; items: PushSubscriptionDto[] }> {
+): Promise<PushSubscriptionsListResponseDto> {
   const rows = await db
     .select()
     .from(pushSubscriptions)
