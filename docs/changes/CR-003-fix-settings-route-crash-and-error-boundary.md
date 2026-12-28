@@ -1,7 +1,7 @@
 ---
 doc_id: CR-003
 title: Corrigir crash na tela de Configurações (/configuracoes) e fallback de erro do roteador
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -128,14 +128,25 @@ A investigação em modo somente-leitura confirmou que os botões de navegação
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] Navegar para `/configuracoes` via botão do cabeçalho mobile (`390×844`) ou rodapé da Sidebar desktop (`1920×1080`) com `GET /api/v1/push/subscriptions` retornando `{ vapidPublicKey, items: [...] }` renderiza integralmente a tela de Configurações (Perfil, Modo Comercial, card Web Push com contagem correta e Sessão) sem exceções no console nem tela preta.
-- [ ] `PushSubscriptionsListResponseDto` é compartilhado entre `src/domain/contracts/notifications.ts`, `src/server/modules/notifications/service.ts` e `src/web/lib/api-client.ts`, eliminando a divergência de tipos em compilação.
-- [ ] Erros inesperados de renderização em qualquer rota exibem fallback *dark-first* em português com confirmação de que nenhum saldo foi alterado e botão `Tentar novamente` (sem `"Something went wrong"`).
-- [ ] Testes de regressão cobrem: `GET /api/v1/push/subscriptions` em integração Postgres, renderização de `SettingsPage` com payload real `{ vapidPublicKey, items }` em teste de componente, fallback de erro do roteador e mock E2E alinhado em `tests/e2e/helpers/slice6-mock.ts`.
-- [ ] Os 4 portões do CI (`GOV-CI-001`: `validate-docs`, `typecheck` + `build`, testes unitários/componentes/integração Postgres e E2E Playwright `390×844` + `1920×1080`) passam sem violações `axe-core`.
+- [x] Navegar para `/configuracoes` via botão do cabeçalho mobile (`390×844`) ou rodapé da Sidebar desktop (`1920×1080`) com `GET /api/v1/push/subscriptions` retornando `{ vapidPublicKey, items: [...] }` renderiza integralmente a tela de Configurações (Perfil, Modo Comercial, card Web Push com contagem correta e Sessão) sem exceções no console nem tela preta.
+- [x] `PushSubscriptionsListResponseDto` é compartilhado entre `src/domain/contracts/notifications.ts`, `src/server/modules/notifications/service.ts` e `src/web/lib/api-client.ts`, eliminando a divergência de tipos em compilação.
+- [x] Erros inesperados de renderização em qualquer rota exibem fallback *dark-first* em português com confirmação de que nenhum saldo foi alterado e botão `Tentar novamente` (sem `"Something went wrong"`).
+- [x] Testes de regressão cobrem: `GET /api/v1/push/subscriptions` em integração Postgres, renderização de `SettingsPage` com payload real `{ vapidPublicKey, items }` em teste de componente, fallback de erro do roteador e mock E2E alinhado em `tests/e2e/helpers/slice6-mock.ts`.
+- [x] Os 4 portões do CI (`GOV-CI-001`: `validate-docs`, `typecheck` + `build`, testes unitários/componentes/integração Postgres e E2E Playwright `390×844` + `1920×1080`) passam sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `fix/cr-003-settings-route-crash`
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos abertos, 0 violações críticas/sérias `axe-core` WCAG 2.1 AA).
+- **Commits auditados (com `write_scope` estrito por papel):**
+  - `66096d9` — `docs(cr): registrar CR-003 aprovado para corrigir crash em /configuracoes e fallback de erro`
+  - `fed9325` (`AGT-BE-001`) — `fix(backend): padronizar PushSubscriptionsListResponseDto e cobrir GET /api/v1/push/subscriptions (CR-003)`
+  - `071dd58` (`AGT-FE-001`) — `fix(frontend): corrige contrato de push em /configuracoes e adiciona fallback de erro no roteador (CR-003)`
+  - `f85927a` (`AGT-QA-001`) — `test(e2e): alinhar mock de push subscriptions ao DTO e cobrir regressão de /configuracoes (CR-003)`
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  1. **Documentação:** `python3 scripts/validate-docs.py --strict-approved` → **OK**.
+  2. **Qualidade Estática e Build:** `npm run typecheck` (0 erros), `npm run lint` (0 erros/warnings), `npm run build` (SSR Worker + Client bundle) → **OK**.
+  3. **Testes Unitários, Componentes e Integração Postgres 16:** `npm run test:unit` (18 arquivos / 80 testes), `npm run test:components` (21 arquivos / 97 testes com `axe-core`), `npm run test:integration` (8 arquivos / 37 testes em PostgreSQL `16-alpine` via Podman) → **OK**.
+  4. **E2E Playwright + Acessibilidade:** `npm run test:e2e` em `iphone-390` (`390×844`) e `desktop-1920` (`1920×1080`) → **OK** (`111 passed`, `1 skipped` esperado específico de viewport, `0 failed`, zero violações `axe-core`).
