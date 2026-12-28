@@ -1,7 +1,7 @@
 ---
 doc_id: CR-001
 title: Aproveitamento vertical no iPhone PWA e legibilidade de toasts sob safe-area
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -115,15 +115,29 @@ last_updated: 2026-12-28
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Toast legível em iOS PWA (`390×844`):** com `--safe-area-top` simulado em `59px`, o `Toast` renderiza com `boundingBox.y >= 67px` (totalmente abaixo da barra de status/blur do iOS), com texto e botão `Fechar aviso` 100% visíveis e clicáveis.
-- [ ] **Cabeçalho em linha única no `/painel` em `390×844`:** com modo comercial ativo (`Vendas`, `Notificações`, `Configurações` visíveis), o `MonthPicker` e os botões globais ocupam a mesma linha horizontal (mesmo centro vertical com tolerância `≤ 4px`), sem quebra de linha e com `document.documentElement.scrollWidth <= 390`.
-- [ ] **Consistência nas demais telas em `390×844`:** `/extrato`, `/carteira`, `/planejar`, `/notificacoes` e `/configuracoes` não exibem linha vazia de cabeçalho global acima do título, ganhando área útil vertical sem overflow horizontal.
-- [ ] **Barra inferior mais baixa sem colisão:** com `--safe-area-bottom` simulado em `34px`, a barra inferior mobile tem altura total `≤ 80px`, mantendo os 5 botões acessíveis e `BatchActionBar` posicionada acima da barra inferior sem sobreposição.
-- [ ] **Preservação do Desktop (`1920×1080`):** sidebar `232px`, alinhamento de cabeçalho e toast no canto superior direito (`right: 20px`) permanecem sem regressão visual.
-- [ ] **Testes de regressão e CI verde:** novos testes de componente (`tests/components/ui/`) e E2E (`tests/e2e/`) cobrindo os cenários acima + os 4 portões do CI (`GOV-CI-001`) verdes com zero violações `axe-core` WCAG 2.1 AA.
+- [x] **Toast legível em iOS PWA (`390×844`):** com `--safe-area-top` simulado em `59px`, o `Toast` renderiza com `boundingBox.y >= 67px` (totalmente abaixo da barra de status/blur do iOS), com texto e botão `Fechar aviso` 100% visíveis e clicáveis.
+- [x] **Cabeçalho em linha única no `/painel` em `390×844`:** com modo comercial ativo (`Vendas`, `Notificações`, `Configurações` visíveis), o `MonthPicker` e os botões globais ocupam a mesma linha horizontal (mesmo centro vertical com tolerância `≤ 4px`), sem quebra de linha e com `document.documentElement.scrollWidth <= 390`.
+- [x] **Consistência nas demais telas em `390×844`:** `/extrato`, `/carteira`, `/planejar`, `/notificacoes` e `/configuracoes` não exibem linha vazia de cabeçalho global acima do título, ganhando área útil vertical sem overflow horizontal.
+- [x] **Barra inferior mais baixa sem colisão:** com `--safe-area-bottom` simulado em `34px`, a barra inferior mobile tem altura total `≤ 80px`, mantendo os 5 botões acessíveis e `BatchActionBar` posicionada acima da barra inferior sem sobreposição.
+- [x] **Preservação do Desktop (`1920×1080`):** sidebar `232px`, alinhamento de cabeçalho e toast no canto superior direito (`right: 20px`) permanecem sem regressão visual.
+- [x] **Testes de regressão e CI verde:** novos testes de componente (`tests/components/ui/`) e E2E (`tests/e2e/`) cobrindo os cenários acima + os 4 portões do CI (`GOV-CI-001`) verdes com zero violações `axe-core` WCAG 2.1 AA.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução controlada e parecer independente do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `fix/cr-001-ios-pwa-viewport-and-toast-safe-area`
+- **Data de verificação:** `2026-12-28`
+- **Parecer Independente (`AGT-QA-001`):** **`Aprovado`** (após 1 ciclo automático de correção que sanou cascata Tailwind v4 em `@utility safe-area-toast-top`, `role="status"` no skeleton de `/notificacoes` e preservação de alvos `44×44px` no `MonthPicker`).
+- **Commits auditados na branch:**
+  - `c439686` — `docs(cr): registrar CR-001 aprovado para viewport iOS PWA e toast safe-area`
+  - `c140e9c` — `fix(ui): ajustar safe-area de toasts, barra inferior e projeção de cabeçalho do AppShell (CR-001)` (`AGT-UI-001`)
+  - `645c119` — `fix(web): unifica cabeçalho global nas páginas autenticadas (CR-001)` (`AGT-FE-001`)
+  - `4be9849` — `fix(ui): usar @utility em safe-area-toast-top e restaurar alvos 44px no MonthPicker (CR-001)` (`AGT-UI-001` — Ciclo 1)
+  - `24b8a43` — `fix(web): adiciona role status em skeletons de carregamento de notificações e retrospectiva (CR-001)` (`AGT-FE-001` — Ciclo 1)
+  - `3613409` — `test(e2e): adiciona regressão iOS PWA safe-area, cabeçalho único e toast (CR-001)` (`AGT-QA-001`)
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  1. **Integridade Documental:** `python3 scripts/validate-docs.py --strict-approved` — **PASSOU** (`29` documentos canônicos e `46` arquivos Markdown validados).
+  2. **Tipagem e Lint:** `npm run typecheck` e `npm run lint` — **PASSOU** (`0` erros).
+  3. **Testes Unitários, Componentes e Integração:** `npm run test:unit` (`18` arquivos / `80/80`), `npm run test:components` (`20` arquivos / `93/93`) e `npm run test:integration` com PostgreSQL 16 (`8` arquivos / `37/37`) — **PASSOU**.
+  4. **Build e E2E Playwright (`iphone-390` + `desktop-1920`):** `npm run build` e `npm run test:e2e` — **PASSOU** (`107 passed`, `1 skipped` mobile-only no projeto desktop, `0 failed`, `0` violações `axe-core` WCAG 2.1 AA), com cobertura dedicada em `tests/e2e/cr001-ios-pwa-viewport-and-toast.spec.ts`.
