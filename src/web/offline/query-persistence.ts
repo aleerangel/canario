@@ -4,7 +4,7 @@ import {
   idbPutCachedQuery,
   type CachedQueryRecord,
 } from './idb-store';
-import { markLastSyncedNow } from './outbox';
+import { isNavigatorOffline, markLastSyncedNow } from './outbox';
 
 const PERSISTABLE_ROOT_KEYS = new Set([
   'me',
@@ -35,8 +35,14 @@ function serializeQueryKey(queryKey: readonly unknown[]): string {
 }
 
 export async function hydrateQueryCacheFromIdb(queryClient: QueryClient): Promise<number> {
+  // Hidratação de cache local ocorre apenas quando offline para nunca mascarar erros HTTP online (UX-SCR-000)
+  if (!isNavigatorOffline()) {
+    return 0;
+  }
+
   const records = await idbGetAllCachedQueries();
   const now = Date.now();
+  const queryCache = queryClient.getQueryCache();
   let restored = 0;
 
   for (const record of records) {
@@ -49,7 +55,10 @@ export async function hydrateQueryCacheFromIdb(queryClient: QueryClient): Promis
     if (now - record.savedAt > MAX_CACHE_AGE_MS) {
       continue;
     }
-    // Não sobrescreve dados já carregados em memória nesta sessão
+    const existing = queryCache.find({ queryKey: record.queryKey, exact: true });
+    if (existing?.state.status === 'error' || existing?.state.data !== undefined) {
+      continue;
+    }
     if (queryClient.getQueryData(record.queryKey) === undefined) {
       queryClient.setQueryData(record.queryKey, record.data, {
         updatedAt: record.savedAt,
@@ -64,7 +73,15 @@ export async function hydrateQueryCacheFromIdb(queryClient: QueryClient): Promis
 export function attachQueryCachePersistence(queryClient: QueryClient): () => void {
   const cache = queryClient.getQueryCache();
 
-  return cache.subscribe((event) => {
+  const handleOffline = () => {
+    void hydrateQueryCacheFromIdb(queryClient);
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('offline', handleOffline);
+  }
+
+  const unsubscribeCache = cache.subscribe((event) => {
     if (event.type !== 'updated') {
       return;
     }
@@ -90,4 +107,11 @@ export function attachQueryCachePersistence(queryClient: QueryClient): () => voi
     void idbPutCachedQuery(record);
     void markLastSyncedNow(savedAt);
   });
+
+  return () => {
+    unsubscribeCache();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('offline', handleOffline);
+    }
+  };
 }

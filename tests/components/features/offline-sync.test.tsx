@@ -271,7 +271,12 @@ describe('Motor Offline PWA — Outbox FIFO, Foreground Sync, Cache IndexedDB e 
     });
   });
 
-  it('persiste e hidrata snapshots de leitura do TanStack Query para abertura offline', async () => {
+  it('configura mutations.networkMode = always no QueryClient para permitir enfileiramento offline', () => {
+    const queryClient = createQueryClient();
+    expect(queryClient.getDefaultOptions().mutations?.networkMode).toBe('always');
+  });
+
+  it('persiste e hidrata snapshots de leitura do TanStack Query apenas quando offline, sem mascarar erros online', async () => {
     const firstClient = createQueryClient();
     const unsubscribe = attachQueryCachePersistence(firstClient);
 
@@ -282,12 +287,34 @@ describe('Motor Offline PWA — Outbox FIFO, Foreground Sync, Cache IndexedDB e 
     await new Promise((resolve) => setTimeout(resolve, 10));
     unsubscribe();
 
-    const secondClient = createQueryClient();
-    const restoredCount = await hydrateQueryCacheFromIdb(secondClient);
+    // Online: NÃO deve hidratar cache antigo nem sobrescrever estado de erro
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    const onlineClient = createQueryClient();
+    onlineClient.setDefaultOptions({ queries: { retry: false } });
+    await onlineClient
+      .fetchQuery({
+        queryKey: ['wrapped', '2026-09'],
+        queryFn: async () => {
+          throw new Error('HTTP 500');
+        },
+      })
+      .catch(() => undefined);
 
-    expect(restoredCount).toBeGreaterThanOrEqual(2);
-    expect(secondClient.getQueryData(['me'])).toEqual({ user: AUTH_USER });
-    expect(secondClient.getQueryData(['wrapped', '2026-09'])).toEqual({
+    const restoredOnline = await hydrateQueryCacheFromIdb(onlineClient);
+    expect(restoredOnline).toBe(0);
+    expect(
+      onlineClient.getQueryCache().find({ queryKey: ['wrapped', '2026-09'], exact: true })
+        ?.state.status,
+    ).toBe('error');
+
+    // Offline: hidrata snapshots salvos (exceto queries já em erro)
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const offlineClient = createQueryClient();
+    const restoredOffline = await hydrateQueryCacheFromIdb(offlineClient);
+
+    expect(restoredOffline).toBeGreaterThanOrEqual(2);
+    expect(offlineClient.getQueryData(['me'])).toEqual({ user: AUTH_USER });
+    expect(offlineClient.getQueryData(['wrapped', '2026-09'])).toEqual({
       month: '2026-09',
       hasData: true,
     });
