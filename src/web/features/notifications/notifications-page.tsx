@@ -217,7 +217,7 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
       </div>
 
       {notificationsQuery.isPending ? (
-        <div aria-busy="true" aria-label="Carregando notificações" className="space-y-3">
+        <div role="status" aria-busy="true" aria-label="Carregando notificações" className="space-y-3">
           <Skeleton rounded="card" className="h-24 w-full" />
           <Skeleton rounded="card" className="h-44 w-full" />
         </div>

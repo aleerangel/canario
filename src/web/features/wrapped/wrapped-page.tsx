@@ -433,7 +433,7 @@ export function WrappedPage({ initialMonth, onNavigate }: WrappedPageProps) {
       </div>
 
       {wrappedQuery.isPending ? (
-        <div aria-busy="true" aria-label="Carregando retrospectiva" className="space-y-3">
+        <div role="status" aria-busy="true" aria-label="Carregando retrospectiva" className="space-y-3">
           <div className="flex gap-1.5">
             <Skeleton rounded="pill" className="h-1.5 flex-1" />
             <Skeleton rounded="pill" className="h-1.5 flex-1" />
