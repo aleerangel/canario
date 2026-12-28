@@ -14,6 +14,28 @@ import type {
   DeleteCategoryResponse,
   UpdateCategoryInput,
 } from '@domain/contracts/categories';
+import type {
+  CatalogItemResponse,
+  CatalogItemsResponse,
+  ClientDetailResponse,
+  ClientResponse,
+  ClientsResponse,
+  CommercialOverviewResponse,
+  CreateCatalogItemInput,
+  CreateClientInput,
+  CreateSaleAmortizationInput,
+  CreateSaleInput,
+  DeleteCatalogItemResponse,
+  DeleteClientResponse,
+  DeleteSaleAmortizationResponse,
+  DeleteSaleResponse,
+  SaleAmortizationResponse,
+  SaleResponse,
+  SalesResponse,
+  UpdateCatalogItemInput,
+  UpdateClientInput,
+  UpdateSaleInput,
+} from '@domain/contracts/commercial';
 import type { DashboardScope } from '@domain/contracts/dashboard';
 import {
   meResponseSchema,
@@ -1028,4 +1050,322 @@ export async function payInvoice(
     },
   );
   return (await response.json()) as PayInvoiceResponse;
+}
+
+// ---- Comercial Enxuto: Raio-X, Vendas, Fiados, Clientes e Catálogo (MOD-007) ----
+
+export interface FetchCommercialOverviewParams {
+  month?: string;
+  evolutionMonths?: 6 | 12;
+}
+
+export async function fetchCommercialOverview(
+  params: FetchCommercialOverviewParams = {},
+  customFetch?: typeof fetch,
+): Promise<CommercialOverviewResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.month) query.month = params.month;
+  if (params.evolutionMonths !== undefined) {
+    query.evolutionMonths = String(params.evolutionMonths);
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.commercial.overview.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as CommercialOverviewResponse;
+}
+
+export interface FetchCatalogItemsParams {
+  includeInactive?: boolean;
+  itemType?: 'all' | 'product' | 'service';
+  q?: string;
+}
+
+export async function fetchCatalogItems(
+  params: FetchCatalogItemsParams = {},
+  customFetch?: typeof fetch,
+): Promise<CatalogItemsResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.includeInactive !== undefined) {
+    query.includeInactive = params.includeInactive ? 'true' : 'false';
+  }
+  if (params.itemType && params.itemType !== 'all') {
+    query.itemType = params.itemType;
+  }
+  if (params.q && params.q.trim().length > 0) {
+    query.q = params.q.trim();
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.commercial.catalog.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as CatalogItemsResponse;
+}
+
+export async function createCatalogItem(
+  input: CreateCatalogItemInput,
+  options?: MutationRequestOptions,
+): Promise<CatalogItemResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.commercial.catalog.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as CatalogItemResponse;
+}
+
+export async function updateCatalogItem(
+  id: string,
+  input: UpdateCatalogItemInput,
+  options?: MutationRequestOptions,
+): Promise<CatalogItemResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.catalog[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as CatalogItemResponse;
+}
+
+export async function deleteCatalogItem(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteCatalogItemResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.catalog[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteCatalogItemResponse;
+}
+
+export interface FetchClientsParams {
+  includeArchived?: boolean;
+  q?: string;
+}
+
+export async function fetchClients(
+  params: FetchClientsParams = {},
+  customFetch?: typeof fetch,
+): Promise<ClientsResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.includeArchived !== undefined) {
+    query.includeArchived = params.includeArchived ? 'true' : 'false';
+  }
+  if (params.q && params.q.trim().length > 0) {
+    query.q = params.q.trim();
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.commercial.clients.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as ClientsResponse;
+}
+
+export async function fetchClientDetail(
+  id: string,
+  customFetch?: typeof fetch,
+): Promise<ClientDetailResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.clients[':id'].$url({ param: { id } }),
+    {
+      method: 'GET',
+      customFetch,
+    },
+  );
+  return (await response.json()) as ClientDetailResponse;
+}
+
+export async function createClient(
+  input: CreateClientInput,
+  options?: MutationRequestOptions,
+): Promise<ClientResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.commercial.clients.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as ClientResponse;
+}
+
+export async function updateClient(
+  id: string,
+  input: UpdateClientInput,
+  options?: MutationRequestOptions,
+): Promise<ClientResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.clients[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as ClientResponse;
+}
+
+export async function deleteClient(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteClientResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.clients[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteClientResponse;
+}
+
+export interface FetchSalesParams {
+  month?: string;
+  status?: 'all' | 'open' | 'paid' | 'partially_paid' | 'pending';
+  paymentMode?: 'all' | 'cash' | 'credit_fiado';
+  clientId?: string;
+  q?: string;
+}
+
+export async function fetchSales(
+  params: FetchSalesParams = {},
+  customFetch?: typeof fetch,
+): Promise<SalesResponse> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.month) query.month = params.month;
+  if (params.status && params.status !== 'all') query.status = params.status;
+  if (params.paymentMode && params.paymentMode !== 'all') {
+    query.paymentMode = params.paymentMode;
+  }
+  if (params.clientId) query.clientId = params.clientId;
+  if (params.q && params.q.trim().length > 0) query.q = params.q.trim();
+
+  const response = await rpcJsonRequest(client.api.v1.commercial.sales.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as SalesResponse;
+}
+
+export async function fetchSaleDetail(
+  id: string,
+  customFetch?: typeof fetch,
+): Promise<SaleResponse> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.sales[':id'].$url({ param: { id } }),
+    {
+      method: 'GET',
+      customFetch,
+    },
+  );
+  return (await response.json()) as SaleResponse;
+}
+
+export async function createSale(
+  input: CreateSaleInput,
+  options?: MutationRequestOptions,
+): Promise<SaleResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.commercial.sales.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as SaleResponse;
+}
+
+export async function updateSale(
+  id: string,
+  input: UpdateSaleInput,
+  options?: MutationRequestOptions,
+): Promise<SaleResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.sales[':id'].$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as SaleResponse;
+}
+
+export async function deleteSale(
+  id: string,
+  expectedVersion: number,
+  options?: MutationRequestOptions,
+): Promise<DeleteSaleResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.sales[':id'].$url({ param: { id } }),
+    {
+      method: 'DELETE',
+      query: { expectedVersion: String(expectedVersion) },
+      options,
+    },
+  );
+  return (await response.json()) as DeleteSaleResponse;
+}
+
+export async function createSaleAmortization(
+  saleId: string,
+  input: CreateSaleAmortizationInput,
+  options?: MutationRequestOptions,
+): Promise<SaleAmortizationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.sales[':id'].amortizations.$url({ param: { id: saleId } }),
+    {
+      method: 'POST',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as SaleAmortizationResponse;
+}
+
+export async function deleteSaleAmortization(
+  saleId: string,
+  amortizationId: string,
+  options?: MutationRequestOptions,
+): Promise<DeleteSaleAmortizationResponse> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.commercial.sales[':id'].amortizations[':amortizationId'].$url({
+      param: { id: saleId, amortizationId },
+    }),
+    {
+      method: 'DELETE',
+      options,
+    },
+  );
+  return (await response.json()) as DeleteSaleAmortizationResponse;
 }
