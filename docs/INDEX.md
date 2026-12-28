@@ -6,7 +6,7 @@ normative: true
 owner_scope: governance
 depends_on:
   - GOV-001
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 ---
 
 # Índice Mestre de Conhecimento (`IDX-001`)
@@ -81,3 +81,4 @@ Os IDs abaixo são planos (não posicionais) e permanecem estáveis mesmo que se
 | `DB-*` | Modelagem de dados, índices e diretrizes de persistência | `DB-001` | Normativo |
 | `CTR-*` | Contratos públicos e interfaces entre módulos/camadas | `CTR-001` | Normativo |
 | `AGT-*` | Contratos de papéis de agentes especializados | `AGT-AUD-001` | Normativo |
+| `CR-*` | Solicitações e registros formais de mudança pós-MVP (`docs/changes/CR-NNN-*.md`, `GOV-SCM-001`) | `CR-001` | **Não-normativo** (`normative: false`) |

@@ -10,8 +10,8 @@ Siga rigorosamente [`AGENTS.md`](../../../AGENTS.md), [`docs/INDEX.md`](../../..
 
 ## 1. Limites de Escopo e Autoridade
 
-* **`read_scope`:** `AGENTS.md`, `docs/INDEX.md`, `docs/governance/**`, `docs/product/**`, `docs/design/**`, `docs/architecture/**`, `.agents/skills/**` e histórico Git (`git status`, `git log`, `git diff --stat`, `git ls-tree`).
-* **`write_scope`:** **Nenhum arquivo de produto ou documentação diretamente.** Toda implementação e teste é delegada exclusivamente aos subagentes especialistas da Onda 3.
+* **`read_scope`:** `AGENTS.md`, `docs/INDEX.md`, `docs/governance/**`, `docs/changes/**`, `docs/product/**`, `docs/design/**`, `docs/architecture/**`, `.agents/skills/**` e histórico Git (`git status`, `git log`, `git diff --stat`, `git ls-tree`).
+* **`write_scope`:** **Nenhum arquivo de produto ou documentação normativa diretamente.** Toda implementação e teste é delegada exclusivamente aos subagentes especialistas da Onda 3. *(No Modo Mudança Pós-MVP `GOV-SCM-001`, pode atualizar apenas o fechamento `status: verified` + Seção 6 do arquivo `docs/changes/CR-NNN-*.md` correspondente após aprovação do QA.)*
 * **`forbidden_actions`:**
   - Escrever ou editar código em `src/**`, `drizzle/**` ou `tests/**` diretamente na conversa orquestradora;
   - Executar dois subagentes de escrita em paralelo sobre o mesmo workspace/branch;
@@ -19,12 +19,15 @@ Siga rigorosamente [`AGENTS.md`](../../../AGENTS.md), [`docs/INDEX.md`](../../..
   - Passar justificativas ou defesas internas de BE/FE ao subagente `AGT-QA-001` (preservar auditoria independente);
   - Antecipar tabelas, contratos ou telas de fatias futuras fora do escopo da fatia atual em `GOV-007`.
 
-## 2. Preparação da Fatia (Antes do 1º Subagente)
+## 2. Preparação da Fatia ou Mudança Pós-MVP (Antes do 1º Subagente)
 
-1. Verifique `git status -sb` e `git log -n 3 --oneline`. Confirme que o workspace está limpo em `main` e já contém o merge da fatia anterior. Se `main` estiver desatualizada ou com alterações não commitadas, **pare imediatamente** e peça ao usuário para sincronizar (`git checkout main && git pull origin main`).
-2. Leia `docs/governance/implementation-roadmap.md` (`GOV-007`) e `docs/INDEX.md` para identificar exatamente os módulos (`MOD-*`), requisitos (`REQ-*`), regras (`BR-*`), telas (`UX-SCR-*`), protótipos (`docs/design/prototypes/*.html`) e critérios objetivos de saída da fatia solicitada.
-3. Crie a branch curta da fatia a partir de `main` (ex.: `feat/slice-3-credit-cards`, `feat/slice-4-planning`, `feat/slice-5-commercial`, `feat/slice-6-offline-wrapped-push`).
-4. Inspecione `git ls-tree -r --name-only main src/web/components/ui` para saber se há necessidade prévia de novos primitivos base em `src/web/components/ui/` antes de chamar `AGT-FE-001`.
+1. Verifique `git status -sb` e `git log -n 3 --oneline`. Confirme que o workspace está limpo em `main` (ou, no Modo CR, que apenas o arquivo `docs/changes/CR-NNN-*.md` recém-aprovado está presente para entrar na branch da mudança). Se `main` estiver desatualizada ou com alterações inesperadas, **pare imediatamente** e peça ao usuário para sincronizar.
+2. **Modo Fatia MVP (`GOV-007`):** leia `docs/governance/implementation-roadmap.md` e `docs/INDEX.md` para identificar módulos, requisitos, regras, telas, protótipos e critérios de saída, criando a branch `feat/slice-<n>-<slug>`.
+3. **Modo Mudança Pós-MVP (`GOV-SCM-001` — `CR-NNN`):**
+   - Exija a existência de `docs/changes/CR-NNN-*.md` com **`status: approved`** no cabeçalho YAML. Se o arquivo não existir ou ainda estiver `status: proposed`, **pare imediatamente** e instrua acionar [`change-analyst`](../change-analyst/SKILL.md) (`AGT-CHG-001`) para diagnóstico e aprovação humana prévia.
+   - Crie a branch curta `fix/cr-NNN-<slug>` (Nível 1) ou `feat/cr-NNN-<slug>` (Nível 2/3) a partir de `main`.
+   - Acione **apenas os papéis da Onda 3 listados no `CR-NNN`** (ex.: pular `AGT-BE-001` quando o CR for estritamente UI/FE), sempre mantendo `AGT-QA-001` no fechamento.
+4. Inspecione `git ls-tree -r --name-only main src/web/components/ui` quando houver trabalho de interface para confirmar quais primitivos base já existem em `src/web/components/ui/`.
 
 ## 3. Sequência Canônica de Subagentes (`UI → BE → FE → QA`)
 
@@ -58,8 +61,9 @@ Invoque cada etapa via `invoke_subagent` (`TypeName: "self"`, `Workspace: "inher
   - Acione apenas o(s) subagente(s) dono(s) dos defeitos reportados (`AGT-UI-001`, `AGT-BE-001` ou `AGT-FE-001`) com a lista objetiva de defeitos, audite o commit de correção e reenvie para `AGT-QA-001` retestar.
   - Limite máximo: **2 ciclos automáticos de correção**. Se ainda houver bloqueio após o 2º ciclo, pare e reporte o diagnóstico estruturado ao decisor humano.
 
-## 5. Encerramento da Fatia
+## 5. Encerramento da Fatia ou Mudança (`CR-NNN`)
 
 Quando `AGT-QA-001` emitir **`Aprovado`** (ou `Aprovado com ressalvas menores` sem bloqueios) com os 4 portões do CI verdes localmente:
-1. Execute `git status -sb && git log main..HEAD --oneline` para confirmar histórico limpo.
-2. Apresente ao usuário um resumo enxuto da fatia (commits, cobertura de testes/E2E e parecer do QA) informando que a branch está pronta para o `git push` manual e abertura de PR para `main`.
+1. *(No Modo Mudança Pós-MVP `CR-NNN`)*: atualize `docs/changes/CR-NNN-*.md` para `status: verified`, preencha a Seção 6 com evidências objetivas (commits, cobertura de testes e parecer do QA), execute `python3 scripts/validate-docs.py --strict-approved` e faça commit em Português.
+2. Execute `git status -sb && git log main..HEAD --oneline` para confirmar histórico limpo.
+3. Apresente ao usuário um resumo enxuto (commits, cobertura de testes/E2E e parecer do QA) informando que a branch está pronta para o `git push` manual e abertura de PR para `main`.
