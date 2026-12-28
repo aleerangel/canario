@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
+  BellIcon,
   Button,
   Card,
   CardContent,
@@ -13,6 +14,8 @@ import {
   useMeQuery,
   useUpdatePreferencesMutation,
 } from '@web/features/auth/use-session';
+import { PushSettingsCard } from '@web/features/notifications/push-settings-card';
+import { usePushSubscriptionsQuery } from '@web/features/notifications/use-notifications';
 import { ScreenStateView } from '@web/features/shared/screen-state-view';
 import { isApiClientError } from '@web/lib/api-client';
 import { useToast } from '@web/lib/toast-context';
@@ -20,15 +23,17 @@ import { useNetworkStatus } from '@web/offline/network-status';
 
 export interface SettingsPageProps {
   onLoggedOut?: () => void;
+  onNavigate?: (path: string) => void;
 }
 
-export function SettingsPage({ onLoggedOut }: SettingsPageProps) {
+export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
   const displayNameId = useId();
   const businessNameId = useId();
   const { showToast } = useToast();
   const { isOnline } = useNetworkStatus();
 
   const meQuery = useMeQuery();
+  const pushQuery = usePushSubscriptionsQuery({ enabled: isOnline && Boolean(meQuery.data?.user) });
   const updatePreferences = useUpdatePreferencesMutation();
   const logout = useLogoutMutation();
 
@@ -307,7 +312,48 @@ export function SettingsPage({ onLoggedOut }: SettingsPageProps) {
         </CardContent>
       </Card>
 
-      {/* Card 3 — Sessão */}
+      {/* Card 3 — Notificações e Web Push */}
+      {pushQuery.data ? (
+        <PushSettingsCard
+          vapidPublicKey={pushQuery.data.vapidPublicKey}
+          subscriptionsCount={pushQuery.data.subscriptions.length}
+          onManageNotifications={
+            onNavigate ? () => onNavigate('/notificacoes') : undefined
+          }
+        />
+      ) : (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                aria-hidden="true"
+                className="h-10 w-10 rounded-control bg-surface-subtle grid place-items-center text-accent-interactive shrink-0"
+              >
+                <BellIcon size={18} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-text-primary">
+                  Notificações e Web Push
+                </h2>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Configure alertas de vencimentos, faturas, fiados e push no dispositivo
+                </p>
+              </div>
+            </div>
+            {onNavigate ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('/notificacoes')}
+              >
+                Gerenciar alertas
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Card 4 — Sessão */}
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

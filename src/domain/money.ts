@@ -86,3 +86,16 @@ export const basisPointsSchema = z
   .number()
   .int('Percentual deve ser inteiro em basis points.')
   .min(0, 'Percentual deve ser maior ou igual a zero.');
+
+/**
+ * Formata um valor inteiro em centavos para moeda BRL (ex.: 125090 -> "R$ 1.250,90") sem ponto flutuante.
+ */
+export function formatCentsToBrl(cents: number): string {
+  assertValidCents(cents, 'amountCents');
+  const negative = cents < 0;
+  const abs = Math.abs(cents);
+  const reais = Math.trunc(abs / 100);
+  const centavos = String(abs % 100).padStart(2, '0');
+  const reaisFormatted = reais.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${negative ? '-' : ''}R$ ${reaisFormatted},${centavos}`;
+}

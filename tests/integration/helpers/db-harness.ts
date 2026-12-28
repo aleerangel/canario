@@ -16,6 +16,9 @@ import {
   expenseReservations,
   idempotencyKeys,
   invoicePayments,
+  notificationPreferences,
+  notifications,
+  pushSubscriptions,
   recurrences,
   saleAmortizations,
   saleItems,
@@ -25,6 +28,7 @@ import {
   users,
 } from '../../../src/server/db/schema/index';
 import type { ServerEnv } from '../../../src/server/env';
+import type { FetchLike } from '../../../src/server/modules/notifications/web-push';
 
 export const INTEGRATION_DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgres://canario:canario@localhost:5432/canario_dev';
@@ -56,6 +60,9 @@ export async function acquireIntegrationDbLock(
 }
 
 export async function resetDatabase(db: Database): Promise<void> {
+  await db.delete(notifications);
+  await db.delete(pushSubscriptions);
+  await db.delete(notificationPreferences);
   await db.delete(expenseReservations);
   await db.delete(invoicePayments);
   await db.delete(transactions);
@@ -78,7 +85,14 @@ export async function resetDatabase(db: Database): Promise<void> {
 
 export async function createAuthenticatedTestUser(
   db: Database,
-  params: { email: string; name: string; emergencyCostOverrideCents?: number | null },
+  params: {
+    email: string;
+    name: string;
+    emergencyCostOverrideCents?: number | null;
+    businessModeEnabled?: boolean;
+    envOverrides?: Partial<ServerEnv>;
+    fetchImpl?: FetchLike;
+  },
 ) {
   const [user] = await db
     .insert(users)
@@ -86,6 +100,7 @@ export async function createAuthenticatedTestUser(
       email: params.email,
       name: params.name,
       emergencyCostOverrideCents: params.emergencyCostOverrideCents ?? null,
+      businessModeEnabled: params.businessModeEnabled ?? false,
     })
     .returning();
 
@@ -107,7 +122,9 @@ export async function createAuthenticatedTestUser(
     env: {
       ...INTEGRATION_TEST_ENV,
       ALLOWED_USER_EMAIL: params.email,
+      ...params.envOverrides,
     },
+    fetchImpl: params.fetchImpl,
   });
 
   return {
@@ -117,7 +134,7 @@ export async function createAuthenticatedTestUser(
     async requestJson<T = unknown>(
       path: string,
       init?: {
-        method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+        method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
         body?: unknown;
         idempotencyKey?: string;
         omitIdempotencyKey?: boolean;

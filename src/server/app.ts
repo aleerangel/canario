@@ -30,6 +30,12 @@ import {
 import { dashboardQuerySchema } from '../domain/contracts/dashboard';
 import { updatePreferencesSchema } from '../domain/contracts/me';
 import {
+  createPushSubscriptionSchema,
+  deletePushSubscriptionSchema,
+  listNotificationsQuerySchema,
+  updateNotificationPreferencesSchema,
+} from '../domain/contracts/notifications';
+import {
   allocationSuggestionsQuerySchema,
   applyAllocationsSchema,
   createBudgetSchema,
@@ -57,6 +63,7 @@ import {
   updateReservationSchema,
   walletQuerySchema,
 } from '../domain/contracts/wallet';
+import { wrappedQuerySchema } from '../domain/contracts/wrapped';
 import { AppError, createErrorEnvelope, zodErrorToFieldErrors } from '../domain/errors';
 import {
   createArcticGoogleOAuthProvider,
@@ -112,6 +119,18 @@ import {
 import { getDashboardOverview } from './modules/dashboard/service';
 import { getMeProfile, updateMePreferences } from './modules/me/service';
 import {
+  deletePushSubscription,
+  getUnreadNotificationsCount,
+  listNotifications,
+  listPushSubscriptions,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  sendTestPushNotification,
+  updateNotificationPreferences,
+  upsertPushSubscription,
+} from './modules/notifications/service';
+import type { FetchLike } from './modules/notifications/web-push';
+import {
   applyRecurrenceAllocations,
   createBudget,
   createRecurrence,
@@ -145,11 +164,13 @@ import {
   updateAccount,
   updateReservation,
 } from './modules/wallet/service';
+import { getMonthlyWrapped } from './modules/wrapped/service';
 
 export interface CreateAppOptions {
   db?: Database;
   env?: ServerEnv;
   googleOAuthProvider?: GoogleOAuthProvider;
+  fetchImpl?: FetchLike;
 }
 
 const OAUTH_COOKIE_TTL_SECONDS = 10 * 60;
@@ -833,7 +854,104 @@ export function createApp(options: CreateAppOptions = {}) {
         );
         return c.json(result.body, result.status as ContentfulStatusCode);
       },
-    );
+    )
+    .get('/api/v1/wrapped', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = wrappedQuerySchema.parse(c.req.query());
+      const payload = await getMonthlyWrapped(db, {
+        userId: user.id,
+        businessModeEnabled: user.businessModeEnabled,
+        query,
+      });
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/notifications', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const query = listNotificationsQuerySchema.parse(c.req.query());
+      const payload = await listNotifications(db, user.id, query, c.get('serverEnv'));
+      return c.json(payload, 200);
+    })
+    .get('/api/v1/notifications/unread-count', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const payload = await getUnreadNotificationsCount(db, user.id);
+      return c.json(payload, 200);
+    })
+    .patch('/api/v1/notifications/:id/read', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const notificationId = parseUuidParam(c.req.param('id'), 'id');
+      const result = await markNotificationAsRead(db, {
+        userId: user.id,
+        notificationId,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/notifications/read-all', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const result = await markAllNotificationsAsRead(db, {
+        userId: user.id,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .put('/api/v1/notifications/preferences', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = updateNotificationPreferencesSchema.parse(await parseJsonBody(c));
+      const result = await updateNotificationPreferences(db, {
+        userId: user.id,
+        input: parsed,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .get('/api/v1/push/subscriptions', requireAuth, async (c) => {
+      const { db, user } = requireSessionContext(c);
+      const payload = await listPushSubscriptions(db, user.id, c.get('serverEnv'));
+      return c.json(payload, 200);
+    })
+    .post('/api/v1/push/subscriptions', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const parsed = createPushSubscriptionSchema.parse(await parseJsonBody(c));
+      const result = await upsertPushSubscription(db, {
+        userId: user.id,
+        input: parsed,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/push/subscriptions', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const endpointFromQuery = c.req.query('endpoint');
+      const parsed = endpointFromQuery
+        ? deletePushSubscriptionSchema.parse({ endpoint: endpointFromQuery })
+        : deletePushSubscriptionSchema.parse(await parseJsonBody(c));
+      const result = await deletePushSubscription(db, {
+        userId: user.id,
+        endpoint: parsed.endpoint,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .delete('/api/v1/push/subscriptions/:id', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const subscriptionId = parseUuidParam(c.req.param('id'), 'id');
+      const result = await deletePushSubscription(db, {
+        userId: user.id,
+        subscriptionId,
+        idempotencyKey,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    })
+    .post('/api/v1/push/test', requireAuth, requireIdempotencyKey, async (c) => {
+      const { db, user, idempotencyKey } = requireMutationContext(c);
+      const result = await sendTestPushNotification(db, {
+        userId: user.id,
+        env: c.get('serverEnv'),
+        idempotencyKey,
+        fetchImpl: options.fetchImpl,
+      });
+      return c.json(result.body, result.status as ContentfulStatusCode);
+    });
 
   return routes;
 }

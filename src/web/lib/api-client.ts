@@ -43,6 +43,16 @@ import {
   type UpdatePreferencesInput,
 } from '@domain/contracts/me';
 import type {
+  CreatePushSubscriptionInput,
+  NotificationDto,
+  NotificationPreferencesDto,
+  NotificationsListResponseDto,
+  PushSubscriptionDto,
+  PushTestResponseDto,
+  UpdateNotificationPreferencesInput,
+} from '@domain/contracts/notifications';
+import type { WrappedResponseDto } from '@domain/contracts/wrapped';
+import type {
   AllocationSuggestionsQuery,
   ApplyAllocationsInput,
   ApplyAllocationsResponse,
@@ -344,7 +354,7 @@ export interface MutationRequestOptions {
 async function rpcJsonRequest(
   url: URL,
   init: {
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     query?: Record<string, string>;
     json?: unknown;
     options?: MutationRequestOptions;
@@ -1368,4 +1378,162 @@ export async function deleteSaleAmortization(
     },
   );
   return (await response.json()) as DeleteSaleAmortizationResponse;
+}
+
+// ---- Retrospectiva Mensal Wrapped (REQ-013) ----
+
+export async function fetchWrapped(
+  month?: string,
+  customFetch?: typeof fetch,
+): Promise<WrappedResponseDto> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (month) {
+    query.month = month;
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.wrapped.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as WrappedResponseDto;
+}
+
+// ---- Central de Notificações e Web Push (MOD-008 / REQ-014) ----
+
+export interface FetchNotificationsParams {
+  unreadOnly?: boolean;
+  limit?: number;
+}
+
+export async function fetchNotifications(
+  params: FetchNotificationsParams = {},
+  customFetch?: typeof fetch,
+): Promise<NotificationsListResponseDto> {
+  const client = createRpcClient(customFetch);
+  const query: Record<string, string> = {};
+  if (params.unreadOnly !== undefined) {
+    query.unreadOnly = params.unreadOnly ? 'true' : 'false';
+  }
+  if (params.limit !== undefined) {
+    query.limit = String(params.limit);
+  }
+
+  const response = await rpcJsonRequest(client.api.v1.notifications.$url(), {
+    method: 'GET',
+    query,
+    customFetch,
+  });
+  return (await response.json()) as NotificationsListResponseDto;
+}
+
+export async function fetchUnreadNotificationsCount(
+  customFetch?: typeof fetch,
+): Promise<{ unreadCount: number }> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.notifications['unread-count'].$url(),
+    {
+      method: 'GET',
+      customFetch,
+    },
+  );
+  return (await response.json()) as { unreadCount: number };
+}
+
+export async function markNotificationRead(
+  id: string,
+  options?: MutationRequestOptions,
+): Promise<{ notification: NotificationDto; unreadCount: number }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.notifications[':id'].read.$url({ param: { id } }),
+    {
+      method: 'PATCH',
+      options,
+    },
+  );
+  return (await response.json()) as { notification: NotificationDto; unreadCount: number };
+}
+
+export async function markAllNotificationsRead(
+  options?: MutationRequestOptions,
+): Promise<{ markedCount: number; unreadCount: number }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.notifications['read-all'].$url(),
+    {
+      method: 'POST',
+      options,
+    },
+  );
+  return (await response.json()) as { markedCount: number; unreadCount: number };
+}
+
+export async function updateNotificationPreferences(
+  input: UpdateNotificationPreferencesInput,
+  options?: MutationRequestOptions,
+): Promise<{ preferences: NotificationPreferencesDto }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(
+    client.api.v1.notifications.preferences.$url(),
+    {
+      method: 'PUT',
+      json: input,
+      options,
+    },
+  );
+  return (await response.json()) as { preferences: NotificationPreferencesDto };
+}
+
+export async function fetchPushSubscriptions(
+  customFetch?: typeof fetch,
+): Promise<{ vapidPublicKey: string | null; subscriptions: PushSubscriptionDto[] }> {
+  const client = createRpcClient(customFetch);
+  const response = await rpcJsonRequest(client.api.v1.push.subscriptions.$url(), {
+    method: 'GET',
+    customFetch,
+  });
+  return (await response.json()) as {
+    vapidPublicKey: string | null;
+    subscriptions: PushSubscriptionDto[];
+  };
+}
+
+export async function createPushSubscription(
+  input: CreatePushSubscriptionInput,
+  options?: MutationRequestOptions,
+): Promise<{ subscription: PushSubscriptionDto }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.push.subscriptions.$url(), {
+    method: 'POST',
+    json: input,
+    options,
+  });
+  return (await response.json()) as { subscription: PushSubscriptionDto };
+}
+
+export async function deletePushSubscriptionByEndpoint(
+  endpoint: string,
+  options?: MutationRequestOptions,
+): Promise<{ deleted: boolean }> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.push.subscriptions.$url(), {
+    method: 'DELETE',
+    query: { endpoint },
+    options,
+  });
+  return (await response.json()) as { deleted: boolean };
+}
+
+export async function sendTestPush(
+  options?: MutationRequestOptions,
+): Promise<PushTestResponseDto> {
+  const client = createRpcClient(options?.fetch);
+  const response = await rpcJsonRequest(client.api.v1.push.test.$url(), {
+    method: 'POST',
+    options,
+  });
+  return (await response.json()) as PushTestResponseDto;
 }

@@ -19,6 +19,7 @@ export function createQueryClient(): QueryClient {
       },
       mutations: {
         retry: false,
+        networkMode: 'always',
       },
     },
   });
