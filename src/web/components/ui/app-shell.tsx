@@ -3,6 +3,7 @@ import {
   useContext,
   useMemo,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +19,7 @@ import {
   SettingsIcon,
   StoreIcon,
   WalletIcon,
+  type IconProps,
 } from './icons';
 
 export interface AppShellUser {
@@ -45,7 +47,17 @@ interface NavItem {
   matchPrefix?: boolean;
 }
 
-function isRouteActive(currentPath: string, item: NavItem): boolean {
+interface MobileNavItem {
+  path: string;
+  label: string;
+  icon: ComponentType<IconProps>;
+  matchPrefix?: boolean;
+}
+
+function isRouteActive(
+  currentPath: string,
+  item: Pick<NavItem, 'path' | 'matchPrefix'>,
+): boolean {
   if (item.path === '/carteira') {
     return currentPath === '/carteira';
   }
@@ -77,19 +89,19 @@ const DESKTOP_COMMERCIAL_ITEMS: NavItem[] = [
   },
 ];
 
-const MOBILE_LEFT_TABS: NavItem[] = [
-  { path: '/painel', label: 'Painel', icon: <DashboardIcon size={19} /> },
-  { path: '/extrato', label: 'Extrato', icon: <ExtractIcon size={19} /> },
+const MOBILE_LEFT_TABS: MobileNavItem[] = [
+  { path: '/painel', label: 'Painel', icon: DashboardIcon },
+  { path: '/extrato', label: 'Extrato', icon: ExtractIcon },
 ];
 
-const MOBILE_RIGHT_TABS: NavItem[] = [
+const MOBILE_RIGHT_TABS: MobileNavItem[] = [
   {
     path: '/carteira',
     label: 'Carteira',
-    icon: <WalletIcon size={19} />,
+    icon: WalletIcon,
     matchPrefix: true,
   },
-  { path: '/planejar', label: 'Planejar', icon: <PlanningIcon size={19} /> },
+  { path: '/planejar', label: 'Planejar', icon: PlanningIcon },
 ];
 
 export interface AppShellHeaderSlotProps {
@@ -372,13 +384,14 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Barra Inferior Mobile fixa com 4 abas + FAB central "+" e Safe Area iOS */}
+      {/* Barra Inferior Mobile fixa com 4 abas + FAB central BrandMark B1 e Safe Area iOS */}
       <nav
         aria-label="Navegação inferior"
         className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-surface-chrome backdrop-blur-[20px] border-t border-border-hairline px-2 pt-1.5 safe-area-bottom-nav grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center"
       >
         {MOBILE_LEFT_TABS.map((item) => {
           const active = isRouteActive(currentPath, item);
+          const Icon = item.icon;
           return (
             <button
               key={item.path}
@@ -386,11 +399,13 @@ export function AppShell({
               onClick={() => onNavigate(item.path)}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'pressable min-h-11 flex flex-col items-center justify-center gap-0.5 text-xs font-semibold cursor-pointer',
-                active ? 'text-accent-interactive' : 'text-text-muted',
+                'pressable min-h-11 flex flex-col items-center justify-center gap-0.5 text-xs cursor-pointer',
+                active
+                  ? 'font-extrabold text-accent-interactive'
+                  : 'font-bold text-text-secondary',
               )}
             >
-              {item.icon}
+              <Icon size={20} strokeWidth={active ? 2.5 : 2.3} />
               <span>{item.label}</span>
             </button>
           );
@@ -400,13 +415,22 @@ export function AppShell({
           type="button"
           onClick={onQuickAction}
           aria-label="Nova ação rápida"
-          className="pressable mx-2 h-12 w-12 rounded-fab bg-accent-solid hover:bg-accent-solid-hover active:bg-accent-solid-active text-text-on-accent shadow-fab grid place-items-center cursor-pointer"
+          className="pressable relative mx-2 -mt-3.5 h-[52px] w-[52px] rounded-[16px] p-[1.5px] fab-brand-ring cursor-pointer"
         >
-          <PlusIcon size={22} strokeWidth={2.2} />
+          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[14.5px] bg-surface-canvas">
+            <BrandMark crop="fab" aria-hidden="true" className="h-full w-full" />
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 -bottom-2 grid h-[18px] w-[18px] place-items-center rounded-pill bg-accent-solid text-text-on-accent ring-2 ring-surface-chrome"
+          >
+            <PlusIcon size={11} strokeWidth={3} aria-hidden="true" />
+          </span>
         </button>
 
         {MOBILE_RIGHT_TABS.map((item) => {
           const active = isRouteActive(currentPath, item);
+          const Icon = item.icon;
           return (
             <button
               key={item.path}
@@ -414,11 +438,13 @@ export function AppShell({
               onClick={() => onNavigate(item.path)}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'pressable min-h-11 flex flex-col items-center justify-center gap-0.5 text-xs font-semibold cursor-pointer',
-                active ? 'text-accent-interactive' : 'text-text-muted',
+                'pressable min-h-11 flex flex-col items-center justify-center gap-0.5 text-xs cursor-pointer',
+                active
+                  ? 'font-extrabold text-accent-interactive'
+                  : 'font-bold text-text-secondary',
               )}
             >
-              {item.icon}
+              <Icon size={20} strokeWidth={active ? 2.5 : 2.3} />
               <span>{item.label}</span>
             </button>
           );

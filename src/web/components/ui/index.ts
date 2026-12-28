@@ -4,6 +4,7 @@ export {
   BrandMark,
   BRAND_MARK_BODY_PATH,
   BRAND_MARK_WING_PATH,
+  type BrandMarkCrop,
   type BrandMarkProps,
 } from './brand-mark';
 

@@ -37,16 +37,78 @@ describe('AppShell responsivo único (UX-IA-001 / UX-IA-002)', () => {
     const mobileNav = screen.getByRole('navigation', {
       name: 'Navegação inferior',
     });
-    expect(within(mobileNav).getByRole('button', { name: 'Painel' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(within(mobileNav).getByRole('button', { name: 'Extrato' })).toBeInTheDocument();
-    expect(within(mobileNav).getByRole('button', { name: 'Carteira' })).toBeInTheDocument();
-    expect(within(mobileNav).getByRole('button', { name: 'Planejar' })).toBeInTheDocument();
+    const painelTab = within(mobileNav).getByRole('button', { name: 'Painel' });
+    const extratoTab = within(mobileNav).getByRole('button', { name: 'Extrato' });
+    const carteiraTab = within(mobileNav).getByRole('button', {
+      name: 'Carteira',
+    });
+    const planejarTab = within(mobileNav).getByRole('button', {
+      name: 'Planejar',
+    });
 
-    const fab = within(mobileNav).getByRole('button', { name: 'Nova ação rápida' });
-    expect(fab).toHaveClass('bg-accent-solid', 'text-text-on-accent');
+    expect(painelTab).toHaveAttribute('aria-current', 'page');
+    expect(painelTab).toHaveClass(
+      'min-h-11',
+      'text-xs',
+      'font-extrabold',
+      'text-accent-interactive',
+    );
+    const painelIcon = painelTab.querySelector('svg');
+    expect(painelIcon).toHaveAttribute('width', '20');
+    expect(painelIcon).toHaveAttribute('height', '20');
+    expect(painelIcon).toHaveAttribute('stroke-width', '2.5');
+
+    for (const inactiveTab of [extratoTab, carteiraTab, planejarTab]) {
+      expect(inactiveTab).not.toHaveAttribute('aria-current');
+      expect(inactiveTab).toHaveClass(
+        'min-h-11',
+        'text-xs',
+        'font-bold',
+        'text-text-secondary',
+      );
+      const icon = inactiveTab.querySelector('svg');
+      expect(icon).toHaveAttribute('width', '20');
+      expect(icon).toHaveAttribute('height', '20');
+      expect(icon).toHaveAttribute('stroke-width', '2.3');
+    }
+
+    const fab = within(mobileNav).getByRole('button', {
+      name: 'Nova ação rápida',
+    });
+    expect(fab).toHaveClass(
+      'pressable',
+      '-mt-3.5',
+      'h-[52px]',
+      'w-[52px]',
+      'rounded-[16px]',
+      'p-[1.5px]',
+      'fab-brand-ring',
+    );
+    const fabBrandMark = fab.querySelector('svg[viewBox="72 96 368 340"]');
+    expect(fabBrandMark).toBeInTheDocument();
+    expect(fabBrandMark).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      fabBrandMark?.querySelector(`path[d="${BRAND_MARK_BODY_PATH}"]`),
+    ).toBeInTheDocument();
+
+    const fabBadge = fab.querySelector('span[aria-hidden="true"]');
+    expect(fabBadge).toBeInTheDocument();
+    expect(fabBadge).toHaveClass(
+      'bg-accent-solid',
+      'text-text-on-accent',
+      'h-[18px]',
+      'w-[18px]',
+      'left-1/2',
+      '-translate-x-1/2',
+      '-bottom-2',
+      'ring-2',
+      'ring-surface-chrome',
+    );
+    expect(fabBadge?.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+
     await user.click(fab);
     expect(onQuickAction).toHaveBeenCalledTimes(1);
 

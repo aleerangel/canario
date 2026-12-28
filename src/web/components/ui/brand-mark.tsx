@@ -7,12 +7,21 @@ export const BRAND_MARK_BODY_PATH =
 export const BRAND_MARK_WING_PATH =
   'M 192 316 C 220 264, 262 232, 318 220 C 302 272, 260 310, 192 316 Z';
 
+export type BrandMarkCrop = 'default' | 'fab';
+
+const BRAND_MARK_VIEWBOX: Record<BrandMarkCrop, string> = {
+  default: '0 0 512 512',
+  fab: '72 96 368 340',
+};
+
 export interface BrandMarkProps extends SVGProps<SVGSVGElement> {
   size?: number;
+  crop?: BrandMarkCrop;
 }
 
 export function BrandMark({
   size,
+  crop = 'default',
   className,
   'aria-label': ariaLabel,
   'aria-hidden': ariaHidden,
@@ -28,7 +37,7 @@ export function BrandMark({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 512 512"
+      viewBox={BRAND_MARK_VIEWBOX[crop]}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden={ariaLabel ? undefined : (ariaHidden ?? true)}

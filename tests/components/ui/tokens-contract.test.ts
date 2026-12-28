@@ -38,6 +38,10 @@ describe('Contrato de tokens.css (DS-001)', () => {
 
   it('inclui tabular-nums, safe areas iOS, movimento reduzido e proíbe ellipsis em valores monetários', () => {
     expect(css).toContain('tabular-nums lining-nums');
+    expect(css).toContain('--shadow-fab-brand:');
+    expect(css).toMatch(
+      /\.fab-brand-ring\s*\{[^}]*background:\s*var\(--brand-mark-gradient\);[^}]*box-shadow:\s*var\(--shadow-fab-brand\);/,
+    );
     expect(css).toContain('env(safe-area-inset-top');
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(css).toMatch(
