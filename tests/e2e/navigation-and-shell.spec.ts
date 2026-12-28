@@ -57,10 +57,10 @@ test.describe('Navegação Canônica (UX-IA-001) e AppShell Responsivo (UX-IA-00
       // Sidebar desktop oculta no mobile
       await expect(page.locator('aside[aria-label="Navegação principal"]')).toBeHidden();
 
-      // Cabeçalho mobile com atalho Vendas, Notificações e Configurações >= 44px
+      // Cabeçalho mobile compacto (CR-001 / DS-COMP-003): pílula Vendas >= 36px na mesma linha do MonthPicker
       const vendasBtn = page.getByRole('button', { name: 'Abrir módulo de Vendas e Fiados' });
       await expect(vendasBtn).toBeVisible();
-      expect((await vendasBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await vendasBtn.boundingBox())!.height).toBeGreaterThanOrEqual(36);
     } else {
       // Sidebar desktop visível (232px) com grupos Finanças e Comercial e rodapé de perfil
       const sidebar = page.locator('aside[aria-label="Navegação principal"]');
