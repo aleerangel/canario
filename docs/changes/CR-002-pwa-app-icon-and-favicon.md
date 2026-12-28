@@ -1,7 +1,7 @@
 ---
 doc_id: CR-002
 title: Ícone do PWA, apple-touch-icon, manifest icons e favicon alinhados à identidade visual
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -132,17 +132,30 @@ last_updated: 2026-12-28
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Assets gerados e alinhados a `DS-001` (Opção C):** existem em `public/` os arquivos `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` (`180×180` opaco sem transparência), `icons/icon-192.png` (`192×192`), `icons/icon-512.png` (`512×512`) e `icons/icon-maskable-512.png` (`512×512` com silhueta em escala `0.78` respeitando a *safe zone* `≤ 80%`), fiéis à silhueta minimalista de canário e à paleta aprovada em `DS-001`.
-- [ ] **Emblema in-app unificado:** `BrandMark` em `src/web/components/ui/` substitui o monograma `"C"` em `app-shell.tsx` (sidebar desktop) e `login-page.tsx`, mantendo `aria-hidden="true"` e acessibilidade WCAG 2.1 AA intacta.
-- [ ] **HTML (`index.html`) completo:** declara `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`, `<link rel="icon" href="/favicon.svg" type="image/svg+xml">` e `<link rel="icon" href="/favicon.ico" sizes="32x32">`.
-- [ ] **Manifesto PWA válido (`/manifest.webmanifest`):** contém array `"icons"` com `192×192` (`purpose: "any"`), `512×512` (`purpose: "any"`) e `512×512` (`purpose: "maskable"`), todos resolvendo com HTTP `200` e `Content-Type: image/png`.
-- [ ] **Servimento correto em build de produção (`vite build`):** `/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` e `/icons/*.png` são copiados para `dist/client/` e servidos com status `200` e `Content-Type` de imagem (sem fallback SPA HTML).
-- [ ] **Web Push (`public/sw.js`):** `showNotification` inclui `icon: '/icons/icon-192.png'`.
-- [ ] **Teste automatizado de regressão:** `tests/e2e/slice6-offline-wrapped-push.spec.ts` verifica as tags de ícone no HTML, o array `icons` em `/manifest.webmanifest` e o status HTTP `200` + `Content-Type` de imagem de todos os assets de ícone.
-- [ ] **Qualidade e CI:** todos os 4 portões do CI (`GOV-CI-001`) verdes (`validate-docs.py --strict-approved`, `tsc --noEmit`, `eslint`, unit/components, integration e `build-and-e2e`), sem violações `axe-core`.
+- [x] **Assets gerados e alinhados a `DS-001` (Opção C):** existem em `public/` os arquivos `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` (`180×180` opaco sem transparência), `icons/icon-192.png` (`192×192`), `icons/icon-512.png` (`512×512`) e `icons/icon-maskable-512.png` (`512×512` com silhueta em escala `0.78` respeitando a *safe zone* `≤ 80%`), fiéis à silhueta minimalista de canário e à paleta aprovada em `DS-001`.
+- [x] **Emblema in-app unificado:** `BrandMark` em `src/web/components/ui/` substitui o monograma `"C"` em `app-shell.tsx` (sidebar desktop) e `login-page.tsx`, mantendo `aria-hidden="true"` e acessibilidade WCAG 2.1 AA intacta.
+- [x] **HTML (`index.html`) completo:** declara `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`, `<link rel="icon" href="/favicon.svg" type="image/svg+xml">` e `<link rel="icon" href="/favicon.ico" sizes="32x32">`.
+- [x] **Manifesto PWA válido (`/manifest.webmanifest`):** contém array `"icons"` com `192×192` (`purpose: "any"`), `512×512` (`purpose: "any"`) e `512×512` (`purpose: "maskable"`), todos resolvendo com HTTP `200` e `Content-Type: image/png`.
+- [x] **Servimento correto em build de produção (`vite build`):** `/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` e `/icons/*.png` são copiados para `dist/client/` e servidos com status `200` e `Content-Type` de imagem (sem fallback SPA HTML).
+- [x] **Web Push (`public/sw.js`):** `showNotification` inclui `icon: '/icons/icon-192.png'`.
+- [x] **Teste automatizado de regressão:** `tests/e2e/slice6-offline-wrapped-push.spec.ts` verifica as tags de ícone no HTML, o array `icons` em `/manifest.webmanifest` e o status HTTP `200` + `Content-Type` de imagem de todos os assets de ícone.
+- [x] **Qualidade e CI:** todos os 4 portões do CI (`GOV-CI-001`) verdes (`validate-docs.py --strict-approved`, `tsc --noEmit`, `eslint`, unit/components, integration e `build-and-e2e`), sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `feat/cr-002-pwa-app-icon-and-favicon`
+- **Data de verificação:** `2026-12-28`
+- **Parecer independente (`AGT-QA-001`):** **Aprovado**
+- **Commits na branch:**
+  - `ff0ca87` — `docs(cr): registrar CR-002 aprovado para ícone do PWA, apple-touch-icon, manifest e favicon`
+  - `b16459e` — `feat(ui): adicionar BrandMark vetorial do canário e atualizar AppShell (CR-002)` (`AGT-UI-001`)
+  - `691af2e` — `feat(pwa): adicionar ícones PWA/favicon do canário e atualizar tela de login (CR-002)` (`AGT-FE-001`)
+  - `6d4fbfc` — `test(e2e): adicionar regressão de ícones PWA, favicon e BrandMark (CR-002)` (`AGT-QA-001`)
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  1. **Portão 1 — Documentação:** `python3 scripts/validate-docs.py --strict-approved` — **PASSOU** (29 documentos canônicos validados).
+  2. **Portão 2 — Qualidade Estática & Testes Rápidos:** `npm run typecheck` (0 erros), `npm run lint` (0 erros / 0 warnings), `npm run test:unit` (**80/80**), `npm run test:components` (**93/93**, incluindo `brand-mark.test.tsx`, `app-shell.test.tsx` e `login-page.test.tsx`).
+  3. **Portão 3 — Integração PostgreSQL 16:** `npm run test:integration` — **37/37** passando em PostgreSQL 16 real.
+  4. **Portão 4 — Build & E2E Playwright (`iphone-390` + `desktop-1920`):** `npm run build` com todos os 6 assets copiados para `dist/client/` e `npm run test:e2e` — **102/102** passando, 0 violações críticas/sérias `axe-core` WCAG 2.1 AA.
+- **Evidências dos assets gerados:** `favicon.svg` (`1.550 B`), `favicon.ico` (`1.784 B`, `16×16` + `32×32`), `apple-touch-icon.png` (`10.159 B`, `180×180` RGB opaco), `icons/icon-192.png` (`11.179 B`, `192×192` RGB opaco), `icons/icon-512.png` (`44.511 B`, `512×512` RGB opaco) e `icons/icon-maskable-512.png` (`38.123 B`, `512×512` RGB opaco, escala `0.78` centralizada na *safe zone* de `80%`).
