@@ -4,6 +4,7 @@ import {
   assertNoCriticalOrSeriousA11yViolations,
   assertNoHorizontalOverflow,
   assertNoInternalSpecCodes,
+  mockUnauthenticatedSession,
 } from './helpers/auth-mock';
 import { assertNoMonetaryEllipsis } from './helpers/slice1-mock';
 import {
@@ -449,8 +450,8 @@ test.describe('Fatia 6 — Motor Offline PWA, Outbox FIFO e Resolução Explíci
   });
 });
 
-test.describe('Fatia 6 — Service Worker e Manifesto PWA (ADR-005, ADR-006)', () => {
-  test('serve /sw.js com handlers de cache e Web Push e /manifest.webmanifest standalone válido', async ({
+test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (ADR-005, ADR-006, CR-002)', () => {
+  test('serve /sw.js com handlers de cache/Web Push (incluindo icon), /manifest.webmanifest com icons e todos os assets de ícone com Content-Type válido', async ({
     request,
   }) => {
     const swResponse = await request.get('/sw.js');
@@ -463,6 +464,7 @@ test.describe('Fatia 6 — Service Worker e Manifesto PWA (ADR-005, ADR-006)', (
     expect(swSource).toContain("addEventListener('push'");
     expect(swSource).toContain("addEventListener('notificationclick'");
     expect(swSource).toContain("url.pathname.startsWith('/api/')");
+    expect(swSource).toContain("icon: '/icons/icon-192.png'");
 
     const manifestResponse = await request.get('/manifest.webmanifest');
     expect(manifestResponse.status()).toBe(200);
@@ -477,6 +479,120 @@ test.describe('Fatia 6 — Service Worker e Manifesto PWA (ADR-005, ADR-006)', (
       display: 'standalone',
       theme_color: '#090A0D',
       background_color: '#090A0D',
+      icons: [
+        {
+          src: '/icons/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: '/icons/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: '/icons/icon-maskable-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ],
     });
+
+    const iconAssets: Array<{
+      path: string;
+      contentTypePattern: RegExp;
+      isPng?: boolean;
+      isSvg?: boolean;
+    }> = [
+      { path: '/favicon.ico', contentTypePattern: /^image\/(x-icon|vnd\.microsoft\.icon)/i },
+      { path: '/favicon.svg', contentTypePattern: /^image\/svg\+xml/i, isSvg: true },
+      { path: '/apple-touch-icon.png', contentTypePattern: /^image\/png/i, isPng: true },
+      { path: '/icons/icon-192.png', contentTypePattern: /^image\/png/i, isPng: true },
+      { path: '/icons/icon-512.png', contentTypePattern: /^image\/png/i, isPng: true },
+      { path: '/icons/icon-maskable-512.png', contentTypePattern: /^image\/png/i, isPng: true },
+    ];
+
+    for (const asset of iconAssets) {
+      const response = await request.get(asset.path);
+      expect(response.status(), `status 200 para ${asset.path}`).toBe(200);
+
+      const contentType = response.headers()['content-type'] ?? '';
+      expect(contentType, `Content-Type não pode ser HTML em ${asset.path}`).not.toMatch(
+        /text\/html/i,
+      );
+      expect(contentType, `Content-Type de imagem válido para ${asset.path}`).toMatch(
+        asset.contentTypePattern,
+      );
+
+      const body = await response.body();
+      expect(body.byteLength, `corpo não vazio em ${asset.path}`).toBeGreaterThan(0);
+
+      if (asset.isPng) {
+        // Assinatura mágica PNG (89 50 4E 47)
+        expect(body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+      }
+
+      if (asset.isSvg) {
+        const svgText = body.toString('utf-8');
+        expect(svgText).toContain('<svg');
+        expect(svgText).toContain('M 124 338');
+      }
+    }
+  });
+
+  test('declara tags <link> de ícones no HTML e renderiza BrandMark vetorial acessível na tela de login e na sidebar desktop', async ({
+    page,
+  }, testInfo) => {
+    const isDesktop = testInfo.project.name === 'desktop-1920';
+
+    // 1. Tela de login (/entrar) — valida <head> links + BrandMark + WCAG 2.1 AA
+    await mockUnauthenticatedSession(page);
+    await page.goto('/entrar');
+    await expect(page.getByRole('heading', { level: 1, name: 'Canário' })).toBeVisible();
+
+    await expect(
+      page.locator('head link[rel="apple-touch-icon"][sizes="180x180"][href="/apple-touch-icon.png"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('head link[rel="icon"][type="image/svg+xml"][href="/favicon.svg"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('head link[rel="icon"][sizes="32x32"][href="/favicon.ico"]'),
+    ).toHaveCount(1);
+
+    const loginBrandMark = page.locator('main svg[viewBox="0 0 512 512"]').first();
+    await expect(loginBrandMark).toBeVisible();
+    await expect(loginBrandMark).toHaveAttribute('aria-hidden', 'true');
+    await expect(loginBrandMark.locator('path').first()).toHaveAttribute('d', /^M 124 338/);
+
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoInternalSpecCodes(page);
+    await assertNoCriticalOrSeriousA11yViolations(
+      page,
+      `/entrar com BrandMark (${testInfo.project.name})`,
+    );
+
+    // 2. Sidebar Desktop (desktop-1920) — valida BrandMark no AppShell + WCAG 2.1 AA
+    if (isDesktop) {
+      await mockSlice6Api(page);
+      await page.goto('/notificacoes');
+      await expect(page.getByRole('heading', { level: 1, name: 'Notificações' })).toBeVisible();
+
+      const sidebar = page.getByRole('complementary', { name: 'Navegação principal' });
+      await expect(sidebar).toBeVisible();
+      const sidebarBrandMark = sidebar.locator('svg[viewBox="0 0 512 512"]').first();
+      await expect(sidebarBrandMark).toBeVisible();
+      await expect(sidebarBrandMark).toHaveAttribute('aria-hidden', 'true');
+      await expect(sidebarBrandMark.locator('path').first()).toHaveAttribute('d', /^M 124 338/);
+
+      await assertNoCriticalOrSeriousA11yViolations(
+        page,
+        `AppShell sidebar BrandMark (${testInfo.project.name})`,
+      );
+    }
   });
 });
