@@ -1,4 +1,11 @@
-import type { ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { BrandMark } from './brand-mark';
 import { cn } from './cn';
 import {
@@ -85,6 +92,49 @@ const MOBILE_RIGHT_TABS: NavItem[] = [
   { path: '/planejar', label: 'Planejar', icon: <PlanningIcon size={19} /> },
 ];
 
+export interface AppShellHeaderSlotProps {
+  children: ReactNode;
+}
+
+interface AppShellHeaderSlotsContextValue {
+  leftContainer: HTMLDivElement | null;
+  rightContainer: HTMLDivElement | null;
+}
+
+const AppShellHeaderSlotsContext =
+  createContext<AppShellHeaderSlotsContextValue | null>(null);
+
+/**
+ * Projeta o conteúdo principal esquerdo da rota (ex.: MonthPicker ou <h1>)
+ * diretamente no <header> global do AppShell sem duplicar estado no router.
+ * Quando renderizado fora de um AppShell (ex.: testes isolados), renderiza inline.
+ */
+export function AppShellHeaderLeft({ children }: AppShellHeaderSlotProps) {
+  const slots = useContext(AppShellHeaderSlotsContext);
+  if (!slots) {
+    return <>{children}</>;
+  }
+  if (!slots.leftContainer) {
+    return null;
+  }
+  return createPortal(children, slots.leftContainer);
+}
+
+/**
+ * Projeta ações complementares da rota à esquerda dos controles globais
+ * no <header> do AppShell. Renderiza inline se usado fora de um AppShell.
+ */
+export function AppShellHeaderRight({ children }: AppShellHeaderSlotProps) {
+  const slots = useContext(AppShellHeaderSlotsContext);
+  if (!slots) {
+    return <>{children}</>;
+  }
+  if (!slots.rightContainer) {
+    return null;
+  }
+  return createPortal(children, slots.rightContainer);
+}
+
 export function AppShell({
   currentPath,
   onNavigate,
@@ -97,6 +147,18 @@ export function AppShell({
   headerRight,
   children,
 }: AppShellProps) {
+  const [leftContainer, setLeftContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [rightContainer, setRightContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
+
+  const headerSlots = useMemo(
+    () => ({ leftContainer, rightContainer }),
+    [leftContainer, rightContainer],
+  );
+
   const notificationsLabel =
     unreadNotifications > 0
       ? `Notificações (${unreadNotifications} não lidas)`
@@ -230,72 +292,90 @@ export function AppShell({
       {/* Área Principal Responsiva */}
       <div className="flex-1 min-w-0 flex flex-col safe-area-top">
         <div className="w-full max-w-[1360px] mx-auto flex-1 min-w-0 flex flex-col">
-          <header className="flex items-center justify-between gap-2.5 px-4 pt-3 pb-2 lg:px-8 lg:pt-6 lg:pb-3">
-          <div className="min-w-0 flex items-center gap-2">{headerLeft}</div>
+          <header className="flex items-center justify-between gap-2 px-4 pt-2 pb-1.5 lg:gap-2.5 lg:px-8 lg:pt-6 lg:pb-3">
+            <div
+              ref={setLeftContainer}
+              data-slot="app-shell-header-left"
+              className="min-w-0 flex-1 flex items-center gap-2"
+            >
+              {headerLeft}
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {headerRight}
+            <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+              <div
+                ref={setRightContainer}
+                data-slot="app-shell-header-right"
+                className="flex items-center gap-1.5 lg:gap-2 empty:hidden"
+              >
+                {headerRight}
+              </div>
 
-            {commercialEnabled ? (
+              {commercialEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/comercial')}
+                  aria-label="Abrir módulo de Vendas e Fiados"
+                  aria-current={
+                    currentPath.startsWith('/comercial') ? 'page' : undefined
+                  }
+                  className={cn(
+                    'pressable lg:hidden inline-flex items-center gap-1 h-9 px-2.5 rounded-pill',
+                    'bg-surface-card border border-border-hairline text-xs font-semibold cursor-pointer',
+                    currentPath.startsWith('/comercial')
+                      ? 'text-accent-interactive border-accent-interactive'
+                      : 'text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  <StoreIcon size={14} />
+                  <span>Vendas</span>
+                </button>
+              ) : null}
+
               <button
                 type="button"
-                onClick={() => onNavigate('/comercial')}
-                aria-label="Abrir módulo de Vendas e Fiados"
+                onClick={() => onNavigate('/notificacoes')}
+                aria-label={notificationsLabel}
                 aria-current={
-                  currentPath.startsWith('/comercial') ? 'page' : undefined
+                  currentPath === '/notificacoes' ? 'page' : undefined
                 }
-                className={cn(
-                  'pressable lg:hidden inline-flex items-center gap-1.5 min-h-11 px-3 rounded-pill',
-                  'bg-surface-card border border-border-hairline text-xs font-semibold cursor-pointer',
-                  currentPath.startsWith('/comercial')
-                    ? 'text-accent-interactive border-accent-interactive'
-                    : 'text-text-secondary hover:text-text-primary',
-                )}
+                className="pressable relative h-9 w-9 lg:h-11 lg:w-11 rounded-pill bg-surface-card border border-border-hairline grid place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-subtle cursor-pointer"
               >
-                <StoreIcon size={15} />
-                <span>Vendas</span>
+                <BellIcon size={17} />
+                {unreadNotifications > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 right-2 lg:top-2.5 lg:right-2.5 h-2 w-2 rounded-pill bg-semantic-danger ring-2 ring-surface-card"
+                  />
+                ) : null}
               </button>
-            ) : null}
 
-            <button
-              type="button"
-              onClick={() => onNavigate('/notificacoes')}
-              aria-label={notificationsLabel}
-              aria-current={currentPath === '/notificacoes' ? 'page' : undefined}
-              className="pressable relative h-11 w-11 rounded-pill bg-surface-card border border-border-hairline grid place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-subtle cursor-pointer"
-            >
-              <BellIcon size={18} />
-              {unreadNotifications > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2.5 right-2.5 h-2 w-2 rounded-pill bg-semantic-danger ring-2 ring-surface-card"
-                />
-              ) : null}
-            </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/configuracoes')}
+                aria-label="Configurações"
+                aria-current={
+                  currentPath === '/configuracoes' ? 'page' : undefined
+                }
+                className="pressable lg:hidden h-9 w-9 rounded-pill bg-surface-card border border-border-hairline grid place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-subtle cursor-pointer"
+              >
+                <SettingsIcon size={17} />
+              </button>
+            </div>
+          </header>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('/configuracoes')}
-              aria-label="Configurações"
-              aria-current={currentPath === '/configuracoes' ? 'page' : undefined}
-              className="pressable lg:hidden h-11 w-11 rounded-pill bg-surface-card border border-border-hairline grid place-items-center text-text-secondary hover:text-text-primary hover:bg-surface-subtle cursor-pointer"
-            >
-              <SettingsIcon size={18} />
-            </button>
-          </div>
-        </header>
-
-          <main className="flex-1 min-w-0 px-4 pt-1 pb-28 lg:px-8 lg:pt-2 lg:pb-12 overflow-x-hidden">
-            {banner}
-            {children}
-          </main>
+          <AppShellHeaderSlotsContext.Provider value={headerSlots}>
+            <main className="flex-1 min-w-0 px-4 pt-1 pb-24 lg:px-8 lg:pt-2 lg:pb-12 overflow-x-hidden">
+              {banner}
+              {children}
+            </main>
+          </AppShellHeaderSlotsContext.Provider>
         </div>
       </div>
 
       {/* Barra Inferior Mobile fixa com 4 abas + FAB central "+" e Safe Area iOS */}
       <nav
         aria-label="Navegação inferior"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-surface-chrome backdrop-blur-[20px] border-t border-border-hairline px-2 pt-2 safe-area-bottom-nav grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-surface-chrome backdrop-blur-[20px] border-t border-border-hairline px-2 pt-1.5 safe-area-bottom-nav grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center"
       >
         {MOBILE_LEFT_TABS.map((item) => {
           const active = isRouteActive(currentPath, item);

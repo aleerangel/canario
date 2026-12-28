@@ -29,7 +29,7 @@ export function MonthPicker({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-pill bg-surface-card border border-border-hairline p-0.5 min-w-0',
+        'inline-flex items-center gap-0 lg:gap-0.5 rounded-pill bg-surface-card border border-border-hairline p-0 lg:p-0.5 min-w-0 shrink-0',
         className,
       )}
     >
@@ -39,7 +39,7 @@ export function MonthPicker({
         disabled={disablePrevious}
         onClick={onPrevious}
         className={cn(
-          'pressable inline-flex items-center justify-center min-h-11 min-w-11 rounded-full',
+          'pressable inline-flex items-center justify-center h-11 w-11 rounded-full',
           'text-text-secondary hover:bg-surface-subtle hover:text-text-primary cursor-pointer',
           'disabled:opacity-45 disabled:cursor-not-allowed',
         )}
@@ -49,7 +49,7 @@ export function MonthPicker({
 
       <span
         aria-live="polite"
-        className="tabular-nums text-sm font-bold text-text-primary px-1.5 min-w-20 text-center whitespace-nowrap select-none"
+        className="tabular-nums text-[13px] lg:text-sm font-bold text-text-primary px-0.5 lg:px-1.5 min-w-[68px] lg:min-w-20 text-center whitespace-nowrap select-none"
       >
         {label}
       </span>
@@ -60,7 +60,7 @@ export function MonthPicker({
         disabled={disableNext}
         onClick={onNext}
         className={cn(
-          'pressable inline-flex items-center justify-center min-h-11 min-w-11 rounded-full',
+          'pressable inline-flex items-center justify-center h-11 w-11 rounded-full',
           'text-text-secondary hover:bg-surface-subtle hover:text-text-primary cursor-pointer',
           'disabled:opacity-45 disabled:cursor-not-allowed',
         )}

@@ -7,6 +7,7 @@ import type {
 import { addMonthsToYearMonth } from '@domain/date';
 import type { BudgetKind, BudgetScope } from '@domain/planning';
 import {
+  AppShellHeaderLeft,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   Badge,
@@ -252,40 +253,41 @@ export function PlanningPage() {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho em 1 linha */}
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           Planejar
         </h1>
+      </AppShellHeaderLeft>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={handlePrimaryAdd}
-          className="min-h-11 rounded-pill px-3.5 border-accent-interactive bg-accent-interactive-soft text-accent-interactive hover:bg-accent-interactive-soft/80"
-        >
-          <PlusIcon size={15} />
-          <span>{primaryAddLabel}</span>
-        </Button>
-      </header>
-
-      {/* Navegação por 3 sub-abas */}
+      {/* Navegação por 3 sub-abas + ação contextual */}
       <Tabs
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as PlanningTab)}
       >
-        <TabsList className="grid w-full max-w-[480px] grid-cols-3 bg-surface-card">
-          <TabsTrigger value="recurrences" className="min-h-11 lg:min-h-9">
-            Recorrências
-          </TabsTrigger>
-          <TabsTrigger value="budgets" className="min-h-11 lg:min-h-9">
-            Orçamentos
-          </TabsTrigger>
-          <TabsTrigger value="categories" className="min-h-11 lg:min-h-9">
-            Categorias
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <TabsList className="grid w-full sm:w-auto sm:min-w-[360px] max-w-[480px] grid-cols-3 bg-surface-card">
+            <TabsTrigger value="recurrences" className="min-h-11 lg:min-h-9">
+              Recorrências
+            </TabsTrigger>
+            <TabsTrigger value="budgets" className="min-h-11 lg:min-h-9">
+              Orçamentos
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="min-h-11 lg:min-h-9">
+              Categorias
+            </TabsTrigger>
+          </TabsList>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handlePrimaryAdd}
+            className="min-h-11 lg:min-h-9 rounded-pill px-3.5 border-accent-interactive bg-accent-interactive-soft text-accent-interactive hover:bg-accent-interactive-soft/80"
+          >
+            <PlusIcon size={15} />
+            <span>{primaryAddLabel}</span>
+          </Button>
+        </div>
 
         {/* ==================== ABA 1: RECORRÊNCIAS ==================== */}
         <TabsContent value="recurrences">
