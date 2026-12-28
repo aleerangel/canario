@@ -5,6 +5,7 @@ import type { CommercialOverviewResponse } from '../../src/domain/contracts/comm
 import type { DashboardResponseDto } from '../../src/domain/contracts/dashboard';
 import type {
   NotificationsListResponseDto,
+  PushSubscriptionsListResponseDto,
   PushTestResponseDto,
 } from '../../src/domain/contracts/notifications';
 import type { WrappedResponseDto } from '../../src/domain/contracts/wrapped';
@@ -400,6 +401,16 @@ describe('MOD-006/MOD-008 — Wrapped, Central de Notificacoes, Web Push VAPID e
     expect(updateConflict.body.error.details.currentVersion).toBe(2);
     expect(updateConflict.body.error.details.serverSnapshot.version).toBe(2);
 
+    // GET /api/v1/push/subscriptions antes de registrar assinaturas (contrato { vapidPublicKey, items })
+    const pushListEmpty = await auth.requestJson<PushSubscriptionsListResponseDto>(
+      '/api/v1/push/subscriptions',
+    );
+    expect(pushListEmpty.status).toBe(200);
+    expect(pushListEmpty.body).toEqual({
+      vapidPublicKey: vapidPair.publicKey,
+      items: [],
+    });
+
     // Cadastro de 2 assinaturas Web Push (1 ativa, 1 que respondera 410 Gone)
     const keys1 = await generateTestSubscriptionKeys();
     const keys2 = await generateTestSubscriptionKeys();
@@ -424,6 +435,18 @@ describe('MOD-006/MOD-008 — Wrapped, Central de Notificacoes, Web Push VAPID e
     });
     expect(sub2.status).toBe(201);
 
+    // GET /api/v1/push/subscriptions apos registro valida DTO compartilhado { vapidPublicKey, items }
+    const pushListAfterCreate = await auth.requestJson<PushSubscriptionsListResponseDto>(
+      '/api/v1/push/subscriptions',
+    );
+    expect(pushListAfterCreate.status).toBe(200);
+    expect(pushListAfterCreate.body.vapidPublicKey).toBe(vapidPair.publicKey);
+    expect(pushListAfterCreate.body.items).toHaveLength(2);
+    expect(pushListAfterCreate.body.items.map((item) => item.endpoint).sort()).toEqual([
+      'https://fcm.googleapis.com/fcm/send/device-expired',
+      'https://web.push.apple.com/device-ok',
+    ]);
+
     // Disparo de teste: 1 enviada, 1 removida por 410 Gone
     const testRes = await auth.requestJson<PushTestResponseDto>('/api/v1/push/test', {
       method: 'POST',
@@ -432,6 +455,14 @@ describe('MOD-006/MOD-008 — Wrapped, Central de Notificacoes, Web Push VAPID e
     expect(testRes.status).toBe(200);
     expect(testRes.body).toEqual({ sentCount: 1, removedCount: 1, failedCount: 0 });
     expect(pushRequests).toHaveLength(2);
+
+    const pushListAfterGone = await auth.requestJson<PushSubscriptionsListResponseDto>(
+      '/api/v1/push/subscriptions',
+    );
+    expect(pushListAfterGone.status).toBe(200);
+    expect(pushListAfterGone.body.vapidPublicKey).toBe(vapidPair.publicKey);
+    expect(pushListAfterGone.body.items).toHaveLength(1);
+    expect(pushListAfterGone.body.items[0]!.endpoint).toBe('https://web.push.apple.com/device-ok');
 
     const remainingSubs = await connection.db
       .select()
