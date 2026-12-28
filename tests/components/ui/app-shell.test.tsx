@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppShell } from '@web/components/ui';
+import { AppShell, BRAND_MARK_BODY_PATH } from '@web/components/ui';
 import { expectNoA11yViolations } from './a11y';
 
 afterEach(() => {
@@ -49,6 +49,13 @@ describe('AppShell responsivo único (UX-IA-001 / UX-IA-002)', () => {
     });
     expect(sidebar).toHaveClass('h-dvh');
     expect(sidebar).not.toHaveClass('max-h-[760px]');
+
+    const brandMark = sidebar.querySelector('svg[viewBox="0 0 512 512"]');
+    expect(brandMark).toBeInTheDocument();
+    expect(brandMark).toHaveAttribute('aria-hidden', 'true');
+    expect(brandMark?.querySelector(`path[d="${BRAND_MARK_BODY_PATH}"]`)).toBeInTheDocument();
+    expect(within(sidebar).queryByText('C')).not.toBeInTheDocument();
+
     expect(
       within(sidebar).getByRole('button', { name: 'Ação rápida' }),
     ).toHaveClass('bg-accent-solid', 'text-text-on-accent');
