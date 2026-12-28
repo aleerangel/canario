@@ -1,7 +1,7 @@
 ---
 doc_id: CR-004
 title: Botão central elevado com BrandMark + badge "+" e abas inferiores mobile em negrito com maior contraste
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -77,15 +77,31 @@ last_updated: 2026-12-28
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] Em Mobile (`390×844`), o botão central da barra inferior exibe o squircle elevado `52×52px` com anel gradiente Cobalto → Esmeralda, `BrandMark` com enquadramento fechado (`crop="fab"`) e badge circular `+` cobalto centralizado na borda inferior, abrindo o `QuickActionSheet` ao toque.
-- [ ] Em Mobile (`390×844`), as 4 abas inferiores (`Painel`, `Extrato`, `Carteira`, `Planejar`) exibem ícones com `strokeWidth` reforçado (`2.3` inativo / `2.5` ativo), texto em negrito (`font-bold` / `font-extrabold`) e cor inativa `text-text-secondary` (ativa `text-accent-interactive`), mantendo `min-h-11` (`≥ 44px`) e `text-xs` (`12px`).
-- [ ] Nenhuma cor hexadecimal é introduzida em componentes TSX (`src/web/components/ui/**`); todas as cores e gradientes utilizam tokens de `src/web/styles/tokens.css` (`DS-GOV-001`).
-- [ ] Desktop (`1920×1080`) permanece visualmente inalterado (Sidebar e cabeçalho desktop intactos).
-- [ ] Testes de componente em `tests/components/ui/` validam `BrandMark` (`crop="fab"`), o botão central acessível (`aria-label="Nova ação rápida"`) e os estados ativo/inativo das abas mobile.
-- [ ] Os 4 portões do CI (`GOV-CI-001`) passam integralmente, incluindo E2E Playwright (`390×844` e `1920×1080`) com zero violações `axe-core` WCAG 2.1 AA.
+- [x] Em Mobile (`390×844`), o botão central da barra inferior exibe o squircle elevado `52×52px` com anel gradiente Cobalto → Esmeralda, `BrandMark` com enquadramento fechado (`crop="fab"`) e badge circular `+` cobalto centralizado na borda inferior, abrindo o `QuickActionSheet` ao toque.
+- [x] Em Mobile (`390×844`), as 4 abas inferiores (`Painel`, `Extrato`, `Carteira`, `Planejar`) exibem ícones com `strokeWidth` reforçado (`2.3` inativo / `2.5` ativo), texto em negrito (`font-bold` / `font-extrabold`) e cor inativa `text-text-secondary` (ativa `text-accent-interactive`), mantendo `min-h-11` (`≥ 44px`) e `text-xs` (`12px`).
+- [x] Nenhuma cor hexadecimal é introduzida em componentes TSX (`src/web/components/ui/**`); todas as cores e gradientes utilizam tokens de `src/web/styles/tokens.css` (`DS-GOV-001`).
+- [x] Desktop (`1920×1080`) permanece visualmente inalterado (Sidebar e cabeçalho desktop intactos).
+- [x] Testes de componente em `tests/components/ui/` validam `BrandMark` (`crop="fab"`), o botão central acessível (`aria-label="Nova ação rápida"`) e os estados ativo/inativo das abas mobile.
+- [x] Os 4 portões do CI (`GOV-CI-001`) passam integralmente, incluindo E2E Playwright (`390×844` e `1920×1080`) com zero violações `axe-core` WCAG 2.1 AA.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `feat/cr-004-mobile-bottom-nav-brand-fab` (a partir de `main` `6c3147b`).
+- **Commits executados (por papel e `write_scope`):**
+  - `9544ada` — `docs(cr): registrar CR-004 aprovado para FAB central com BrandMark e abas mobile em negrito` (`AGT-GOV-002`)
+  - `a04d9fa` — `feat(ui): implementar FAB central BrandMark B1 e abas mobile em negrito (CR-004)` (`AGT-UI-001`: `src/web/styles/tokens.css`, `src/web/components/ui/brand-mark.tsx`, `src/web/components/ui/app-shell.tsx`, `src/web/components/ui/index.ts`, `tests/components/ui/**`)
+  - `5d6d725` — `test(e2e): cobrir FAB central BrandMark B1 e abas mobile em negrito (CR-004)` (`AGT-QA-001`: `tests/e2e/navigation-and-shell.spec.ts`)
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  - **Portão 1 (Docs):** `python3 scripts/validate-docs.py --strict-approved` — **OK** (29 documentos canônicos e 49 arquivos Markdown validados).
+  - **Portão 2 (Tipagem & Lint):** `npm run typecheck` e `npm run lint` — **OK** (0 erros/avisos).
+  - **Portão 3 (Testes):**
+    - `npm run test:unit` — **OK** (18 arquivos / 80 testes).
+    - `npm run test:components` — **OK** (21 arquivos / 98 testes, incluindo `brand-mark.test.tsx`, `app-shell.test.tsx`, `tokens-contract.test.ts` e zero cores hexadecimais em `src/web/components/ui/**`).
+    - `npm run test:integration` (PostgreSQL 16 em container efêmero `postgres:16-alpine`) — **OK** (8 arquivos / 37 testes).
+  - **Portão 4 (Build & E2E):**
+    - `npm run build` — **OK** (bundles Worker SSR e Client gerados sem erros).
+    - `npm run test:e2e` (`iphone-390` `390×844` e `desktop-1920` `1920×1080`) — **OK** (113 aprovados, 1 ignorado esperado), cobrindo o FAB central B1 (`52×52px`, elevado, anel gradiente, `BrandMark` `crop="fab"`, badge `+` `18×18px` centralizado sem corte de safe-area, abertura/fechamento do `QuickActionSheet`), abas inferiores mobile em negrito/contraste (`font-bold`/`font-extrabold`, `stroke-width` `2.3`/`2.5`, `≥ 44px`), folga inferior de `<main>`, zero regressão no Desktop `1920×1080` e **0 violações `axe-core` WCAG 2.1 AA**.
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (`0` defeitos bloqueantes, `0` menores).
+- **Status final:** `verified` (2026-12-28). Pronto para `git push` manual e abertura de PR para `main`.
