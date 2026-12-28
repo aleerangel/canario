@@ -140,6 +140,9 @@ export { Skeleton, type SkeletonProps } from './skeleton';
 
 export {
   AppShell,
+  AppShellHeaderLeft,
+  AppShellHeaderRight,
+  type AppShellHeaderSlotProps,
   type AppShellProps,
   type AppShellUser,
 } from './app-shell';
