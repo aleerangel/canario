@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { Button, Card, OfflineStatusBanner } from '@web/components/ui';
+import {
+  BrandMark,
+  Button,
+  Card,
+  OfflineStatusBanner,
+} from '@web/components/ui';
 import { getGoogleLoginUrl } from '@web/lib/api-client';
 import { useNetworkStatus } from '@web/offline/network-status';
 
@@ -109,12 +114,10 @@ export function LoginPage({ errorCode, returnTo, onRedirect }: LoginPageProps) {
         ) : null}
 
         <Card className="w-full text-center px-6 pt-9 pb-7 shadow-dialog">
-          <div
+          <BrandMark
             aria-hidden="true"
-            className="brand-mark-gradient h-13 w-13 rounded-fab mx-auto mb-4 grid place-items-center text-surface-canvas text-2xl font-extrabold"
-          >
-            C
-          </div>
+            className="block h-13 w-13 rounded-fab mx-auto mb-4 border border-border-hairline"
+          />
 
           <h1 className="text-2xl font-extrabold tracking-tight text-text-primary">
             Canário
