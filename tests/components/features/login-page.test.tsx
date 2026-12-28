@@ -2,6 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  BRAND_MARK_BODY_PATH,
+  BRAND_MARK_WING_PATH,
+} from '@web/components/ui';
 import { LoginPage } from '@web/features/auth/login-page';
 import { expectNoA11yViolations } from '../ui/a11y';
 
@@ -11,8 +15,18 @@ afterEach(() => {
 });
 
 describe('Tela /entrar — Google OAuth e erro 403 FORBIDDEN_USER (UX-SCR-007)', () => {
-  it('renderiza marca Canário, botão Google OAuth e passa axe-core', async () => {
+  it('renderiza marca Canário com BrandMark, botão Google OAuth e passa axe-core', async () => {
     const { container } = render(<LoginPage onRedirect={vi.fn()} />);
+
+    const brandSvg = container.querySelector('svg[viewBox="0 0 512 512"]');
+    expect(brandSvg).toBeInTheDocument();
+    expect(brandSvg).toHaveAttribute('aria-hidden', 'true');
+    const paths = Array.from(brandSvg?.querySelectorAll('path') ?? []).map(
+      (node) => node.getAttribute('d'),
+    );
+    expect(paths).toContain(BRAND_MARK_BODY_PATH);
+    expect(paths).toContain(BRAND_MARK_WING_PATH);
+    expect(container.querySelector('.brand-mark-gradient')).not.toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'Canário' })).toBeInTheDocument();
     expect(

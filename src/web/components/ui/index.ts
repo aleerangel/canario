@@ -1,6 +1,13 @@
 export { cn } from './cn';
 
 export {
+  BrandMark,
+  BRAND_MARK_BODY_PATH,
+  BRAND_MARK_WING_PATH,
+  type BrandMarkProps,
+} from './brand-mark';
+
+export {
   AlertCircleIcon,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,

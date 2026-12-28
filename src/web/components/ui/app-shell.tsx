@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { BrandMark } from './brand-mark';
 import { cn } from './cn';
 import {
   BellIcon,
@@ -172,12 +173,10 @@ export function AppShell({
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 px-2.5 pb-4">
-            <span
+            <BrandMark
               aria-hidden="true"
-              className="brand-mark-gradient h-7 w-7 rounded-btn-row grid place-items-center text-surface-canvas font-extrabold text-sm"
-            >
-              C
-            </span>
+              className="h-8 w-8 rounded-lg overflow-hidden border border-border-hairline"
+            />
             <span className="text-base font-extrabold tracking-tight text-text-primary">
               Canário
             </span>
