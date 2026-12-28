@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { WrappedResponseDto } from '@domain/contracts/wrapped';
 import { addMonthsToYearMonth } from '@domain/date';
 import {
+  AppShellHeaderLeft,
   Badge,
   Button,
   ChevronLeftIcon,
@@ -404,34 +405,35 @@ export function WrappedPage({ initialMonth, onNavigate }: WrappedPageProps) {
 
   return (
     <section className="max-w-[460px] mx-auto space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
-            Retrospectiva
-          </h1>
-          <p className="text-xs text-text-secondary">
-            {formatYearMonthLong(month)}
-          </p>
-        </div>
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
+          Retrospectiva
+        </h1>
+      </AppShellHeaderLeft>
 
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <MonthPicker
             label={formatYearMonthShort(month)}
             onPrevious={() => handleChangeMonth(-1)}
             onNext={() => handleChangeMonth(1)}
           />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onNavigate?.('/painel')}
-          >
-            Fechar
-          </Button>
+          <p className="text-xs text-text-secondary truncate hidden sm:block">
+            {formatYearMonthLong(month)}
+          </p>
         </div>
-      </header>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => onNavigate?.('/painel')}
+        >
+          Fechar
+        </Button>
+      </div>
 
       {wrappedQuery.isPending ? (
-        <div aria-busy="true" aria-label="Carregando retrospectiva" className="space-y-3">
+        <div role="status" aria-busy="true" aria-label="Carregando retrospectiva" className="space-y-3">
           <div className="flex gap-1.5">
             <Skeleton rounded="pill" className="h-1.5 flex-1" />
             <Skeleton rounded="pill" className="h-1.5 flex-1" />

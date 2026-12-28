@@ -180,6 +180,21 @@ describe('Primitivos Radix UI, Feedback e Superfícies (DS-COMP-003 a 008)', () 
     );
 
     const statusToast = screen.getByRole('status');
+    expect(statusToast).toHaveClass(
+      'fixed',
+      'safe-area-toast-top',
+      'lg:top-5',
+      'inset-x-4',
+      'lg:left-auto',
+      'lg:right-5',
+      'lg:w-[360px]',
+      'z-50',
+      'overflow-hidden',
+    );
+    expect(statusToast).not.toHaveClass('top-4');
+    expect(
+      screen.getByRole('button', { name: 'Fechar aviso' }),
+    ).toBeInTheDocument();
     expect(statusToast).toHaveTextContent(
       'Aluguel pago na conta Nubank · R$ 1.800,00',
     );

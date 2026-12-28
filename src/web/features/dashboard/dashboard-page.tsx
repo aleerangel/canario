@@ -7,6 +7,8 @@ import type {
 import type { TransactionDto } from '@domain/contracts/transactions';
 import { addMonthsToYearMonth } from '@domain/date';
 import {
+  AppShellHeaderLeft,
+  AppShellHeaderRight,
   Badge,
   BatchActionBar,
   Button,
@@ -468,39 +470,69 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho estável: seletor mensal + pílula Retrospectiva (somente mês anterior fechado) */}
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Cabeçalho global unificado em linha única: MonthPicker à esquerda + Retrospectiva (desktop) à direita */}
+      <AppShellHeaderLeft>
         <h1 className="sr-only">Painel</h1>
-
         <MonthPicker
           label={formatYearMonthShort(month)}
           onPrevious={() => handleChangeMonth(-1)}
           onNext={() => handleChangeMonth(1)}
         />
+      </AppShellHeaderLeft>
 
-        {isClosedPastMonth ? (
-          <button
-            type="button"
-            onClick={() => onNavigate?.('/retrospectiva')}
-            className="pressable inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-pill bg-semantic-positive-soft border border-border-hairline text-xs font-semibold text-semantic-positive hover:bg-semantic-positive-soft/80 cursor-pointer"
-          >
-            <svg
-              width={14}
-              height={14}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+      {isClosedPastMonth ? (
+        <>
+          <AppShellHeaderRight>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('/retrospectiva')}
+              className="pressable hidden lg:inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-pill bg-semantic-positive-soft border border-border-hairline text-xs font-semibold text-semantic-positive hover:bg-semantic-positive-soft/80 cursor-pointer"
             >
-              <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
-            </svg>
-            <span>Retrospectiva</span>
-          </button>
-        ) : null}
-      </header>
+              <svg
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+              </svg>
+              <span>Retrospectiva</span>
+            </button>
+          </AppShellHeaderRight>
+
+          {/* Faixa compacta mobile para não estourar 390px no cabeçalho global */}
+          <div className="lg:hidden flex items-center justify-between gap-2 px-3 py-2 rounded-control bg-semantic-positive-soft border border-border-hairline">
+            <span className="text-xs font-medium text-text-secondary truncate">
+              Resumo de {formatYearMonthShort(month)} disponível
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('/retrospectiva')}
+              className="pressable inline-flex items-center gap-1.5 min-h-9 px-3 rounded-pill bg-surface-card border border-border-hairline text-xs font-semibold text-semantic-positive hover:bg-surface-subtle cursor-pointer shrink-0"
+            >
+              <svg
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+              </svg>
+              <span>Retrospectiva</span>
+            </button>
+          </div>
+        </>
+      ) : null}
 
       {/* Estados transversais (UX-SCR-000): loading, error, empty e normal */}
       {dashboardQuery.isPending ? (

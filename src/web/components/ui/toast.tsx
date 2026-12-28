@@ -62,7 +62,7 @@ export function Toast({
       aria-live={isError ? 'assertive' : 'polite'}
       aria-atomic="true"
       className={cn(
-        'fixed top-4 inset-x-4 lg:left-auto lg:right-5 lg:w-[360px] z-50 overflow-hidden',
+        'fixed safe-area-toast-top lg:top-5 inset-x-4 lg:left-auto lg:right-5 lg:w-[360px] z-50 overflow-hidden',
         'rounded-control bg-surface-elevated border border-border-strong shadow-toast',
         'text-sm font-medium text-text-primary',
         className,

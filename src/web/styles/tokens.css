@@ -168,12 +168,16 @@
   padding-top: var(--safe-area-top);
 }
 
+@utility safe-area-toast-top {
+  top: calc(var(--safe-area-top) + 0.75rem);
+}
+
 .safe-area-bottom {
   padding-bottom: max(0.5rem, var(--safe-area-bottom));
 }
 
 .safe-area-bottom-nav {
-  padding-bottom: calc(0.5rem + var(--safe-area-bottom));
+  padding-bottom: max(0.5rem, calc(var(--safe-area-bottom) - 0.875rem));
 }
 
 /* Contenção de rolagem nativa em mobile (DS-COMP-007) */

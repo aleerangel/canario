@@ -96,7 +96,7 @@ describe('SegmentedControl (DS-COMP-003)', () => {
 });
 
 describe('MonthPicker (DS-COMP-003)', () => {
-  it('renderiza pílula mensal com alvos >= 44px, tabular-nums, aria-labels descritivos e passa axe-core', async () => {
+  it('renderiza pílula mensal responsiva compacta em mobile e expandida no desktop com tabular-nums, aria-labels descritivos e passa axe-core', async () => {
     const user = userEvent.setup();
     const onPrevious = vi.fn();
     const onNext = vi.fn();
@@ -113,9 +113,15 @@ describe('MonthPicker (DS-COMP-003)', () => {
     const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
     const monthLabel = screen.getByText('Out 2026');
 
-    expect(prevBtn).toHaveClass('min-h-11', 'min-w-11');
-    expect(nextBtn).toHaveClass('min-h-11', 'min-w-11');
-    expect(monthLabel).toHaveClass('tabular-nums');
+    expect(prevBtn).toHaveClass('h-11', 'w-11');
+    expect(nextBtn).toHaveClass('h-11', 'w-11');
+    expect(monthLabel).toHaveClass(
+      'tabular-nums',
+      'text-[13px]',
+      'lg:text-sm',
+      'min-w-[68px]',
+      'lg:min-w-20',
+    );
     expect(monthLabel).toHaveAttribute('aria-live', 'polite');
 
     await user.click(prevBtn);

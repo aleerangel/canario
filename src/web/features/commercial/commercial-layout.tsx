@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { addMonthsToYearMonth } from '@domain/date';
 import {
+  AppShellHeaderLeft,
   Button,
   Card,
   CardContent,
@@ -56,11 +57,11 @@ export function CommercialDisabledView({
 }: CommercialDisabledViewProps) {
   return (
     <section className="space-y-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           {heading}
         </h1>
-      </header>
+      </AppShellHeaderLeft>
       <Card className="max-w-[440px] mx-auto my-8 text-center">
         <CardContent className="py-10 px-6 flex flex-col items-center">
           <div
@@ -113,12 +114,39 @@ export function CommercialHeader({
 
   return (
     <div className="space-y-3.5">
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           {activeTab.heading}
         </h1>
+      </AppShellHeaderLeft>
 
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <nav
+          aria-label="Sub-navegação do Comercial"
+          className="grid grid-cols-4 gap-1 bg-surface-card border border-border-hairline rounded-control p-1 w-full lg:w-auto lg:min-w-[400px] max-w-[540px]"
+        >
+          {COMMERCIAL_TABS.map((tab) => {
+            const isActive = tab.view === view;
+            return (
+              <button
+                key={tab.path}
+                type="button"
+                onClick={() => onNavigate(tab.path)}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'pressable min-h-11 lg:min-h-9 px-2 rounded-btn-row text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                  isActive
+                    ? 'bg-surface-elevated text-text-primary shadow-specular'
+                    : 'text-text-muted hover:text-text-primary',
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
           {showMonthPicker ? (
             <MonthPicker
               label={formatYearMonthShort(month)}
@@ -138,32 +166,7 @@ export function CommercialHeader({
             {primaryActionLabel}
           </Button>
         </div>
-      </header>
-
-      <nav
-        aria-label="Sub-navegação do Comercial"
-        className="grid grid-cols-4 gap-1 bg-surface-card border border-border-hairline rounded-control p-1 max-w-[540px]"
-      >
-        {COMMERCIAL_TABS.map((tab) => {
-          const isActive = tab.view === view;
-          return (
-            <button
-              key={tab.path}
-              type="button"
-              onClick={() => onNavigate(tab.path)}
-              aria-current={isActive ? 'page' : undefined}
-              className={cn(
-                'pressable min-h-11 lg:min-h-9 px-2 rounded-btn-row text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-                isActive
-                  ? 'bg-surface-elevated text-text-primary shadow-specular'
-                  : 'text-text-muted hover:text-text-primary',
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type {
   UpdateNotificationPreferencesInput,
 } from '@domain/contracts/notifications';
 import {
+  AppShellHeaderLeft,
   Badge,
   BellIcon,
   Button,
@@ -177,43 +178,46 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
 
   return (
     <section className="max-w-[680px] space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
-            Notificações
-          </h1>
-          {unreadCount > 0 ? (
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
+          Notificações
+        </h1>
+      </AppShellHeaderLeft>
+
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <SegmentedControl<NotificationsTab>
+          label="Seções de notificações"
+          value={activeTab}
+          onValueChange={(next) => setActiveTab(next)}
+          options={TAB_OPTIONS}
+          className="max-w-[360px]"
+        />
+
+        {unreadCount > 0 ? (
+          <div className="flex items-center gap-2">
             <Badge variant="info" className="tabular-nums">
               {unreadCount} {unreadCount === 1 ? 'nova' : 'novas'}
             </Badge>
-          ) : null}
-        </div>
 
-        {activeTab === 'alerts' && unreadCount > 0 ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            submitting={markAllReadMutation.isPending}
-            submittingLabel="Marcando…"
-            onClick={() => {
-              void handleMarkAllRead();
-            }}
-          >
-            Marcar todas como lidas
-          </Button>
+            {activeTab === 'alerts' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                submitting={markAllReadMutation.isPending}
+                submittingLabel="Marcando…"
+                onClick={() => {
+                  void handleMarkAllRead();
+                }}
+              >
+                Marcar todas como lidas
+              </Button>
+            ) : null}
+          </div>
         ) : null}
-      </header>
-
-      <SegmentedControl<NotificationsTab>
-        label="Seções de notificações"
-        value={activeTab}
-        onValueChange={(next) => setActiveTab(next)}
-        options={TAB_OPTIONS}
-        className="max-w-[360px]"
-      />
+      </div>
 
       {notificationsQuery.isPending ? (
-        <div aria-busy="true" aria-label="Carregando notificações" className="space-y-3">
+        <div role="status" aria-busy="true" aria-label="Carregando notificações" className="space-y-3">
           <Skeleton rounded="card" className="h-24 w-full" />
           <Skeleton rounded="card" className="h-44 w-full" />
         </div>

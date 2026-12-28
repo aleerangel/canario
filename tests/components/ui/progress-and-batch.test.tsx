@@ -131,7 +131,11 @@ describe('BatchActionBar (DS-COMP-003)', () => {
 
     const region = screen.getByRole('region', { name: 'Ações em lote' });
     expect(region).toBeInTheDocument();
-    expect(region).toHaveClass('safe-area-bottom');
+    expect(region).toHaveClass(
+      'safe-area-bottom',
+      'bottom-[calc(4.5rem+var(--safe-area-bottom))]',
+      'lg:bottom-6',
+    );
     expect(screen.getByText('3 selecionadas')).toBeInTheDocument();
 
     const totalEl = screen.getByText('R$ 2.715,90');

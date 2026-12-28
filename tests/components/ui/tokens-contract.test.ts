@@ -40,6 +40,12 @@ describe('Contrato de tokens.css (DS-001)', () => {
     expect(css).toContain('tabular-nums lining-nums');
     expect(css).toContain('env(safe-area-inset-top');
     expect(css).toContain('env(safe-area-inset-bottom');
+    expect(css).toMatch(
+      /@utility\s+safe-area-toast-top\s*\{[^}]*top:\s*calc\(var\(--safe-area-top\)\s*\+\s*0\.75rem\);/,
+    );
+    expect(css).toMatch(
+      /\.safe-area-bottom-nav\s*\{[^}]*padding-bottom:\s*max\(0\.5rem,\s*calc\(var\(--safe-area-bottom\)\s*-\s*0\.875rem\)\);/,
+    );
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).not.toMatch(/\.money-value[\s\S]*?text-overflow:\s*ellipsis/);
     // html mantém 16px padrão (não reduz escala rem); apenas body aplica 0.875rem

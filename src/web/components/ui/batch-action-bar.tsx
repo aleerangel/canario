@@ -52,7 +52,7 @@ export function BatchActionBar({
       aria-label={ariaLabel}
       className={cn(
         'fixed left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-xl',
-        'bottom-[calc(5.25rem+var(--safe-area-bottom))] lg:bottom-6',
+        'bottom-[calc(4.5rem+var(--safe-area-bottom))] lg:bottom-6',
         'rounded-2xl bg-surface-elevated border border-border-strong shadow-dialog',
         'px-3.5 py-3 safe-area-bottom lg:pb-3',
         'flex items-center justify-between gap-3 min-w-0',
