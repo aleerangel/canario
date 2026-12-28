@@ -10,6 +10,9 @@
     "run_worker_first": ["/api/*"],
     "binding": "ASSETS"
   },
+  "triggers": {
+    "crons": ["0 11 * * *", "30 12 * * 1-5"]
+  },
   "observability": {
     "enabled": true
   }

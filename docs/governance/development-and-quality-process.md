@@ -22,7 +22,7 @@ depends_on:
   - ARC-001
   - DB-001
   - CTR-001
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 ---
 
 # Processo de Desenvolvimento, Qualidade, CI e Onda 3 (`GOV-006`)
@@ -93,3 +93,17 @@ Seguindo [`ADR-002`](../decisions/ADR-002-progressive-multi-agent-model.md) e a 
 
 1. `GOV-006` e as 4 skills da Onda 3 (`AGT-UI-001`, `AGT-BE-001`, `AGT-FE-001`, `AGT-QA-001`) aprovados pelo decisor humano (`status: approved`), catalogados em `docs/INDEX.md` (Bloco 5 → `completed`), validados por `python3 scripts/validate-docs.py --strict-approved` e auditados pelo `doc-guardian`.
 2. Critérios 5 e 6 do *Readiness Gate* (`GOV-GATE-001`) cobertos no plano, liberando o **Bloco 6 (Estratégia de Implementação Incremental e *Walking Skeleton*)**.
+
+---
+
+## 6. Processo de Mudanças e Deploy Pós-MVP (`GOV-POST-MVP-001`)
+
+Após a conclusão das Fatias 0 a 6, toda manutenção ou evolução do Canário 1.0 segue triagem proporcional em **3 níveis**, mantendo os 4 portões do CI (`GOV-CI-001`) e a integridade do Design System obrigatórios:
+
+| Nível | Tipo de Mudança | Fluxo Obrigatório |
+| :--- | :--- | :--- |
+| **Nível 1** *(Tático / Bug)* | Correção de bug, ajuste de layout/UX ou otimização de query que **não** altera `BR-*` nem `CTR-*`. | Branch curta `fix/<escopo>` → acionar diretamente o papel dono (`AGT-UI-001`, `AGT-BE-001` ou `AGT-FE-001`) + teste cobrindo a regressão → 4 portões do CI verdes → PR para `main`. Não exige alteração documental. |
+| **Nível 2** *(Evolução `1.1+`)* | Nova funcionalidade ou alteração de comportamento/tela/contrato (ex.: itens de `horizon-1.1+`). | 1) Atualizar spec curta (`PRD-*` / `UX-*` / `CTR-*`) + `validate-docs.py --strict-approved` + revisão `doc-guardian`; 2) Executar `slice-orchestrator` (`AGT-GOV-002`) em conversa limpa (`feat/<feature>`) passando por `UI → BE → FE → QA`; 3) PR para `main`. |
+| **Nível 3** *(Estrutural)* | Mudança de stack, provedor, regra contábil central (`BR-*`) ou fronteira arquitetural. | Acionar `AGT-GOV-000` (`engineering-governance-lead`) para avaliar trade-offs, registrar novo `ADR-*` (ou `superseded_by`) e só então executar. |
+
+* **Deploy contínuo custo zero (`.github/workflows/deploy.yml`):** todo merge aprovado na `main` cujo workflow `CI Canario 1.0` passe integralmente dispara automaticamente `npm run db:migrate` (Neon Postgres São Paulo, idempotente), `npm run build` e `npx wrangler deploy` (Cloudflare Workers + Cron Triggers `ADR-006`), com trava de concorrência (`cancel-in-progress: false`) e suporte a execução manual (`workflow_dispatch`).
