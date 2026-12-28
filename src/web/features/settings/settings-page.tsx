@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
+  AppShellHeaderLeft,
   BellIcon,
   Button,
   Card,
@@ -55,11 +56,11 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
   if (meQuery.isPending) {
     return (
       <section className="space-y-4">
-        <header className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+        <AppShellHeaderLeft>
+          <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
             Configurações
           </h1>
-        </header>
+        </AppShellHeaderLeft>
         <ScreenStateView
           state="loading"
           icon={<SettingsIcon size={24} />}
@@ -73,11 +74,11 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
   if (meQuery.isError || !user) {
     return (
       <section className="space-y-4">
-        <header className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+        <AppShellHeaderLeft>
+          <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
             Configurações
           </h1>
-        </header>
+        </AppShellHeaderLeft>
         <ScreenStateView
           state="error"
           icon={<SettingsIcon size={24} />}
@@ -189,11 +190,11 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
 
   return (
     <section className="space-y-4 max-w-[680px]">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           Configurações
         </h1>
-      </header>
+      </AppShellHeaderLeft>
 
       {!isOnline ? (
         <p className="text-xs text-text-secondary">

@@ -12,6 +12,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardResponseDto } from '@domain/contracts/dashboard';
 import type { UserProfile } from '@domain/contracts/me';
+import { AppShell } from '@web/components/ui';
 import { DashboardPage } from '@web/features/dashboard/dashboard-page';
 import { createQueryClient } from '@web/lib/query-client';
 import { ToastProvider } from '@web/lib/toast-context';
@@ -471,10 +472,11 @@ describe('Painel Principal (/painel — SLICE-2-FE)', () => {
     // Retrospectiva não aparece no mês atual
     expect(screen.queryByRole('button', { name: /Retrospectiva/i })).not.toBeInTheDocument();
 
-    // Navegar para mês anterior fechado faz aparecer Retrospectiva
+    // Navegar para mês anterior fechado faz aparecer Retrospectiva (desktop + mobile)
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }));
-    const retroBtn = await screen.findByRole('button', { name: /Retrospectiva/i });
-    await user.click(retroBtn);
+    const retroBtns = await screen.findAllByRole('button', { name: /Retrospectiva/i });
+    expect(retroBtns).toHaveLength(2);
+    await user.click(retroBtns[0]!);
     expect(onNavigate).toHaveBeenCalledWith('/retrospectiva');
 
     // Troca de escopo para Comercial
@@ -698,6 +700,63 @@ describe('Painel Principal (/painel — SLICE-2-FE)', () => {
     expect(
       screen.getByRole('button', { name: 'Criar primeiro lançamento' }),
     ).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('projeta MonthPicker em app-shell-header-left e Retrospectiva desktop em app-shell-header-right quando montado no AppShell', async () => {
+    const onNavigate = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/me')) return jsonResponse({ user: AUTH_USER });
+      if (url.includes('/api/v1/dashboard')) {
+        return jsonResponse(createHealthyDashboardFixture());
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const queryClient = createQueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AppShell
+            currentPath="/painel"
+            onNavigate={onNavigate}
+            onQuickAction={vi.fn()}
+            commercialEnabled
+          >
+            <DashboardPage onNavigate={onNavigate} />
+          </AppShell>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('R$ 2.140,80')).toBeInTheDocument();
+
+    const headerLeft = container.querySelector('[data-slot="app-shell-header-left"]');
+    const headerRight = container.querySelector('[data-slot="app-shell-header-right"]');
+    const main = container.querySelector('main');
+    expect(headerLeft).not.toBeNull();
+    expect(headerRight).not.toBeNull();
+    expect(main).not.toBeNull();
+
+    // MonthPicker e h1 sr-only ficam projetados no header global (sem segundo header em <main>)
+    expect(within(headerLeft as HTMLElement).getByRole('heading', { level: 1, name: 'Painel' })).toBeInTheDocument();
+    expect(within(headerLeft as HTMLElement).getByRole('button', { name: 'Mês anterior' })).toBeInTheDocument();
+    expect(main?.querySelector('header')).toBeNull();
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+
+    // Ao navegar para mês anterior fechado, Retrospectiva desktop vai para headerRight (hidden lg:inline-flex)
+    // e a faixa mobile compacta fica no topo de <main> (lg:hidden)
+    const user = userEvent.setup();
+    await user.click(within(headerLeft as HTMLElement).getByRole('button', { name: 'Mês anterior' }));
+
+    await waitFor(() => {
+      const desktopRetro = within(headerRight as HTMLElement).getByRole('button', { name: /Retrospectiva/i });
+      expect(desktopRetro).toHaveClass('hidden', 'lg:inline-flex');
+      const mobileRetro = within(main as HTMLElement).getByRole('button', { name: /Retrospectiva/i });
+      expect(mobileRetro.parentElement).toHaveClass('lg:hidden');
+    });
+
     await expectNoA11yViolations(container);
   });
 });

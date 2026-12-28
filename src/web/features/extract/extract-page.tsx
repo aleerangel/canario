@@ -3,6 +3,7 @@ import type { TransactionDto } from '@domain/contracts/transactions';
 import { addMonthsToYearMonth, getTodayInSaoPaulo, isOverdue } from '@domain/date';
 import { calculateMonthlySummary } from '@domain/ledger';
 import {
+  AppShellHeaderLeft,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   Badge,
@@ -503,41 +504,41 @@ export function ExtractPage() {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho em 1 linha: Extrato + MonthPicker + PDF */}
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           Extrato
         </h1>
+      </AppShellHeaderLeft>
 
-        <div className="flex items-center gap-2">
-          <MonthPicker
-            label={formatYearMonthShort(month)}
-            onPrevious={() => {
-              setSelectedIds(new Set());
-              setMonth((prev) => addMonthsToYearMonth(prev, -1));
-            }}
-            onNext={() => {
-              setSelectedIds(new Set());
-              setMonth((prev) => addMonthsToYearMonth(prev, 1));
-            }}
-          />
+      {/* Controles de competência e exportação em linha única */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MonthPicker
+          label={formatYearMonthShort(month)}
+          onPrevious={() => {
+            setSelectedIds(new Set());
+            setMonth((prev) => addMonthsToYearMonth(prev, -1));
+          }}
+          onNext={() => {
+            setSelectedIds(new Set());
+            setMonth((prev) => addMonthsToYearMonth(prev, 1));
+          }}
+        />
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            aria-label="Exportar extrato em PDF"
-            submitting={exportingPdf}
-            submittingLabel="Gerando…"
-            disabled={isLoading || isError || allTransactions.length === 0}
-            onClick={handleExportPdf}
-            className="min-h-11 rounded-pill px-3.5"
-          >
-            <FilePdfIcon size={15} />
-            <span>PDF</span>
-          </Button>
-        </div>
-      </header>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-label="Exportar extrato em PDF"
+          submitting={exportingPdf}
+          submittingLabel="Gerando…"
+          disabled={isLoading || isError || allTransactions.length === 0}
+          onClick={handleExportPdf}
+          className="min-h-11 lg:min-h-9 rounded-pill px-3.5"
+        >
+          <FilePdfIcon size={15} />
+          <span>PDF</span>
+        </Button>
+      </div>
 
       {/* Linha única: Busca textual + Botão Filtros */}
       <div className="flex items-center gap-2">

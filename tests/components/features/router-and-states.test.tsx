@@ -105,7 +105,7 @@ describe('Guarda de autenticação, rotas canônicas (UX-IA-001) e 6 estados tra
     const history = createMemoryHistory({ initialEntries: ['/'] });
     const router = createAppRouter({ history, onLoginRedirect: vi.fn() });
 
-    render(<App queryClient={queryClient} router={router} />);
+    const { container } = render(<App queryClient={queryClient} router={router} />);
 
     // Raiz "/" redireciona para "/painel"
     expect(await screen.findByRole('heading', { name: 'Painel' })).toBeInTheDocument();
@@ -113,10 +113,18 @@ describe('Guarda de autenticação, rotas canônicas (UX-IA-001) e 6 estados tra
 
     for (const route of canonicalRoutes) {
       await router.navigate({ to: route.path });
-      expect(
-        await screen.findByRole('heading', { name: route.heading }),
-      ).toBeInTheDocument();
+      const heading = await screen.findByRole('heading', {
+        level: 1,
+        name: route.heading,
+      });
+      expect(heading).toBeInTheDocument();
       expect(router.state.location.pathname).toBe(route.path);
+
+      // Valida projeção do <h1> no slot esquerdo do cabeçalho global sem duplicação
+      const headerLeft = container.querySelector('[data-slot="app-shell-header-left"]');
+      expect(headerLeft).not.toBeNull();
+      expect(headerLeft).toContainElement(heading);
+      expect(container.querySelectorAll('h1')).toHaveLength(1);
     }
 
     // Testa folha de Ações Rápidas (+) com 4 ações quando modo comercial ativo

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import type { AccountSummaryDto } from '@domain/contracts/wallet';
 import {
+  AppShellHeaderLeft,
   Badge,
   BankIcon,
   Button,
@@ -228,11 +229,34 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho */}
-      <header className="flex flex-wrap items-center justify-between gap-2.5">
-        <h1 className="text-xl font-extrabold tracking-tight text-text-primary">
+      <AppShellHeaderLeft>
+        <h1 className="truncate text-base lg:text-xl font-extrabold tracking-tight text-text-primary">
           Carteira
         </h1>
+      </AppShellHeaderLeft>
+
+      {/* Sub-navegação por URL real + ações da página */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <nav
+          aria-label="Seções da Carteira"
+          className="grid grid-cols-2 gap-1 p-1 rounded-control bg-surface-card border border-border-hairline w-full sm:w-auto sm:min-w-[320px] max-w-[380px]"
+        >
+          <button
+            type="button"
+            aria-current="page"
+            onClick={() => onNavigate('/carteira')}
+            className="pressable min-h-10 rounded-btn-row bg-surface-elevated text-text-primary shadow-specular text-xs sm:text-sm font-semibold cursor-pointer"
+          >
+            Contas &amp; Caixinhas
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('/carteira/cartoes')}
+            className="pressable min-h-10 rounded-btn-row text-text-muted hover:text-text-primary text-xs sm:text-sm font-semibold cursor-pointer"
+          >
+            Cartões &amp; Faturas
+          </button>
+        </nav>
 
         <div className="flex items-center gap-2">
           <Button
@@ -258,29 +282,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
             <span>Nova</span>
           </Button>
         </div>
-      </header>
-
-      {/* Sub-navegação por URL real */}
-      <nav
-        aria-label="Seções da Carteira"
-        className="grid grid-cols-2 gap-1 p-1 rounded-control bg-surface-card border border-border-hairline max-w-[380px]"
-      >
-        <button
-          type="button"
-          aria-current="page"
-          onClick={() => onNavigate('/carteira')}
-          className="pressable min-h-10 rounded-btn-row bg-surface-elevated text-text-primary shadow-specular text-xs sm:text-sm font-semibold cursor-pointer"
-        >
-          Contas &amp; Caixinhas
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('/carteira/cartoes')}
-          className="pressable min-h-10 rounded-btn-row text-text-muted hover:text-text-primary text-xs sm:text-sm font-semibold cursor-pointer"
-        >
-          Cartões &amp; Faturas
-        </button>
-      </nav>
+      </div>
 
       {/* Estados transversais */}
       {isLoading ? (
