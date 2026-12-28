@@ -275,7 +275,7 @@ test.describe('Fatia 6 — Motor Offline PWA, Outbox FIFO e Resolução Explíci
 
     // 1. Perda de conexão
     await context.setOffline(true);
-    const offlineBanner = page.getByRole('status').filter({ hasText: /Offline/i });
+    const offlineBanner = page.getByRole('status').filter({ hasText: /Offline ·/i });
     await expect(offlineBanner).toBeVisible();
 
     // 2. Primeira mutação offline: marcar 1ª notificação como lida
@@ -305,7 +305,10 @@ test.describe('Fatia 6 — Motor Offline PWA, Outbox FIFO e Resolução Explíci
     // 4. Reconexão dispara Foreground Sync drenando em ordem estrita FIFO
     await context.setOffline(false);
 
-    await expect(page.getByRole('status').filter({ hasText: /na fila segura/i })).toHaveCount(0);
+    await expect(offlineBanner).toHaveCount(0);
+    await expect(
+      page.getByRole('status').filter({ hasText: /\d+ na fila segura/i }),
+    ).toHaveCount(0);
     await expect
       .poll(() => controller.getRequests().length, { timeout: 5_000 })
       .toBe(2);
