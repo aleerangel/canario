@@ -146,4 +146,137 @@ test.describe('Navegação Canônica (UX-IA-001) e AppShell Responsivo (UX-IA-00
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/painel$/);
   });
+
+  test('CR-004: FAB central BrandMark B1 elevado + badge "+" e abas mobile em negrito sem regressão no desktop', async ({
+    page,
+  }, testInfo) => {
+    await mockAuthenticatedSession(page, { businessModeEnabled: true });
+    await page.goto('/painel');
+    await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+
+    const isMobile = testInfo.project.name === 'iphone-390';
+
+    if (isMobile) {
+      const bottomNav = page.getByRole('navigation', { name: 'Navegação inferior' });
+      await expect(bottomNav).toBeVisible();
+      const navBox = await bottomNav.boundingBox();
+      expect(navBox).not.toBeNull();
+
+      // 1. FAB central elevado 52x52px squircle com anel gradiente, BrandMark crop="fab" e badge "+"
+      const fab = bottomNav.getByRole('button', { name: 'Nova ação rápida' });
+      await expect(fab).toBeVisible();
+      const fabBox = await fab.boundingBox();
+      expect(fabBox).not.toBeNull();
+      expect(Math.round(fabBox!.width)).toBe(52);
+      expect(Math.round(fabBox!.height)).toBe(52);
+      // Elevado acima da borda superior da barra inferior (-mt-3.5)
+      expect(fabBox!.y).toBeLessThan(navBox!.y);
+
+      const fabStyles = await fab.evaluate((el) => {
+        const style = window.getComputedStyle(el);
+        return {
+          borderRadius: style.borderRadius,
+          backgroundImage: style.backgroundImage,
+          boxShadow: style.boxShadow,
+        };
+      });
+      expect(fabStyles.borderRadius).toBe('16px');
+      expect(fabStyles.backgroundImage).toContain('linear-gradient');
+      expect(fabStyles.boxShadow).not.toBe('none');
+
+      const brandMark = fab.locator('svg[viewBox="72 96 368 340"]');
+      await expect(brandMark).toBeVisible();
+      await expect(brandMark).toHaveAttribute('aria-hidden', 'true');
+
+      const badge = fab.locator('span[aria-hidden="true"]');
+      await expect(badge).toBeVisible();
+      const badgeBox = await badge.boundingBox();
+      expect(badgeBox).not.toBeNull();
+      expect(Math.round(badgeBox!.width)).toBe(18);
+      expect(Math.round(badgeBox!.height)).toBe(18);
+      // Centralizado horizontalmente no FAB e sem corte fora do viewport/safe-area
+      const fabCenterX = fabBox!.x + fabBox!.width / 2;
+      const badgeCenterX = badgeBox!.x + badgeBox!.width / 2;
+      expect(Math.abs(fabCenterX - badgeCenterX)).toBeLessThanOrEqual(1.5);
+      const viewportHeight = page.viewportSize()!.height;
+      expect(badgeBox!.y + badgeBox!.height).toBeLessThanOrEqual(viewportHeight);
+
+      // 2. Abas inferiores mobile em negrito + contraste + ícones reforçados + alvo >= 44px
+      const assertTabVisualState = async (label: string, active: boolean) => {
+        const tab = bottomNav.getByRole('button', { name: label });
+        await expect(tab).toBeVisible();
+        const box = await tab.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+
+        if (active) {
+          await expect(tab).toHaveAttribute('aria-current', 'page');
+        } else {
+          await expect(tab).not.toHaveAttribute('aria-current', 'page');
+        }
+
+        const icon = tab.locator('svg');
+        await expect(icon).toHaveAttribute('width', '20');
+        await expect(icon).toHaveAttribute('height', '20');
+        await expect(icon).toHaveAttribute('stroke-width', active ? '2.5' : '2.3');
+
+        const computed = await tab.evaluate((el) => {
+          const style = window.getComputedStyle(el);
+          return {
+            fontSize: Number.parseFloat(style.fontSize),
+            fontWeight: Number.parseInt(style.fontWeight, 10),
+            color: style.color,
+          };
+        });
+        expect(computed.fontSize).toBe(12);
+        expect(computed.fontWeight).toBe(active ? 800 : 700);
+        // text-accent-interactive (#4C8DFF) vs text-text-secondary (#B2B7C4)
+        expect(computed.color).toBe(active ? 'rgb(76, 141, 255)' : 'rgb(178, 183, 196)');
+      };
+
+      await assertTabVisualState('Painel', true);
+      await assertTabVisualState('Extrato', false);
+      await assertTabVisualState('Carteira', false);
+      await assertTabVisualState('Planejar', false);
+
+      // Folga inferior em <main> (pb-24 = 96px) maior que a projeção vertical total do FAB elevado
+      const mainPaddingBottom = await page.locator('main').evaluate((el) => {
+        return Number.parseFloat(window.getComputedStyle(el).paddingBottom);
+      });
+      const fabEffectiveHeightFromBottom = viewportHeight - fabBox!.y;
+      expect(mainPaddingBottom).toBeGreaterThanOrEqual(96);
+      expect(mainPaddingBottom).toBeGreaterThan(fabEffectiveHeightFromBottom);
+
+      // Alternar aba para Extrato e validar atualização do estado ativo/inativo
+      await bottomNav.getByRole('button', { name: 'Extrato' }).click();
+      await expect(page).toHaveURL(/\/extrato$/);
+      await assertTabVisualState('Painel', false);
+      await assertTabVisualState('Extrato', true);
+
+      // Toque no FAB central abre QuickActionSheet e fecha com Escape
+      await fab.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    } else {
+      // Desktop 1920x1080: Sidebar intacta com BrandMark padrão (0 0 512 512) e barra mobile oculta
+      const sidebar = page.locator('aside[aria-label="Navegação principal"]');
+      await expect(sidebar).toBeVisible();
+      const sidebarBrandMark = sidebar.locator('svg[viewBox="0 0 512 512"]');
+      await expect(sidebarBrandMark).toBeVisible();
+      await expect(
+        page.getByRole('navigation', { name: 'Navegação inferior' }),
+      ).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Ação rápida' })).toBeVisible();
+    }
+
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoInternalSpecCodes(page);
+    await assertNoCriticalOrSeriousA11yViolations(
+      page,
+      `CR-004 bottom nav & shell (${testInfo.project.name})`,
+    );
+  });
 });

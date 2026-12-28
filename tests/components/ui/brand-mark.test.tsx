@@ -62,6 +62,25 @@ describe('BrandMark (CR-002 Opção C)', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('suporta enquadramento crop="default" e crop="fab" (CR-004)', async () => {
+    const { container, rerender } = render(<BrandMark crop="default" />);
+
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'viewBox',
+      '0 0 512 512',
+    );
+
+    rerender(<BrandMark crop="fab" />);
+    const fabSvg = container.querySelector('svg');
+    expect(fabSvg).toHaveAttribute('viewBox', '72 96 368 340');
+    expect(fabSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      fabSvg?.querySelector(`path[d="${BRAND_MARK_BODY_PATH}"]`),
+    ).toBeInTheDocument();
+
+    await expectNoA11yViolations(container);
+  });
+
   it('suporta aria-label acessível quando usado como imagem semântica', async () => {
     const { container, getByRole } = render(
       <BrandMark aria-label="Marca Canário" size={40} />,

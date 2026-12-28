@@ -81,6 +81,10 @@
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --shadow-toast: 0 14px 32px rgba(0, 0, 0, 0.6);
   --shadow-fab: 0 8px 20px rgba(76, 141, 255, 0.35);
+  --shadow-fab-brand:
+    0 8px 22px rgba(76, 141, 255, 0.28),
+    0 2px 12px rgba(52, 211, 153, 0.22),
+    0 4px 10px rgba(0, 0, 0, 0.55);
 
   /* Movimento (DS-TOK-007) */
   --ease-canario: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -161,6 +165,12 @@
 
 .brand-mark-gradient {
   background: var(--brand-mark-gradient);
+}
+
+/* Anel gradiente e glow Cobalto/Esmeralda do FAB central mobile (CR-004 / DS-TOK-002) */
+.fab-brand-ring {
+  background: var(--brand-mark-gradient);
+  box-shadow: var(--shadow-fab-brand);
 }
 
 /* Safe Areas iOS PWA (DS-TOK-007 / NFR-PLAT-001) */
