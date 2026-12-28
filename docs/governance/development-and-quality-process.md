@@ -85,7 +85,7 @@ Seguindo [`ADR-002`](../decisions/ADR-002-progressive-multi-agent-model.md) e a 
 | **`AGT-FE-001`** | [`frontend-pwa-engineer`](../../.agents/skills/frontend-pwa-engineer/SKILL.md) | `src/web/routes/**`, `src/web/features/**`, `src/web/offline/**`, `src/web/lib/**`, `tests/components/features/**` | Implementar telas responsivas únicas (`UX-001`/`UX-002`), replicar fielmente `docs/design/prototypes/` e implementar `MOD-009` (IndexedDB/Outbox). |
 | **`AGT-QA-001`** | [`qa-and-ui-auditor`](../../.agents/skills/qa-and-ui-auditor/SKILL.md) | `tests/e2e/**` *(somente-leitura em `src/**`)* | Auditar critérios de aceitação (`REQ-*`), acessibilidade WCAG 2.1 AA, fidelidade visual (`390px` + Desktop) e cenários offline/conflito antes do merge. |
 
-> **Coexistência com Governança e Orquestração por Fatia:** `AGT-GOV-000` (`engineering-governance-lead`) e `AGT-GOV-001` (`doc-guardian`) permanecem ativos transversalmente para decisões estruturais, *Exit Gates* e integridade documental. Opcionalmente, uma fatia vertical completa pode ser conduzida em uma única conversa limpa pela skill [`slice-orchestrator`](../../.agents/skills/slice-orchestrator/SKILL.md) (`AGT-GOV-002`), que invoca sequencialmente os subagentes da Onda 3 (`UI → BE → FE → QA`) preservando isolamento de contexto, auditoria de `write_scope` entre etapas e independência do QA.
+> **Coexistência com Governança, Análise de Mudanças e Orquestração:** `AGT-GOV-000` (`engineering-governance-lead`) e `AGT-GOV-001` (`doc-guardian`) permanecem ativos transversalmente para decisões estruturais, *Exit Gates* e integridade documental. No Pós-MVP, [`change-analyst`](../../.agents/skills/change-analyst/SKILL.md) (`AGT-CHG-001`) atua em modo estritamente somente-leitura sobre `src/**` e `docs/**` para diagnosticar causas-raiz e redigir solicitações de mudança (`docs/changes/CR-NNN-*.md`) antes de qualquer alteração de código. A execução multi-camada é conduzida em conversa limpa por [`slice-orchestrator`](../../.agents/skills/slice-orchestrator/SKILL.md) (`AGT-GOV-002`), invocando sequencialmente apenas os subagentes da Onda 3 necessários (`UI → BE → FE → QA`) com auditoria de `write_scope` e independência do QA.
 
 ---
 
@@ -96,14 +96,23 @@ Seguindo [`ADR-002`](../decisions/ADR-002-progressive-multi-agent-model.md) e a 
 
 ---
 
-## 6. Processo de Mudanças e Deploy Pós-MVP (`GOV-POST-MVP-001`)
+## 6. Gerência de Mudanças de Software e Deploy Pós-MVP (`GOV-SCM-001` / `GOV-POST-MVP-001`)
 
-Após a conclusão das Fatias 0 a 6, toda manutenção ou evolução do Canário 1.0 segue triagem proporcional em **3 níveis**, mantendo os 4 portões do CI (`GOV-CI-001`) e a integridade do Design System obrigatórios:
+Após a conclusão das Fatias 0 a 6, **nenhuma alteração em código de produto ocorre por instrução informal de chat**. Toda manutenção, correção ou evolução do Canário 1.0 segue um ciclo formal de **Gerência de Mudanças de Software (SCM)** 100% versionado no repositório Git em `docs/changes/CR-NNN-<slug>.md` (`normative: false`, sem binários de print no Git), com **aprovação humana obrigatória pré-código em 100% dos CRs**:
 
-| Nível | Tipo de Mudança | Fluxo Obrigatório |
+### Ciclo de Vida Obrigatório de um `CR-NNN` (5 Estágios)
+1. **Abertura & Diagnóstico Somente-Leitura (`status: proposed`):** [`change-analyst`](../../.agents/skills/change-analyst/SKILL.md) (`AGT-CHG-001`) lê o código real (`src/**`) e as especificações (`docs/**`) em modo somente-leitura, comprova a **causa-raiz**, mapeia o **impacto e riscos de regressão**, classifica o nível (`1 | 2 | 3`) e registra a **proposta de solução** + critérios de aceitação em `docs/changes/CR-NNN-<slug>.md`. **Para obrigatoriamente** aguardando decisão humana.
+2. **Aprovação Humana (*Change Control* → `status: approved`):** o decisor humano revisa, ajusta ou aprova explicitamente o `CR-NNN` **antes** de qualquer edição em `src/**` ou `drizzle/**`. *(O validador `validate-docs.py --strict-approved` bloqueia qualquer CR ainda em `proposed` contra merge em `main`.)*
+3. **Atualização Normativa (Níveis 2 e 3):** antes da implementação, mudanças Nível 2 atualizam specs (`PRD-*`/`UX-*`/`DS-*`/`CTR-*`) e mudanças Nível 3 passam por `AGT-GOV-000` com novo `ADR-*` (ou `superseded_by`), validados por `validate-docs.py --strict-approved` e `doc-guardian`.
+4. **Implementação Controlada:** branch curta `fix/cr-NNN-<slug>` ou `feat/cr-NNN-<slug>` executada pelos papéis donos da Onda 3 (`AGT-UI/BE/FE-001`, via `slice-orchestrator` em modo CR quando multi-camada) seguindo estritamente o `CR-NNN` aprovado + testes cobrindo a regressão.
+5. **Verificação Independente & Fechamento (`status: verified`):** `AGT-QA-001` + os 4 portões do CI (`GOV-CI-001`) verdes → `CR-NNN` atualizado para `status: verified` (com registro de evidências) no mesmo PR de merge para `main`.
+
+### Classificação Proporcional por Nível de Mudança
+
+| Nível | Tipo de Mudança | Papéis e Portões Obrigatórios |
 | :--- | :--- | :--- |
-| **Nível 1** *(Tático / Bug)* | Correção de bug, ajuste de layout/UX ou otimização de query que **não** altera `BR-*` nem `CTR-*`. | Branch curta `fix/<escopo>` → acionar diretamente o papel dono (`AGT-UI-001`, `AGT-BE-001` ou `AGT-FE-001`) + teste cobrindo a regressão → 4 portões do CI verdes → PR para `main`. Não exige alteração documental. |
-| **Nível 2** *(Evolução `1.1+`)* | Nova funcionalidade ou alteração de comportamento/tela/contrato (ex.: itens de `horizon-1.1+`). | 1) Atualizar spec curta (`PRD-*` / `UX-*` / `CTR-*`) + `validate-docs.py --strict-approved` + revisão `doc-guardian`; 2) Executar `slice-orchestrator` (`AGT-GOV-002`) em conversa limpa (`feat/<feature>`) passando por `UI → BE → FE → QA`; 3) PR para `main`. |
-| **Nível 3** *(Estrutural)* | Mudança de stack, provedor, regra contábil central (`BR-*`) ou fronteira arquitetural. | Acionar `AGT-GOV-000` (`engineering-governance-lead`) para avaliar trade-offs, registrar novo `ADR-*` (ou `superseded_by`) e só então executar. |
+| **Nível 1** *(Tático / Bug / Ajuste UI-UX)* | Correção de bug, ajuste de layout/UX ou otimização que **não** altera `BR-*` nem `CTR-*`. | `CR-NNN` (`AGT-CHG-001`) → aprovação humana → execução nos papéis donos (`AGT-UI/BE/FE-001`) + teste de regressão → `AGT-QA-001` + CI verde → `status: verified` no PR para `main`. Não altera documentos normativos. |
+| **Nível 2** *(Evolução `1.1+`)* | Nova funcionalidade ou alteração de comportamento/tela/contrato (ex.: itens de `horizon-1.1+`). | `CR-NNN` (`AGT-CHG-001`) → aprovação humana → atualização de spec (`PRD-*`/`UX-*`/`DS-*`/`CTR-*`) + `doc-guardian` → `slice-orchestrator` (`UI → BE → FE → QA`) → `status: verified` no PR para `main`. |
+| **Nível 3** *(Estrutural)* | Mudança de stack, provedor, regra contábil central (`BR-*`), processo ou fronteira arquitetural. | `CR-NNN` (`AGT-CHG-001`) + `AGT-GOV-000` (`engineering-governance-lead`) → novo `ADR-*` / revisão `GOV-*` aprovados → execução controlada → `status: verified` no PR para `main`. |
 
 * **Deploy contínuo custo zero (`.github/workflows/deploy.yml`):** todo merge aprovado na `main` cujo workflow `CI Canario 1.0` passe integralmente dispara automaticamente `npm run db:migrate` (Neon Postgres São Paulo, idempotente), `npm run build` e `npx wrangler deploy` (Cloudflare Workers + Cron Triggers `ADR-006`), com trava de concorrência (`cancel-in-progress: false`) e suporte a execução manual (`workflow_dispatch`).

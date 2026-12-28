@@ -18,6 +18,8 @@ REQUIRED_KEYS = {
     "last_updated",
 }
 VALID_STATUSES = {"draft", "approved", "superseded"}
+CR_VALID_STATUSES = {"proposed", "approved", "verified", "rejected"}
+CR_VALID_LEVELS = {"1", "2", "3"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DOC_ID_RE = re.compile(r"^([A-Z]+)-\d{3}$")
 FENCED_CODE_RE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
@@ -167,7 +169,7 @@ def main() -> int:
     parser.add_argument(
         "--strict-approved",
         action="store_true",
-        help="Reprova qualquer documento com status 'draft' (obrigatório para PRs/merges em main).",
+        help="Reprova qualquer documento com status 'draft' ou CR em 'proposed' (obrigatório para PRs/merges em main).",
     )
     parser.add_argument(
         "--impact",
@@ -195,10 +197,12 @@ def main() -> int:
 
     doc_files = sorted(docs_dir.rglob("*.md"))
     docs_meta: dict[str, dict[str, object]] = {}
+    cr_meta: dict[str, dict[str, object]] = {}
     path_to_doc_id: dict[Path, str] = {}
 
     for doc_file in doc_files:
         rel_path = doc_file.relative_to(repo_root)
+        is_cr = doc_file.parent.name == "changes"
         line_count = len(doc_file.read_text(encoding="utf-8").splitlines())
         if line_count > MODULARITY_WARN_LINES:
             warnings.append(
@@ -221,6 +225,13 @@ def main() -> int:
                 f"{rel_path}: ADRs devem declarar a chave 'superseded_by' (GOV-DOC-002)."
             )
 
+        if is_cr:
+            change_level = str(meta.get("change_level", ""))
+            if change_level not in CR_VALID_LEVELS:
+                errors.append(
+                    f"{rel_path}: CR deve declarar 'change_level' válido ({sorted(CR_VALID_LEVELS)}, atual: '{change_level}')."
+                )
+
         doc_id = str(meta["doc_id"])
         m_id = DOC_ID_RE.match(doc_id)
         if not m_id:
@@ -229,32 +240,50 @@ def main() -> int:
             )
         else:
             prefix = m_id.group(1)
-            if prefix not in registered_prefixes:
+            if is_cr and prefix != "CR":
+                errors.append(
+                    f"{rel_path}: arquivos em docs/changes/ devem usar prefixo 'CR-NNN' (atual: '{doc_id}')."
+                )
+            elif prefix not in registered_prefixes:
                 errors.append(
                     f"{rel_path}: prefixo '{prefix}-*' de '{doc_id}' não está registrado em docs/INDEX.md."
                 )
 
-        if doc_id in docs_meta:
-            other = docs_meta[doc_id]["_path"]
+        if doc_id in docs_meta or doc_id in cr_meta:
+            other = (docs_meta.get(doc_id) or cr_meta.get(doc_id) or {}).get("_path")
             errors.append(
                 f"{rel_path}: doc_id '{doc_id}' duplicado (já usado em {other})."
             )
             continue
 
         status = str(meta["status"])
-        if status not in VALID_STATUSES:
-            errors.append(
-                f"{rel_path}: status '{status}' inválido (esperado: {sorted(VALID_STATUSES)})."
-            )
-        if args.strict_approved and status == "draft":
-            errors.append(
-                f"{rel_path} ({doc_id}): ainda está com 'status: draft' (bloqueado em modo --strict-approved para main)."
-            )
+        if is_cr:
+            if status not in CR_VALID_STATUSES:
+                errors.append(
+                    f"{rel_path}: status '{status}' inválido para CR (esperado: {sorted(CR_VALID_STATUSES)})."
+                )
+            if args.strict_approved and status == "proposed":
+                errors.append(
+                    f"{rel_path} ({doc_id}): ainda está com 'status: proposed' (bloqueado em modo --strict-approved para main)."
+                )
+        else:
+            if status not in VALID_STATUSES:
+                errors.append(
+                    f"{rel_path}: status '{status}' inválido (esperado: {sorted(VALID_STATUSES)})."
+                )
+            if args.strict_approved and status == "draft":
+                errors.append(
+                    f"{rel_path} ({doc_id}): ainda está com 'status: draft' (bloqueado em modo --strict-approved para main)."
+                )
 
         normative = str(meta["normative"]).lower()
         if normative not in {"true", "false"}:
             errors.append(
                 f"{rel_path}: campo 'normative' deve ser 'true' ou 'false' (atual: '{meta['normative']}')."
+            )
+        elif is_cr and normative != "false":
+            errors.append(
+                f"{rel_path} ({doc_id}): registros em docs/changes/ devem ter 'normative: false' (GOV-SCM-001)."
             )
 
         last_updated = str(meta["last_updated"])
@@ -268,8 +297,11 @@ def main() -> int:
 
         meta["_path"] = str(rel_path)
         meta["_normative_str"] = normative
-        docs_meta[doc_id] = meta
-        path_to_doc_id[doc_file.resolve()] = doc_id
+        if is_cr:
+            cr_meta[doc_id] = meta
+        else:
+            docs_meta[doc_id] = meta
+            path_to_doc_id[doc_file.resolve()] = doc_id
 
     # Verifica paridade 1:1 entre docs/**/*.md e docs/INDEX.md
     for doc_id, meta in docs_meta.items():
@@ -308,14 +340,15 @@ def main() -> int:
                 f"docs/INDEX.md: entrada '{cat_doc_id}' aponta para documento inexistente."
             )
 
-    # Verifica integridade do grafo depends_on
-    for doc_id, meta in docs_meta.items():
+    # Verifica integridade do grafo depends_on (documentos canônicos e CRs)
+    all_known_ids = set(docs_meta.keys()) | set(cr_meta.keys())
+    for doc_id, meta in [*docs_meta.items(), *cr_meta.items()]:
         deps = meta.get("depends_on", [])
         if isinstance(deps, list):
             for dep in deps:
                 if dep == doc_id:
                     errors.append(f"{meta['_path']} ({doc_id}): auto-dependência inválida em depends_on.")
-                elif dep not in docs_meta:
+                elif dep not in all_known_ids:
                     errors.append(
                         f"{meta['_path']} ({doc_id}): dependência '{dep}' em depends_on não existe como doc_id."
                     )
