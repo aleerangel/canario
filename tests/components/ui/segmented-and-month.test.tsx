@@ -113,8 +113,8 @@ describe('MonthPicker (DS-COMP-003)', () => {
     const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
     const monthLabel = screen.getByText('Out 2026');
 
-    expect(prevBtn).toHaveClass('h-8', 'w-8', 'lg:h-11', 'lg:w-11');
-    expect(nextBtn).toHaveClass('h-8', 'w-8', 'lg:h-11', 'lg:w-11');
+    expect(prevBtn).toHaveClass('h-11', 'w-11');
+    expect(nextBtn).toHaveClass('h-11', 'w-11');
     expect(monthLabel).toHaveClass(
       'tabular-nums',
       'text-[13px]',

@@ -41,7 +41,7 @@ describe('Contrato de tokens.css (DS-001)', () => {
     expect(css).toContain('env(safe-area-inset-top');
     expect(css).toContain('env(safe-area-inset-bottom');
     expect(css).toMatch(
-      /\.safe-area-toast-top\s*\{[^}]*top:\s*calc\(var\(--safe-area-top\)\s*\+\s*0\.75rem\);/,
+      /@utility\s+safe-area-toast-top\s*\{[^}]*top:\s*calc\(var\(--safe-area-top\)\s*\+\s*0\.75rem\);/,
     );
     expect(css).toMatch(
       /\.safe-area-bottom-nav\s*\{[^}]*padding-bottom:\s*max\(0\.5rem,\s*calc\(var\(--safe-area-bottom\)\s*-\s*0\.875rem\)\);/,
