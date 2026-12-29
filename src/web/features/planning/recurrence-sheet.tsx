@@ -8,6 +8,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -665,7 +666,7 @@ export function RecurrenceSheet({
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <DialogContent
           title="Excluir recorrência?"
-          description="Apenas ocorrências futuras pendentes serão removidas. Todos os lançamentos já pagos permanecem intactos no extrato."
+          description="Apenas ocorrências futuras pendentes serão removidas. Todos os lançamentos já pagos permanecem intactos no extrato. Segure o botão para confirmar."
         >
           <div className="flex gap-2.5 pt-2">
             <Button
@@ -677,18 +678,14 @@ export function RecurrenceSheet({
             >
               Cancelar
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
+            <HoldToDeleteButton
               className="flex-1 min-h-11"
               submitting={deleteRecurrence.isPending}
               submittingLabel="Excluindo…"
-              onClick={() => {
-                void handleConfirmDelete();
-              }}
+              onConfirm={handleConfirmDelete}
             >
               Confirmar exclusão
-            </Button>
+            </HoldToDeleteButton>
           </div>
         </DialogContent>
       </Dialog>

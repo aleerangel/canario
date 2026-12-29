@@ -10,6 +10,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -943,29 +944,25 @@ export function TransactionSheet({
           title="Confirmar exclusão"
           description={
             isInstallmentGroup
-              ? `"${transaction?.description}" faz parte de um parcelamento (${transaction?.installmentNumber}/${transaction?.installmentTotal}). Escolha o alcance da exclusão:`
-              : `Deseja excluir "${transaction?.description}" (${formatCentsToBRL(transaction?.amountCents ?? 0)})? Esta ação não pode ser desfeita.`
+              ? `"${transaction?.description}" faz parte de um parcelamento (${transaction?.installmentNumber}/${transaction?.installmentTotal}). Escolha o alcance e segure o botão para confirmar:`
+              : `Deseja excluir "${transaction?.description}" (${formatCentsToBRL(transaction?.amountCents ?? 0)})? Esta ação não pode ser desfeita. Segure o botão para confirmar.`
           }
         >
           <div className="flex flex-col gap-2.5">
             {isInstallmentGroup ? (
               <>
-                <Button
-                  type="button"
-                  variant="destructive"
+                <HoldToDeleteButton
                   submitting={deleteTransaction.isPending}
-                  onClick={() => handleConfirmDelete('single')}
+                  onConfirm={() => handleConfirmDelete('single')}
                 >
                   Excluir só esta parcela
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
+                </HoldToDeleteButton>
+                <HoldToDeleteButton
                   submitting={deleteTransaction.isPending}
-                  onClick={() => handleConfirmDelete('all_installments')}
+                  onConfirm={() => handleConfirmDelete('all_installments')}
                 >
                   Excluir todas as parcelas
-                </Button>
+                </HoldToDeleteButton>
                 <Button
                   type="button"
                   variant="secondary"
@@ -986,15 +983,13 @@ export function TransactionSheet({
                 >
                   Cancelar
                 </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
+                <HoldToDeleteButton
                   className="flex-1"
                   submitting={deleteTransaction.isPending}
-                  onClick={() => handleConfirmDelete('single')}
+                  onConfirm={() => handleConfirmDelete('single')}
                 >
                   Excluir
-                </Button>
+                </HoldToDeleteButton>
               </div>
             )}
           </div>

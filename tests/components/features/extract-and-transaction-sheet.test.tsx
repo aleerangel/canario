@@ -450,6 +450,71 @@ describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (Transact
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
+  it('exige hold-to-delete (1000 ms) no diálogo de exclusão: soltar antes cancela e segurar até 100% dispara DELETE 1 vez', async () => {
+    const deleteCalls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (init?.method === 'DELETE') {
+        deleteCalls.push(url);
+        return jsonResponse(
+          { deletedIds: [TRANSACTIONS_FIXTURE[1]?.id ?? 'tx-2'] },
+          200,
+        );
+      }
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: TRANSACTIONS_FIXTURE, nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: /Editar Tênis Corrida/i }));
+    await user.click(await screen.findByRole('button', { name: 'Excluir lançamento' }));
+
+    const deleteSingleBtn = await screen.findByRole('button', {
+      name: 'Excluir só esta parcela',
+    });
+
+    // Soltar antes de 100% não dispara DELETE e reseta estado
+    fireEvent.pointerDown(deleteSingleBtn, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    expect(deleteSingleBtn).toHaveAttribute('data-state', 'holding');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    fireEvent.pointerUp(deleteSingleBtn, { pointerId: 1 });
+    expect(deleteSingleBtn).toHaveAttribute('data-state', 'idle');
+    expect(deleteCalls).toHaveLength(0);
+
+    // Segurar até 100% dispara DELETE exatamente 1 vez com scope=single
+    fireEvent.pointerDown(deleteSingleBtn, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 2,
+      pointerType: 'mouse',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1080));
+    fireEvent.pointerUp(deleteSingleBtn, { pointerId: 2 });
+
+    await waitFor(() => {
+      expect(deleteCalls).toHaveLength(1);
+    });
+    expect(deleteCalls[0]).toContain('scope=single');
+  });
+
   it('bloqueia duplo clique síncrono no mesmo frame em TransactionSheet e reutiliza Idempotency-Key em retentativa', async () => {
     let postCount = 0;
     const idempotencyKeys: string[] = [];

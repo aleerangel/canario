@@ -10,6 +10,7 @@ import { getTodayInSaoPaulo } from '@domain/date';
 import {
   Button,
   Checkbox,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -323,7 +324,7 @@ export function CardFormSheet({
                 Remover {card.name}?
               </p>
               <p className="text-xs text-text-secondary">
-                Cartões com compras ou faturas registradas são arquivados preservando todo o histórico. Cartões sem movimentações são excluídos definitivamente.
+                Cartões com compras ou faturas registradas são arquivados preservando todo o histórico. Cartões sem movimentações são excluídos definitivamente. Segure o botão para confirmar.
               </p>
             </div>
             <div className="flex gap-2.5">
@@ -336,19 +337,15 @@ export function CardFormSheet({
               >
                 Cancelar
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
+              <HoldToDeleteButton
                 className="flex-1"
                 disabled={!isOnline}
                 submitting={deleteCard.isPending}
                 submittingLabel="Removendo…"
-                onClick={() => {
-                  void handleConfirmDelete();
-                }}
+                onConfirm={handleConfirmDelete}
               >
                 Confirmar remoção
-              </Button>
+              </HoldToDeleteButton>
             </div>
           </div>
         ) : (

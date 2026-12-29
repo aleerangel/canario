@@ -4,6 +4,7 @@ import {
   assertNoHorizontalOverflow,
   assertNoInternalSpecCodes,
 } from './helpers/auth-mock';
+import { holdButton } from './helpers/hold-to-delete';
 import { assertNoMonetaryEllipsis } from './helpers/slice1-mock';
 import {
   assertStrictSlice5A11y,
@@ -277,15 +278,16 @@ test.describe('Comercial Enxuto (/comercial* — SLICE-5-QA, MOD-007, REQ-012/01
       page.getByText('Revisão Completa Plus', { exact: true }),
     ).toBeVisible();
 
-    // Reabre e confirma inativação
+    // Reabre e confirma inativação por hold-to-delete
     await page.getByRole('button', { name: /Revisão Completa Plus/i }).click();
     const confirmDialog = page.getByRole('dialog');
     await confirmDialog
       .getByRole('button', { name: 'Inativar / excluir item' })
       .click();
-    await confirmDialog
-      .getByRole('button', { name: 'Confirmar inativação' })
-      .click();
+    await holdButton(
+      page,
+      confirmDialog.getByRole('button', { name: 'Confirmar inativação' }),
+    );
     await expect(confirmDialog).toBeHidden();
 
     // Item some da lista de ativos e reaparece com "Mostrar inativos"
@@ -507,9 +509,10 @@ test.describe('Comercial Enxuto (/comercial* — SLICE-5-QA, MOD-007, REQ-012/01
     const reverseDialog = page.getByRole('dialog');
     await expect(reverseDialog).toContainText('Amortizações registradas (2)');
     await reverseDialog.getByRole('button', { name: 'Estornar' }).first().click();
-    await reverseDialog
-      .getByRole('button', { name: 'Confirmar estorno' })
-      .click();
+    await holdButton(
+      page,
+      reverseDialog.getByRole('button', { name: 'Confirmar estorno' }),
+    );
     await expect(reverseDialog).toContainText('Amortizações registradas (1)');
 
     const deleteAmortMutation = controller

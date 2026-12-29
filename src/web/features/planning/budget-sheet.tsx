@@ -7,6 +7,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -455,7 +456,7 @@ export function BudgetSheet({
               ? 'Excluir teto de despesa?'
               : 'Excluir meta de dinheiro guardado?'
           }
-          description="Nenhum lançamento ou saldo será alterado. Você pode recriar esta regra a qualquer momento."
+          description="Nenhum lançamento ou saldo será alterado. Você pode recriar esta regra a qualquer momento. Segure o botão para confirmar."
         >
           <div className="flex gap-2.5 pt-2">
             <Button
@@ -467,18 +468,14 @@ export function BudgetSheet({
             >
               Cancelar
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
+            <HoldToDeleteButton
               className="flex-1 min-h-11"
               submitting={deleteBudget.isPending}
               submittingLabel="Excluindo…"
-              onClick={() => {
-                void handleConfirmDelete();
-              }}
+              onConfirm={handleConfirmDelete}
             >
               Confirmar exclusão
-            </Button>
+            </HoldToDeleteButton>
           </div>
         </DialogContent>
       </Dialog>

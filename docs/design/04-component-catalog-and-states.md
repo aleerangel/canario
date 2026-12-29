@@ -14,7 +14,7 @@ depends_on:
   - UX-001
   - UX-002
   - AUD-002
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 ---
 
 # Catálogo de Componentes Base, Estados de Interação e Acessibilidade (`DS-002`)
@@ -33,16 +33,17 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 | **Primário** | Fundo `accent.solid`, texto `text.on-accent` (`≥ 600`, `DS-TOK-003/004`), raio `10px–11px` | CTA principal de formulário/diálogo (`Confirmar`, `Salvar`, `Quitar lote`). Máximo 1 por superfície visível. |
 | **Operacional de Linha** | Fundo `surface.elevated`, borda `border.strong`, texto `text.primary`, raio `8px` | Ações diretas em listas/pendências com verbo explícito (**`Pagar`**, **`Receber`**, **`Amortizar`**, **`Bater saldo`**). **Proibido usar `semantic.positive` em botão de pagar.** |
 | **Secundário / Fantasma** | Fundo transparente ou `surface.subtle`, borda `border.strong` (ou sem borda), texto `text.secondary` | Ações de apoio (`Cancelar`, `Selecionar`, `Ver faturas`, `+ Recorrência`, `+ Observação`). |
-| **Destrutivo** | Fundo `semantic.danger-soft` ou `semantic.danger`, texto contrastado `≥ 4.5:1` | Exclusão confirmada (`Excluir só esta`, `Excluir todas`) e revogação/encerramento irreversível. |
+| **Destrutivo** | Fundo `semantic.danger-soft` com preenchimento de progresso `semantic.danger-fill` (da esquerda para a direita) e texto contrastado `≥ 4.5:1` (`text.primary` durante `holding`/`submitting`) | Exclusão destrutiva, estorno e arquivamento irreversível exigem o padrão obrigatório ***Hold-to-Delete*** (`1000 ms`); ações destrutivas reversíveis de sessão (ex.: `Sair da conta`) usam clique simples. |
 | **FAB Global `+`** | Fundo `accent.solid`, ícone vetorial `+` em `text.on-accent` (`DS-TOK-003/004`), raio `14px`, área `≥ 44×44px` | Atalho global central da barra inferior mobile e botão fixo de ação rápida no desktop (`UX-IA-003`). |
 
 - **Estados obrigatórios:**
   1. `default` → leitura nítida (`≥ 4.5:1`);
   2. `hover` (desktop) → realce sutil de luminosidade/borda sem deslocamento de layout;
   3. `active` → resposta tátil imediata em **`≤ 50 ms`** (`scale(0.96)`, `NFR-PERF-002`);
-  4. `focus-visible` → anel externo de `2px` em `accent.interactive` com offset `2px`;
-  5. `submitting` → rótulo explícito de progresso (ex.: `Salvando…`) + indicador de carregamento + **trava imediata contra duplo clique/toque** (`disabled`/`aria-busy="true"`, `BR-012`);
-  6. `disabled` → opacidade reduzida preservando legibilidade mínima, sem disparar eventos.
+  4. `holding` (exclusivo de botões destrutivos *hold-to-delete*) → resposta visual imediata em **`≤ 50 ms`**, avanço contínuo da barra interna da esquerda para a direita de `0%` a `100%` durante `1000 ms`, cancelamento sem efeito colateral ao soltar `< 100%` (ou sair do botão / `pointercancel` / `Escape` / `blur`) e disparo único com transição imediata para `submitting` ao atingir `100%`;
+  5. `focus-visible` → anel externo de `2px` em `accent.interactive` com offset `2px`;
+  6. `submitting` → rótulo explícito de progresso (ex.: `Salvando…`) + indicador de carregamento + **trava imediata contra duplo clique/toque** (`disabled`/`aria-busy="true"`, `BR-012`);
+  7. `disabled` → opacidade reduzida preservando legibilidade mínima, sem disparar eventos.
 
 ### `DS-COMP-002` — Inputs Monetários e Campos de Formulário
 - **Input Monetário (`R$` — Entrada por Centavos / Separador Decimal Fixo):**
@@ -84,7 +85,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 ### `DS-COMP-007` — Diálogos, Folhas (*Bottom Sheet*), *Popovers* e Exclusões Seguras
 - **Adaptação Única Responsiva e Encaixe Mobile:** O mesmo conteúdo e as mesmas validações renderizam como *bottom sheet* com `safe-area-inset-bottom` no Mobile (`390px`) e diálogo centralizado (ou *popover* no menu `+`) no Desktop (`≥ 1024px`). **Proibido manter formulários ou modais duplicados (`AUD-UX-008/009`).** Todos os diálogos e formulários mobile devem aplicar contenção horizontal estrita (`overflow-x: hidden`, colunas `minmax(0, 1fr)`, `min-width: 0` em inputs/selects e foco inicial com `preventScroll: true`), além de ocultar barras de rolagem nativas permanentes em mobile para impedir deslocamento lateral ou efeito de zoom indesejado.
 - **Proibição de Empilhamento de Modais (`AUD-UX-010`):** Fluxos como criação de cliente durante nova venda ou distribuição de salário acontecem inline ou em etapas sequenciais na mesma folha — nunca empilhando 2+ overlays.
-- **Semântica e Cancelamento Seguro (`NFR-UX-001`, `AUD-UX-018`):** Todo overlay aplica `role="dialog"`, `aria-modal="true"`, título associado (`aria-labelledby`), *focus trap* e retorno de foco ao controle disparador. Pressionar `Escape` ou clicar no *backdrop* **sempre cancela sem efeitos colaterais**; exclusão de parcelados oferece 3 escolhas explícitas (`Cancelar`, `Excluir só esta`, `Excluir todas`).
+- **Semântica e Cancelamento Seguro (`NFR-UX-001`, `AUD-UX-018`):** Todo overlay aplica `role="dialog"`, `aria-modal="true"`, título associado (`aria-labelledby`), *focus trap* e retorno de foco ao controle disparador. Pressionar `Escape` ou clicar no *backdrop* **sempre cancela sem efeitos colaterais** (inclusive interrompendo um *hold* em andamento); nos diálogos e blocos de confirmação de exclusão (simples ou com escolha de escopo como `Excluir só esta parcela` / `Excluir todas as parcelas`), o botão final que dispara a exclusão adota o contrato *hold-to-delete* de `DS-COMP-001`.
 
 ### `DS-COMP-008` — Feedback, Estados Transversais e Navegação
 - **Banner Offline PWA (`NFR-PLAT-002`):** Faixa fixa não bloqueante em `semantic.warning-soft` com texto `semantic.warning` informando `Offline · Última sinc. há X min` e `N na fila segura` (quando houver escritas pendentes).
@@ -96,10 +97,10 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 
 ## 2. Contrato de Acessibilidade e Teclado (`DS-A11Y-001`)
 
-1. **Contraste WCAG 2.1 AA Mínimo:** Todos os textos e valores numéricos respeitam `≥ 4.5:1` (`DS-TOK-003`) e elementos gráficos/bordas interativas `≥ 3:1`, inclusive sob luz solar em iPhone.
+1. **Contraste WCAG 2.1 AA Mínimo:** Todos os textos e valores numéricos respeitam `≥ 4.5:1` (`DS-TOK-003`) e elementos gráficos/bordas interativas `≥ 3:1`, inclusive sob luz solar em iPhone e sobre a barra interna de *hold-to-delete* durante todo o preenchimento (`0%` a `100%`).
 2. **Legibilidade Numérica Absoluta:** Tipografia mínima `12px` (zero `9px–11px`), `tabular-nums` em 100% dos valores e **proibição estrita de `text-overflow: ellipsis` em quantias monetárias**.
-3. **Teclado e Foco Visível:** 100% das ações são operáveis via teclado (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, setas em controles segmentados e *Wrapped*) com anel `focus-visible` nítido em `accent.interactive`.
-4. **Alvos de Toque e Movimento Reduzido:** Alvos interativos mobile `≥ 44×44px` e desativação automática de transições não essenciais quando `prefers-reduced-motion: reduce` estiver ativo.
+3. **Teclado e Foco Visível:** 100% das ações são operáveis via teclado (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, setas em controles segmentados e *Wrapped*) com anel `focus-visible` nítido em `accent.interactive`. Botões *hold-to-delete* são acionados mantendo `Enter` ou `Space` pressionados (ignorando eventos `repeat`), com cancelamento imediato ao soltar antes de `100%`, ao pressionar `Escape` ou ao perder o foco (`blur`).
+4. **Alvos de Toque e Movimento Reduzido:** Alvos interativos mobile `≥ 44×44px` e desativação automática de transições não essenciais quando `prefers-reduced-motion: reduce` estiver ativo — em botões *hold-to-delete*, o temporizador de confirmação de `1000 ms` **não** é encurtado para `0.01ms`, sendo preservado via controle em JavaScript com feedback visual de progresso sem animação agressiva.
 5. **Iconografia Acessível:** 100% SVG vetorial (zero emojis como ícones de UI); ícones decorativos usam `aria-hidden="true"` e botões somente-ícone exigem `aria-label` descritivo.
 
 ---

@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   ChevronRightIcon,
+  HoldToDeleteButton,
   Sheet,
   SheetContent,
   Skeleton,
@@ -256,7 +257,7 @@ export function ClientFormSheet({
               ) : confirmArchive ? (
                 <div className="rounded-control bg-semantic-danger-soft/40 border border-semantic-danger/30 p-3 space-y-2.5">
                   <p className="text-xs text-text-primary font-medium">
-                    Arquivar ou remover este cliente? Clientes com vendas são arquivados preservando todo o histórico.
+                    Arquivar ou remover este cliente? Clientes com vendas são arquivados preservando todo o histórico. Segure o botão para confirmar.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -269,17 +270,15 @@ export function ClientFormSheet({
                     >
                       Cancelar
                     </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
+                    <HoldToDeleteButton
                       size="sm"
                       className="flex-1"
                       submitting={deleteMutation.isPending}
                       submittingLabel="Processando…"
-                      onClick={() => void handleToggleArchive()}
+                      onConfirm={handleToggleArchive}
                     >
                       Confirmar
-                    </Button>
+                    </HoldToDeleteButton>
                   </div>
                 </div>
               ) : (

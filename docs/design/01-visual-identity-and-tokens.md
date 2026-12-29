@@ -11,7 +11,7 @@ depends_on:
   - PRD-003
   - PRD-004
   - AUD-002
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 ---
 
 # Identidade Visual *Dark-First*, Princípios de UX e Tokens Semânticos (`DS-001`)
@@ -29,7 +29,7 @@ Todo fluxo, tela e componente do Canário 1.0 deve ser auditável contra estes s
 3. **Consistência:** Ações, cores semânticas, nomenclaturas e componentes semelhantes funcionam de forma idêntica em 100% das telas e viewports (Mobile iOS PWA e Desktop).
 4. **Previsibilidade:** Nenhuma ação importante produz resultados inesperados. Antes de confirmar um pagamento/recebimento, o usuário vê explicitamente o verbo exato (`Pagar` vs. `Receber`), o valor e a conta afetada.
 5. **Feedback:** Toda operação informa claramente se está **em andamento** (resposta visual imediata `≤ 50 ms`, `NFR-PERF-002`), **concluída** (o que foi alterado) ou **falhou** (confirmando que nenhum saldo foi corrompido + ação de tentar novamente).
-6. **Prevenção de erros:** Evitar erros antes que precisem ser corrigidos — bloqueio de duplo clique (`BR-012`), validação inline por campo, cancelamento seguro via `Escape` em exclusões (`NFR-UX-001`) e bloqueio preventivo de saque acima do saldo livre em *Caixinha de Contas* (`BR-004`).
+6. **Prevenção de erros:** Evitar erros antes que precisem ser corrigidos — confirmação por clique/toque longo (*hold-to-delete*) com barra de progresso interna em exclusões destrutivas (`DS-COMP-001`), cancelamento seguro via `Escape` (`NFR-UX-001`), bloqueio de duplo clique (`BR-012`), validação inline por campo e bloqueio preventivo de saque acima do saldo livre em *Caixinha de Contas* (`BR-004`).
 
 ---
 
@@ -74,6 +74,7 @@ Todos os tokens de texto superam com folga o mínimo **WCAG 2.1 AA (`4.5:1`)** m
 | `semantic.positive` | `#34D399` | `rgba(52, 211, 153, 0.13)` | Entradas (`+ R$`), taxa de economia, curva saudável de 60 dias, cobertura 100% (`Reservada`), reserva de emergência e barra de *Meta de aporte*. |
 | `semantic.warning` | `#F5B027` | `rgba(245, 176, 39, 0.14)` | Pendência de hoje no ponto indicador, percentual de teto em atenção (`80%–99%`), reserva parcial, fiados a vencer e banner offline. |
 | `semantic.danger` | `#FB7185` | `rgba(251, 113, 133, 0.14)` | Contas atrasadas, déficit projetado no *Livre para gastar*, teto estourado (`≥ 100%`), erros de operação e ações destrutivas. |
+| `semantic.danger-fill` | `#BE123C` | — | Preenchimento sólido da barra de progresso interna em botões destrutivos *hold-to-delete* (`DS-COMP-001`), garantindo contraste `≥ 6.0:1` com texto `text.primary` (`#FAFAFC`) / `text.on-accent` (`#FFFFFF`). |
 | `semantic.info` | `#93C5FD` | `rgba(147, 197, 253, 0.14)` | Badge `Reservada` em lançamentos de *Caixinha de Contas* e metadados de CDI/patrimônio. |
 | `semantic.neutral-bar` | `#949DB2` | — | Cor padrão uniforme das barras de **Tetos de Despesas** de `0%` a `99%`. |
 
