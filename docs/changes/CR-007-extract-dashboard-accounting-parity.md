@@ -1,7 +1,7 @@
 ---
 doc_id: CR-007
 title: Corrigir divergência contábil entre /extrato e /painel (paginação e dupla contagem de cartão)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -109,19 +109,32 @@ A inspeção em modo estritamente somente-leitura em `src/server/**`, `src/domai
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Paridade exata `/extrato` × `/painel` (Consolidado e Previsto):** Em um mês com `> 50` lançamentos (forçando múltiplas páginas com `limit=50`), compras no cartão de crédito, estorno (`refund`), pagamento integral e pagamento parcial genérico de fatura, transferências (`transfer`), ajuste de saldo (`balance_adjustment`) e rendimento (`yield`), `GET /api/v1/transactions?month=YYYY-MM&limit=50` retorna `summary.consolidated` e `summary.planned` **idênticos ao centavo** a `GET /api/v1/dashboard?month=YYYY-MM&scope=all` (`monthlySummary.consolidated` e `monthlySummary.planned`).
-- [ ] **Paridade por escopo (`personal` e `business`):** `GET /api/v1/transactions?month=YYYY-MM&scope=personal` e `scope=business` batem ao centavo com `GET /api/v1/dashboard` no respectivo escopo.
-- [ ] **Filtros específicos preservados:** Filtrar `/extrato` por `categoryId` (categoria com compras no cartão) ou `creditCardId` contabiliza corretamente os itens daquela categoria/cartão sem zerá-los e sem duplicar com `Pagamento fatura`.
-- [ ] **UI `/extrato` e contador de lançamentos:** Com `> 50` lançamentos no mês, o card de resumo exibe imediatamente os totais completos do mês (antes de clicar em "Carregar mais") e o contador indica claramente o total do recorte (`Exibindo 50 de N lançamentos`), mantendo integridade visual em `390×844` e `1920×1080`.
-- [ ] **Exportação PDF completa:** Ao exportar PDF com `> 50` lançamentos, o PDF inclui todos os lançamentos do recorte filtrado e o resumo consolidado idêntico ao exibido na tela (`REQ-009`).
-- [ ] **Paridade `/retrospectiva` × `/painel` (Cartão de Crédito):** Com fatura paga no mês, `GET /api/v1/wrapped?month=YYYY-MM` retorna `incomeCents`, `expenseCents` e `balanceCents` idênticos ao centavo a `GET /api/v1/dashboard?month=YYYY-MM&scope=all` (sem duplicar itens da fatura com o pagamento da fatura, `REQ-013`).
-- [ ] **Testes de regressão automatizados:**
+- [x] **Paridade exata `/extrato` × `/painel` (Consolidado e Previsto):** Em um mês com `> 50` lançamentos (forçando múltiplas páginas com `limit=50`), compras no cartão de crédito, estorno (`refund`), pagamento integral e pagamento parcial genérico de fatura, transferências (`transfer`), ajuste de saldo (`balance_adjustment`) e rendimento (`yield`), `GET /api/v1/transactions?month=YYYY-MM&limit=50` retorna `summary.consolidated` e `summary.planned` **idênticos ao centavo** a `GET /api/v1/dashboard?month=YYYY-MM&scope=all` (`monthlySummary.consolidated` e `monthlySummary.planned`).
+- [x] **Paridade por escopo (`personal` e `business`):** `GET /api/v1/transactions?month=YYYY-MM&scope=personal` e `scope=business` batem ao centavo com `GET /api/v1/dashboard` no respectivo escopo.
+- [x] **Filtros específicos preservados:** Filtrar `/extrato` por `categoryId` (categoria com compras no cartão) ou `creditCardId` contabiliza corretamente os itens daquela categoria/cartão sem zerá-los e sem duplicar com `Pagamento fatura`.
+- [x] **UI `/extrato` e contador de lançamentos:** Com `> 50` lançamentos no mês, o card de resumo exibe imediatamente os totais completos do mês (antes de clicar em "Carregar mais") e o contador indica claramente o total do recorte (`Exibindo 50 de N lançamentos`), mantendo integridade visual em `390×844` e `1920×1080`.
+- [x] **Exportação PDF completa:** Ao exportar PDF com `> 50` lançamentos, o PDF inclui todos os lançamentos do recorte filtrado e o resumo consolidado idêntico ao exibido na tela (`REQ-009`).
+- [x] **Paridade `/retrospectiva` × `/painel` (Cartão de Crédito):** Com fatura paga no mês, `GET /api/v1/wrapped?month=YYYY-MM` retorna `incomeCents`, `expenseCents` e `balanceCents` idênticos ao centavo a `GET /api/v1/dashboard?month=YYYY-MM&scope=all` (sem duplicar itens da fatura com o pagamento da fatura, `REQ-013`).
+- [x] **Testes de regressão automatizados:**
   - Teste de integração Postgres real (`tests/integration/`) cobrindo paridade `/extrato` × `/painel` × `/retrospectiva` com `> 50` lançamentos + cartão pago/parcial + estorno + transferências/ajustes/rendimento + zero escrita em `GET`;
   - Teste unitário em `tests/unit/domain/ledger.test.ts` e teste de componente em `tests/components/features/extract-and-transaction-sheet.test.tsx`;
   - Validação E2E Playwright (`390×844` e `1920×1080`) sem violações `axe-core`.
-- [ ] **CI verde:** Todos os 4 portões de `GOV-CI-001` (`docs-and-static`, `unit-and-components`, `integration-postgres`, `build-and-e2e`) passando sem erros.
+- [x] **CI verde:** Todos os 4 portões de `GOV-CI-001` (`docs-and-static`, `unit-and-components`, `integration-postgres`, `build-and-e2e`) passando sem erros.
 
 ---
 
 ## 6. Verificação e Fechamento
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+
+- **Branch de execução:** `fix/cr-007-extract-dashboard-accounting-parity`
+- **Data de verificação:** `2026-12-28`
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos bloqueantes).
+- **Commits da entrega (auditoria estrita de `write_scope` entre etapas):**
+  1. `d8da8cf` — `docs(cr): registrar CR-007 aprovado para paridade contábil entre extrato, painel e retrospectiva`
+  2. `2516fa6` (`AGT-BE-001`) — `fix(backend): garante paridade contabil entre extrato, painel e retrospectiva (CR-007)`
+  3. `5efa5ae` (`AGT-FE-001`) — `fix(frontend): usa resumo oficial, totalCount e paginação completa no PDF do extrato (CR-007)`
+  4. `fa2fb5f` (`AGT-QA-001`) — `test(e2e): valida resumo oficial, totalCount e PDF paginado em /extrato com mais de 50 lançamentos (CR-007)`
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  - **Portão 1 (`docs-and-static`):** `validate-docs.py --strict-approved` OK (29 documentos canônicos / 52 arquivos Markdown), `npm run typecheck` OK, `npm run lint` OK.
+  - **Portão 2 (`unit-and-components`):** `npm run test:unit` (19 arquivos / 87 testes passando) e `npm run test:components` (21 arquivos / 102 testes passando).
+  - **Portão 3 (`integration-postgres`):** PostgreSQL 16 (`postgres:16-alpine` + `db:migrate` do zero) + `npm run test:integration` (10 arquivos / 43 testes passando, incluindo `tests/integration/cr007-extract-dashboard-wrapped-parity.test.ts`).
+  - **Portão 4 (`build-and-e2e`):** `npm run build` OK + `npm run test:e2e` Playwright em `iphone-390` (`390×844`) e `desktop-1920` (`1920×1080`) com **123 passando, 1 skipped** e 0 violações críticas/sérias no `axe-core`.
