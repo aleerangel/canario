@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema } from '../date';
+import { isoDateSchema, yearMonthSchema } from '../date';
 import { ACCOUNT_ROLES, COVERAGE_STATUSES } from '../ledger';
 import {
   basisPointsSchema,
@@ -243,3 +243,63 @@ export const reservationMutationResponseSchema = z.object({
 });
 
 export type ReservationMutationResponse = z.infer<typeof reservationMutationResponseSchema>;
+
+export const walletReservationTargetTypeSchema = z.enum(['transaction', 'invoice']);
+export type WalletReservationTargetType = z.infer<typeof walletReservationTargetTypeSchema>;
+
+export const walletReservationItemSchema = z.object({
+  id: z.string().uuid(),
+  billsPocketAccountId: z.string().uuid(),
+  targetType: walletReservationTargetTypeSchema,
+  transactionId: z.string().uuid().nullable(),
+  invoiceId: z.string().uuid().nullable(),
+  description: z.string().min(1),
+  dueDate: isoDateSchema,
+  targetAmountCents: nonNegativeCentsSchema,
+  reservedAmountCents: positiveCentsSchema,
+  totalReservedCents: nonNegativeCentsSchema,
+  uncoveredCents: nonNegativeCentsSchema,
+  coverageStatus: z.enum(COVERAGE_STATUSES),
+  version: expectedVersionSchema,
+});
+
+export type WalletReservationItemDto = z.infer<typeof walletReservationItemSchema>;
+
+export const walletEvolutionPointSchema = z.object({
+  month: yearMonthSchema,
+  totalCents: signedCentsSchema,
+  operationalCents: signedCentsSchema,
+  billsPocketCents: signedCentsSchema,
+  goalPocketCents: signedCentsSchema,
+  emergencyReserveCents: signedCentsSchema,
+});
+
+export type WalletEvolutionPointDto = z.infer<typeof walletEvolutionPointSchema>;
+
+export const walletOverviewResponseSchema = z.object({
+  patrimony: z.object({
+    totalCents: signedCentsSchema,
+    byRole: z.object({
+      operationalCents: signedCentsSchema,
+      billsPocketCents: signedCentsSchema,
+      goalPocketCents: signedCentsSchema,
+      emergencyReserveCents: signedCentsSchema,
+    }),
+    evolution: z.array(walletEvolutionPointSchema),
+  }),
+  cdi: z.object({
+    annualRateBps: basisPointsSchema,
+    referenceDate: isoDateSchema,
+    isFallback: z.boolean(),
+  }),
+  emergencyReserve: z.object({
+    totalBalanceCents: signedCentsSchema,
+    averageMonthlyCostCents: positiveCentsSchema.nullable(),
+    costSource: z.enum(['override', 'consolidated_average', 'none']),
+    coverageMonths: z.number().min(0).nullable(),
+  }),
+  accounts: z.array(accountSummarySchema),
+  reservations: z.array(walletReservationItemSchema),
+});
+
+export type WalletOverviewResponseDto = z.infer<typeof walletOverviewResponseSchema>;

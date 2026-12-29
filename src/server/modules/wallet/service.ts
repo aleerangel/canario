@@ -19,6 +19,7 @@ import type {
   UpdateAccountInput,
   UpdateReservationInput,
   WalletQuery,
+  WalletReservationItemDto,
 } from '../../../domain/contracts/wallet';
 import {
   getMonthBounds,
@@ -91,6 +92,7 @@ export interface WalletOverviewResponse {
   };
   emergencyReserve: EmergencyReserveCoverage;
   accounts: AccountSummaryDto[];
+  reservations: WalletReservationItemDto[];
 }
 
 export interface ReconcileAccountResponse {
@@ -339,6 +341,156 @@ function buildSingleAccountSummary(
   };
 }
 
+interface WalletReservationQueryRow {
+  id: string;
+  billsPocketAccountId: string;
+  targetType: 'transaction' | 'invoice';
+  transactionId: string | null;
+  invoiceId: string | null;
+  description: string | null;
+  dueDate: string | null;
+  targetAmountCents: number | string;
+  reservedAmountCents: number | string;
+  totalReservedCents: number | string;
+  version: number | string;
+}
+
+function extractRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
+  if (result && typeof result === 'object' && 'rows' in result && Array.isArray(result.rows)) {
+    return result.rows as T[];
+  }
+  return [];
+}
+
+async function listActiveWalletReservations(
+  executor: DbExecutor,
+  userId: string,
+): Promise<WalletReservationItemDto[]> {
+  // Consulta somente-leitura SARGable (idx_res_pocket) retornando todas as reservas ativas
+  // (despesas e faturas, parciais ou totais) com formula canonica de saldo em aberto de faturas.
+  const rawResult = await executor.execute(sql`
+    WITH user_reservations AS (
+      SELECT
+        er.id,
+        er.bills_pocket_account_id,
+        er.transaction_id,
+        er.invoice_id,
+        er.reserved_amount_cents,
+        er.version,
+        SUM(er.reserved_amount_cents) OVER (
+          PARTITION BY er.transaction_id, er.invoice_id
+        )::bigint AS total_reserved_cents
+      FROM expense_reservations er
+      WHERE er.user_id = ${userId}::uuid
+    ),
+    invoice_items_agg AS (
+      SELECT
+        t.invoice_id,
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'expense' THEN t.amount_cents
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE 0
+            END
+          ),
+          0
+        )::bigint AS net_cents
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.invoice_id IN (
+          SELECT DISTINCT ur.invoice_id
+          FROM user_reservations ur
+          WHERE ur.invoice_id IS NOT NULL
+        )
+        AND t.kind IN ('expense', 'refund')
+      GROUP BY t.invoice_id
+    ),
+    invoice_payments_agg AS (
+      SELECT
+        ip.invoice_id,
+        COALESCE(SUM(ip.amount_cents), 0)::bigint AS paid_cents
+      FROM invoice_payments ip
+      WHERE ip.user_id = ${userId}::uuid
+        AND ip.invoice_id IN (
+          SELECT DISTINCT ur.invoice_id
+          FROM user_reservations ur
+          WHERE ur.invoice_id IS NOT NULL
+        )
+      GROUP BY ip.invoice_id
+    )
+    SELECT
+      ur.id,
+      ur.bills_pocket_account_id AS "billsPocketAccountId",
+      CASE
+        WHEN ur.invoice_id IS NOT NULL THEN 'invoice'
+        ELSE 'transaction'
+      END AS "targetType",
+      ur.transaction_id AS "transactionId",
+      ur.invoice_id AS "invoiceId",
+      CASE
+        WHEN ur.invoice_id IS NOT NULL
+          THEN 'Fatura ' || cc.name || ' (' || i.billing_month || ')'
+        ELSE t.description
+      END AS "description",
+      to_char(COALESCE(i.due_date, t.due_date), 'YYYY-MM-DD') AS "dueDate",
+      CASE
+        WHEN ur.invoice_id IS NOT NULL
+          THEN GREATEST(0, GREATEST(0, COALESCE(it.net_cents, 0)) - COALESCE(pm.paid_cents, 0))::bigint
+        ELSE COALESCE(t.amount_cents, 0)::bigint
+      END AS "targetAmountCents",
+      ur.reserved_amount_cents::bigint AS "reservedAmountCents",
+      ur.total_reserved_cents::bigint AS "totalReservedCents",
+      ur.version
+    FROM user_reservations ur
+    LEFT JOIN transactions t
+      ON t.id = ur.transaction_id AND t.user_id = ${userId}::uuid
+    LEFT JOIN credit_card_invoices i
+      ON i.id = ur.invoice_id AND i.user_id = ${userId}::uuid
+    LEFT JOIN credit_cards cc
+      ON cc.id = i.credit_card_id AND cc.user_id = ${userId}::uuid
+    LEFT JOIN invoice_items_agg it
+      ON it.invoice_id = ur.invoice_id
+    LEFT JOIN invoice_payments_agg pm
+      ON pm.invoice_id = ur.invoice_id
+    ORDER BY COALESCE(i.due_date, t.due_date) ASC, ur.id ASC
+  `);
+
+  const rows = extractRows<WalletReservationQueryRow>(rawResult);
+
+  return rows.map((row) => {
+    const targetAmountCents = Number(row.targetAmountCents ?? 0);
+    const reservedAmountCents = Number(row.reservedAmountCents ?? 0);
+    const totalReservedCents = Number(row.totalReservedCents ?? 0);
+    const uncoveredCents = Math.max(0, targetAmountCents - totalReservedCents);
+    const coverageStatus: CoverageStatus =
+      targetAmountCents > 0
+        ? calculateCoverageStatus(targetAmountCents, totalReservedCents)
+        : totalReservedCents > 0
+          ? 'reserved'
+          : 'unreserved';
+
+    return {
+      id: row.id,
+      billsPocketAccountId: row.billsPocketAccountId,
+      targetType: row.targetType,
+      transactionId: row.transactionId,
+      invoiceId: row.invoiceId,
+      description: row.description ?? '',
+      dueDate: row.dueDate ?? '',
+      targetAmountCents,
+      reservedAmountCents,
+      totalReservedCents,
+      uncoveredCents,
+      coverageStatus,
+      version: Number(row.version),
+    };
+  });
+}
+
 export async function getWalletOverview(
   db: Database,
   userId: string,
@@ -353,8 +505,14 @@ export async function getWalletOverview(
 
   const cdi = await resolveCurrentCdiIndicator(db);
 
-  const [userRows, accountSummaries, preWindowRoleRows, monthlyRoleRows, monthlyExpenseRows] =
-    await Promise.all([
+  const [
+    userRows,
+    accountSummaries,
+    preWindowRoleRows,
+    monthlyRoleRows,
+    monthlyExpenseRows,
+    reservations,
+  ] = await Promise.all([
       db
         .select({ emergencyCostOverrideCents: users.emergencyCostOverrideCents })
         .from(users)
@@ -420,6 +578,7 @@ export async function getWalletOverview(
         .groupBy(sql`TO_CHAR(${transactions.paidDate}, 'YYYY-MM')`)
         .orderBy(desc(sql`TO_CHAR(${transactions.paidDate}, 'YYYY-MM')`))
         .limit(6),
+      listActiveWalletReservations(db, userId),
     ]);
 
   const patrimonyBreakdown = calculatePatrimonyBreakdown(
@@ -495,6 +654,7 @@ export async function getWalletOverview(
     cdi,
     emergencyReserve,
     accounts: accountSummaries,
+    reservations,
   };
 }
 

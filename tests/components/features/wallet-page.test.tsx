@@ -13,6 +13,13 @@ const BILLS_POCKET_ID = '22222222-2222-4222-8222-222222222222';
 const EMERGENCY_ID = '33333333-3333-4333-8333-333333333333';
 const GOAL_ID = '44444444-4444-4444-8444-444444444444';
 const PENDING_TX_ID = '55555555-5555-4555-8555-555555555555';
+const RESERVATION_TX_FULL_ID = '66666666-6666-4666-8666-666666666661';
+const RESERVATION_TX_PARTIAL_ID = '66666666-6666-4666-8666-666666666662';
+const RESERVATION_INV_FULL_ID = '66666666-6666-4666-8666-666666666663';
+const RESERVATION_INV_PARTIAL_ID = '66666666-6666-4666-8666-666666666664';
+const PARTIAL_TX_ID = '55555555-5555-4555-8555-555555555556';
+const FULL_INVOICE_ID = '77777777-7777-4777-8777-777777777771';
+const PARTIAL_INVOICE_ID = '77777777-7777-4777-8777-777777777772';
 
 const WALLET_FIXTURE = {
   patrimony: {
@@ -141,6 +148,23 @@ const WALLET_FIXTURE = {
       version: 1,
       createdAt: '2026-01-01T10:00:00.000Z',
       updatedAt: '2026-12-01T10:00:00.000Z',
+    },
+  ],
+  reservations: [
+    {
+      id: RESERVATION_TX_FULL_ID,
+      billsPocketAccountId: BILLS_POCKET_ID,
+      targetType: 'transaction' as const,
+      transactionId: PENDING_TX_ID,
+      invoiceId: null,
+      description: 'Aluguel Apartamento',
+      dueDate: '2026-12-30',
+      targetAmountCents: 350_000,
+      reservedAmountCents: 350_000,
+      totalReservedCents: 350_000,
+      uncoveredCents: 0,
+      coverageStatus: 'reserved' as const,
+      version: 2,
     },
   ],
 };
@@ -417,5 +441,313 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
       expect(transferCalls).toBe(1);
     });
     releaseTransfer();
+  });
+
+  it('lista todas as reservas da Caixinha de Contas (despesas e faturas, parciais e totais) com soma igual ao Reservado (CR-015)', async () => {
+    const reservations = [
+      {
+        id: RESERVATION_TX_FULL_ID,
+        billsPocketAccountId: BILLS_POCKET_ID,
+        targetType: 'transaction' as const,
+        transactionId: PENDING_TX_ID,
+        invoiceId: null,
+        description: 'Gol',
+        dueDate: '2026-12-28',
+        targetAmountCents: 100_000,
+        reservedAmountCents: 100_000,
+        totalReservedCents: 100_000,
+        uncoveredCents: 0,
+        coverageStatus: 'reserved' as const,
+        version: 1,
+      },
+      {
+        id: RESERVATION_TX_PARTIAL_ID,
+        billsPocketAccountId: BILLS_POCKET_ID,
+        targetType: 'transaction' as const,
+        transactionId: PARTIAL_TX_ID,
+        invoiceId: null,
+        description: 'Condomínio',
+        dueDate: '2026-12-29',
+        targetAmountCents: 80_000,
+        reservedAmountCents: 20_000,
+        totalReservedCents: 20_000,
+        uncoveredCents: 60_000,
+        coverageStatus: 'partially_reserved' as const,
+        version: 2,
+      },
+      {
+        id: RESERVATION_INV_FULL_ID,
+        billsPocketAccountId: BILLS_POCKET_ID,
+        targetType: 'invoice' as const,
+        transactionId: null,
+        invoiceId: FULL_INVOICE_ID,
+        description: 'Fatura Itaú Black (2026-12)',
+        dueDate: '2026-12-30',
+        targetAmountCents: 3_000,
+        reservedAmountCents: 3_000,
+        totalReservedCents: 3_000,
+        uncoveredCents: 0,
+        coverageStatus: 'reserved' as const,
+        version: 3,
+      },
+      {
+        id: RESERVATION_INV_PARTIAL_ID,
+        billsPocketAccountId: BILLS_POCKET_ID,
+        targetType: 'invoice' as const,
+        transactionId: null,
+        invoiceId: PARTIAL_INVOICE_ID,
+        description: 'Fatura Nubank (2026-12)',
+        dueDate: '2026-12-31',
+        targetAmountCents: 50_000,
+        reservedAmountCents: 14_860,
+        totalReservedCents: 14_860,
+        uncoveredCents: 35_140,
+        coverageStatus: 'partially_reserved' as const,
+        version: 4,
+      },
+    ];
+    const totalReservedCents = reservations.reduce((sum, item) => sum + item.reservedAmountCents, 0);
+    expect(totalReservedCents).toBe(137_860);
+
+    const fixtureWithAllReservations = {
+      ...WALLET_FIXTURE,
+      accounts: WALLET_FIXTURE.accounts.map((acc) =>
+        acc.id === BILLS_POCKET_ID
+          ? {
+              ...acc,
+              currentBalanceCents: 200_000,
+              reservedTotalCents: totalReservedCents,
+              freeBalanceCents: 200_000 - totalReservedCents,
+            }
+          : acc,
+      ),
+      reservations,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureWithAllReservations, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        // Mesmo sem retornar transações pendentes, a lista vem de wallet.reservations
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderWallet();
+    const billsCard = await screen.findByLabelText('Caixinha de Contas');
+
+    // Cabeçalho exibe exatamente Σ(reservedAmountCents) = R$ 1.378,60
+    expect(within(billsCard).getByText('R$ 1.378,60')).toBeInTheDocument();
+
+    // Despesa 100% reservada
+    const golBtn = within(billsCard).getByRole('button', { name: /Ajustar reserva de Gol/i });
+    expect(within(golBtn).getByText('Reservada')).toHaveClass('text-semantic-info');
+    expect(within(golBtn).getByText('R$ 1.000,00 de R$ 1.000,00')).toBeInTheDocument();
+    expect(within(golBtn).queryByText(/Falta/i)).not.toBeInTheDocument();
+
+    // Despesa parcialmente reservada (25%)
+    const condoBtn = within(billsCard).getByRole('button', { name: /Ajustar reserva de Condomínio/i });
+    expect(within(condoBtn).getByText('25% reservada')).toHaveClass('text-semantic-warning');
+    expect(within(condoBtn).getByText('R$ 200,00 de R$ 800,00')).toBeInTheDocument();
+    expect(within(condoBtn).getByText('Falta R$ 600,00')).toHaveClass('text-semantic-warning');
+
+    // Fatura 100% reservada com ícone CreditCardIcon discreto
+    const invFullBtn = within(billsCard).getByRole('button', {
+      name: /Ajustar reserva de Fatura Itaú Black \(2026-12\)/i,
+    });
+    expect(within(invFullBtn).getByText('Reservada')).toHaveClass('text-semantic-info');
+    expect(within(invFullBtn).getByText('R$ 30,00 de R$ 30,00')).toBeInTheDocument();
+    expect(within(invFullBtn).queryByText(/Falta/i)).not.toBeInTheDocument();
+    expect(invFullBtn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+
+    // Fatura parcialmente reservada (30%) com ícone CreditCardIcon discreto
+    const invPartialBtn = within(billsCard).getByRole('button', {
+      name: /Ajustar reserva de Fatura Nubank \(2026-12\)/i,
+    });
+    expect(within(invPartialBtn).getByText('30% reservada')).toHaveClass('text-semantic-warning');
+    expect(within(invPartialBtn).getByText('R$ 148,60 de R$ 500,00')).toBeInTheDocument();
+    expect(within(invPartialBtn).getByText('Falta R$ 351,40')).toHaveClass('text-semantic-warning');
+    expect(invPartialBtn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+
+    await expectNoA11yViolations(view.container);
+  });
+
+  it('exibe estado vazio quando wallet.reservations é [] sem cair no fallback de transações pendentes (CR-015)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse({ ...WALLET_FIXTURE, reservations: [] }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [RESERVED_BILL_TX], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderWallet();
+    const billsCard = await screen.findByLabelText('Caixinha de Contas');
+    expect(within(billsCard).getByText('Nenhuma pendência reservada no momento.')).toBeInTheDocument();
+    expect(within(billsCard).queryByText('Aluguel Apartamento')).not.toBeInTheDocument();
+  });
+
+  it('abre ReservationSheet em modo Ajustar reserva e dispara PATCH ao reduzir e DELETE ao desreservar despesa e fatura (CR-015)', async () => {
+    const patchCalls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const deleteCalls: string[] = [];
+
+    const fixtureWithTxAndInvoice = {
+      ...WALLET_FIXTURE,
+      reservations: [
+        {
+          id: RESERVATION_TX_FULL_ID,
+          billsPocketAccountId: BILLS_POCKET_ID,
+          targetType: 'transaction' as const,
+          transactionId: PENDING_TX_ID,
+          invoiceId: null,
+          description: 'Aluguel Apartamento',
+          dueDate: '2026-12-30',
+          targetAmountCents: 200_000,
+          reservedAmountCents: 200_000,
+          totalReservedCents: 200_000,
+          uncoveredCents: 0,
+          coverageStatus: 'reserved' as const,
+          version: 3,
+        },
+        {
+          id: RESERVATION_INV_PARTIAL_ID,
+          billsPocketAccountId: BILLS_POCKET_ID,
+          targetType: 'invoice' as const,
+          transactionId: null,
+          invoiceId: PARTIAL_INVOICE_ID,
+          description: 'Fatura Nubank (2026-12)',
+          dueDate: '2026-12-31',
+          targetAmountCents: 100_000,
+          reservedAmountCents: 60_000,
+          totalReservedCents: 60_000,
+          uncoveredCents: 40_000,
+          coverageStatus: 'partially_reserved' as const,
+          version: 5,
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureWithTxAndInvoice, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      if (url.includes('/api/v1/reservations/') && init?.method === 'PATCH') {
+        const parsed = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
+        patchCalls.push({ url, body: parsed });
+        return jsonResponse(
+          {
+            reservation: {
+              id: RESERVATION_TX_FULL_ID,
+              billsPocketAccountId: BILLS_POCKET_ID,
+              transactionId: PENDING_TX_ID,
+              invoiceId: null,
+              reservedAmountCents: Number(parsed.reservedAmountCents ?? 100_000),
+              version: Number(parsed.expectedVersion ?? 1) + 1,
+              createdAt: '2026-12-01T10:00:00.000Z',
+              updatedAt: '2026-12-29T10:00:00.000Z',
+            },
+            transactionCoverageStatus: 'partially_reserved',
+            transactionReservedTotalCents: Number(parsed.reservedAmountCents ?? 100_000),
+            pocketFreeBalanceCents: 250_000,
+          },
+          200,
+        );
+      }
+      if (url.includes('/api/v1/reservations/') && init?.method === 'DELETE') {
+        deleteCalls.push(url);
+        return jsonResponse(
+          {
+            deleted: true,
+            transactionCoverageStatus: 'unreserved',
+            transactionReservedTotalCents: 0,
+            pocketFreeBalanceCents: 350_000,
+          },
+          200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderWallet();
+    const user = userEvent.setup();
+    const billsCard = await screen.findByLabelText('Caixinha de Contas');
+
+    // 1) Despesa: reduzir para 50% -> PATCH /api/v1/reservations/:id
+    await user.click(
+      within(billsCard).getByRole('button', { name: /Ajustar reserva de Aluguel Apartamento/i }),
+    );
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Ajustar reserva' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Desreservar' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '50%' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar reserva' }));
+
+    await waitFor(() => {
+      expect(patchCalls).toHaveLength(1);
+    });
+    expect(patchCalls[0]?.url).toContain(`/api/v1/reservations/${RESERVATION_TX_FULL_ID}`);
+    expect(patchCalls[0]?.body).toEqual({
+      reservedAmountCents: 100_000,
+      expectedVersion: 3,
+    });
+
+    // 2) Despesa: desreservar -> DELETE /api/v1/reservations/:id?expectedVersion=3
+    await user.click(
+      within(billsCard).getByRole('button', { name: /Ajustar reserva de Aluguel Apartamento/i }),
+    );
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Desreservar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remover reserva' }));
+
+    await waitFor(() => {
+      expect(deleteCalls).toHaveLength(1);
+    });
+    expect(deleteCalls[0]).toContain(`/api/v1/reservations/${RESERVATION_TX_FULL_ID}`);
+    expect(deleteCalls[0]).toContain('expectedVersion=3');
+
+    // 3) Fatura: reduzir para 50% -> PATCH /api/v1/reservations/:id
+    await user.click(
+      within(billsCard).getByRole('button', { name: /Ajustar reserva de Fatura Nubank \(2026-12\)/i }),
+    );
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Ajustar reserva' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Desreservar' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: '50%' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar reserva' }));
+
+    await waitFor(() => {
+      expect(patchCalls).toHaveLength(2);
+    });
+    expect(patchCalls[1]?.url).toContain(`/api/v1/reservations/${RESERVATION_INV_PARTIAL_ID}`);
+    expect(patchCalls[1]?.body).toEqual({
+      reservedAmountCents: 50_000,
+      expectedVersion: 5,
+    });
+
+    // 4) Fatura: desreservar -> DELETE /api/v1/reservations/:id?expectedVersion=5
+    await user.click(
+      within(billsCard).getByRole('button', { name: /Ajustar reserva de Fatura Nubank \(2026-12\)/i }),
+    );
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Desreservar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remover reserva' }));
+
+    await waitFor(() => {
+      expect(deleteCalls).toHaveLength(2);
+    });
+    expect(deleteCalls[1]).toContain(`/api/v1/reservations/${RESERVATION_INV_PARTIAL_ID}`);
+    expect(deleteCalls[1]).toContain('expectedVersion=5');
   });
 });
