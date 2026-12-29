@@ -1,4 +1,5 @@
 import { getTodayInSaoPaulo } from '@domain/date';
+import type { CoverageStatus } from '@domain/ledger';
 
 const SHORT_MONTHS_PT = [
   'Jan',
@@ -120,4 +121,53 @@ export function formatMonthsCoverage(months: number): string {
 
 export function getCurrentYearMonth(): string {
   return getTodayInSaoPaulo().slice(0, 7);
+}
+
+export interface PartialReservationMetrics {
+  reservedCents: number;
+  uncoveredCents: number;
+  percent: number;
+}
+
+export function getPartialReservationMetrics(params: {
+  totalCents: number;
+  reservedCents: number;
+  uncoveredCents?: number | null;
+  coverageStatus?: CoverageStatus | null;
+}): PartialReservationMetrics {
+  const safeTotal = Math.max(0, Math.trunc(params.totalCents));
+  const reservedCents = Math.min(Math.max(0, Math.trunc(params.reservedCents)), safeTotal);
+  const uncoveredCents =
+    params.uncoveredCents !== undefined && params.uncoveredCents !== null
+      ? Math.max(0, Math.trunc(params.uncoveredCents))
+      : Math.max(0, safeTotal - reservedCents);
+
+  const isPartial =
+    params.coverageStatus === 'partially_reserved' ||
+    (params.coverageStatus === undefined && reservedCents > 0 && uncoveredCents > 0);
+
+  let percent: number;
+  if (safeTotal <= 0) {
+    percent = 0;
+  } else if (isPartial) {
+    percent = Math.min(
+      99,
+      Math.max(1, Math.round((reservedCents / Math.max(1, safeTotal)) * 100)),
+    );
+  } else if (reservedCents >= safeTotal) {
+    percent = 100;
+  } else if (reservedCents <= 0) {
+    percent = 0;
+  } else {
+    percent = Math.min(
+      99,
+      Math.max(1, Math.round((reservedCents / Math.max(1, safeTotal)) * 100)),
+    );
+  }
+
+  return {
+    reservedCents,
+    uncoveredCents,
+    percent,
+  };
 }

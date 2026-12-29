@@ -41,6 +41,7 @@ import {
   formatIsoDateShort,
   formatMonthsCoverage,
   formatSignedBpsPercent,
+  getPartialReservationMetrics,
 } from '@web/lib/format';
 
 const PatrimonyEvolutionChart = lazy(
@@ -535,18 +536,21 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                   ) : (
                     <div>
                       {reservedPendingBills.map((bill) => {
-                        const pct =
-                          bill.amountCents > 0
-                            ? Math.min(100, Math.round((bill.reservedAmountCents / bill.amountCents) * 100))
-                            : 100;
+                        const isPartial =
+                          bill.amountCents > 0 && bill.reservedAmountCents < bill.amountCents;
+                        const metrics = getPartialReservationMetrics({
+                          totalCents: bill.amountCents,
+                          reservedCents: bill.reservedAmountCents,
+                          coverageStatus: isPartial ? 'partially_reserved' : 'reserved',
+                        });
                         return (
                           <ListRow
                             key={bill.id}
                             title={
                               <span className="flex flex-wrap items-center gap-1.5">
                                 <span>{bill.description}</span>
-                                <Badge variant={pct >= 100 ? 'info' : 'warning'}>
-                                  {pct >= 100 ? 'Reservada' : `${pct}%`}
+                                <Badge variant={isPartial ? 'warning' : 'info'}>
+                                  {isPartial ? `${metrics.percent}% reservada` : 'Reservada'}
                                 </Badge>
                               </span>
                             }
@@ -555,9 +559,17 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                                 <span>{formatIsoDateShort(bill.dueDate)}</span>
                                 <span aria-hidden="true">·</span>
                                 <span className="money-value">
-                                  {formatCentsToBRL(bill.reservedAmountCents)} de{' '}
+                                  {formatCentsToBRL(metrics.reservedCents)} de{' '}
                                   {formatCentsToBRL(bill.amountCents)}
                                 </span>
+                                {isPartial ? (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="money-value font-semibold text-semantic-warning">
+                                      Falta {formatCentsToBRL(metrics.uncoveredCents)}
+                                    </span>
+                                  </>
+                                ) : null}
                               </>
                             }
                             trailingSlot={
