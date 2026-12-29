@@ -58,6 +58,7 @@ import {
   formatIsoDateShort,
   formatYearMonthShort,
   getCurrentYearMonth,
+  getPartialReservationMetrics,
 } from '@web/lib/format';
 
 export interface CardsPageProps {
@@ -227,6 +228,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
         limitCents: card.limitCents,
         invoiceStatus: card.currentInvoice.status,
         reservedCents: card.currentInvoice.reservedCents,
+        uncoveredCents: card.currentInvoice.uncoveredCents,
         coverageStatus: card.currentInvoice.coverageStatus,
       })),
     [activeCards],
@@ -301,16 +303,15 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
   const canPayOrReserve = Boolean(
     invoiceSummary && invoiceSummary.id && invoiceSummary.remainingCents > 0,
   );
-  const reservePct =
-    invoiceSummary && invoiceSummary.remainingCents > 0 && invoiceSummary.reservedCents > 0
-      ? Math.min(
-          100,
-          Math.max(
-            1,
-            Math.round((invoiceSummary.reservedCents / invoiceSummary.remainingCents) * 100),
-          ),
-        )
-      : 0;
+  const invoicePartialMetrics =
+    invoiceSummary && invoiceSummary.coverageStatus === 'partially_reserved'
+      ? getPartialReservationMetrics({
+          totalCents: invoiceSummary.remainingCents,
+          reservedCents: invoiceSummary.reservedCents,
+          uncoveredCents: invoiceSummary.uncoveredCents,
+          coverageStatus: invoiceSummary.coverageStatus,
+        })
+      : null;
 
   return (
     <div className="space-y-4">
@@ -420,8 +421,15 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="min-w-0">
-                    <h2 className="text-section font-bold tracking-tight text-text-primary break-words">
-                      {activeCard.name}
+                    <h2 className="flex flex-wrap items-center gap-1.5 text-section font-bold tracking-tight text-text-primary break-words">
+                      <span>{activeCard.name}</span>
+                      {invoiceSummary.coverageStatus === 'reserved' ? (
+                        <Badge variant="info">Reservada</Badge>
+                      ) : invoicePartialMetrics ? (
+                        <Badge variant="warning">
+                          {invoicePartialMetrics.percent}% reservada
+                        </Badge>
+                      ) : null}
                     </h2>
                     <p className="text-xs text-text-secondary tabular-nums mt-0.5">
                       Fecha {formatIsoDateShort(invoiceSummary.closingDate)} · Vence{' '}
@@ -438,18 +446,9 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                   />
                 </div>
 
-                {/* Badges de Status e Reserva */}
+                {/* Badges de Status da Fatura */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                  {invoiceSummary.coverageStatus === 'reserved' ? (
-                    <Badge variant="info">
-                      Reservada · {formatCentsToBRL(invoiceSummary.reservedCents)}
-                    </Badge>
-                  ) : invoiceSummary.coverageStatus === 'partially_reserved' ? (
-                    <Badge variant="warning">
-                      {reservePct}% reservada · {formatCentsToBRL(invoiceSummary.reservedCents)}
-                    </Badge>
-                  ) : null}
                   {invoiceSummary.refundsCents > 0 ? (
                     <Badge variant="info">
                       Estornos -{formatCentsToBRL(invoiceSummary.refundsCents)}
@@ -457,9 +456,9 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                   ) : null}
                 </div>
 
-                {/* KPIs da Fatura (sem truncamento) */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-                  <div className="min-w-0">
+                {/* KPIs da Fatura (1 + 2 em mobile; 3 colunas em Desktop; sem truncamento) */}
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                  <div className="min-w-0 col-span-2 lg:col-span-1">
                     <span className="block text-xs text-text-secondary">
                       Restante a pagar
                     </span>
@@ -475,13 +474,35 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
                       {formatCentsToBRL(invoiceSummary.netTotalCents)}
                     </strong>
                   </div>
-                  <div className="min-w-0 col-span-2 sm:col-span-1">
+                  <div className="min-w-0">
                     <span className="block text-xs text-text-secondary">Já pago</span>
                     <strong className="money-value block text-base font-bold text-semantic-positive mt-1">
                       {formatCentsToBRL(invoiceSummary.paidTotalCents)}
                     </strong>
                   </div>
                 </div>
+
+                {/* Cobertura Parcial na Caixinha (sem sub-card, fiel a DS-COMP-004) */}
+                {invoicePartialMetrics ? (
+                  <div className="border-t border-border-hairline pt-3 grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <span className="block text-xs text-text-secondary">
+                        Reservado na caixinha
+                      </span>
+                      <strong className="money-value block text-base font-bold text-text-primary mt-0.5">
+                        {formatCentsToBRL(invoicePartialMetrics.reservedCents)}
+                      </strong>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-xs text-text-secondary">
+                        Falta reservar
+                      </span>
+                      <strong className="money-value block text-base font-bold text-semantic-warning mt-0.5">
+                        {formatCentsToBRL(invoicePartialMetrics.uncoveredCents)}
+                      </strong>
+                    </div>
+                  </div>
+                ) : null}
 
                 {/* Faixa de Ações Operacionais */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-1">

@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import type { InvoiceStatus } from '@domain/cards';
 import type { CoverageStatus } from '@domain/ledger';
 import { Badge, cn, formatCentsToBRL } from '@web/components/ui';
-import { formatIsoDateShort } from '@web/lib/format';
+import { formatIsoDateShort, getPartialReservationMetrics } from '@web/lib/format';
 
 export interface CardWalletStackItem {
   cardId: string;
@@ -15,6 +15,7 @@ export interface CardWalletStackItem {
   limitCents: number;
   invoiceStatus: InvoiceStatus;
   reservedCents?: number;
+  uncoveredCents?: number;
   coverageStatus?: CoverageStatus;
 }
 
@@ -109,6 +110,15 @@ export function CardWalletStack({
             : 0;
         const isOverLimit = card.limitCents > 0 && card.usedLimitCents >= card.limitCents;
         const originalIndex = cards.findIndex((item) => item.cardId === card.cardId);
+        const partialMetrics =
+          card.coverageStatus === 'partially_reserved'
+            ? getPartialReservationMetrics({
+                totalCents: card.currentInvoiceCents,
+                reservedCents: card.reservedCents ?? 0,
+                uncoveredCents: card.uncoveredCents,
+                coverageStatus: card.coverageStatus,
+              })
+            : null;
 
         return (
           <button
@@ -131,8 +141,13 @@ export function CardWalletStack({
           >
             <div className="flex items-start justify-between gap-3 min-w-0">
               <div className="min-w-0">
-                <span className="block text-sm font-bold text-text-primary leading-snug break-words">
-                  {card.name}
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-bold text-text-primary leading-snug break-words">
+                  <span>{card.name}</span>
+                  {isActive && card.coverageStatus === 'reserved' ? (
+                    <Badge variant="info">Reservada</Badge>
+                  ) : isActive && partialMetrics ? (
+                    <Badge variant="warning">{partialMetrics.percent}% reservada</Badge>
+                  ) : null}
                 </span>
                 <span className="block text-xs text-text-secondary tabular-nums mt-0.5">
                   Vence {formatIsoDateShort(card.dueDate)}
@@ -150,11 +165,6 @@ export function CardWalletStack({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                    {card.coverageStatus === 'reserved' ? (
-                      <Badge variant="info">Reservada</Badge>
-                    ) : card.coverageStatus === 'partially_reserved' ? (
-                      <Badge variant="warning">Reserva parcial</Badge>
-                    ) : null}
                   </div>
                   <span className="text-xs text-text-secondary tabular-nums">
                     Usado {usedRatio}%
@@ -173,6 +183,23 @@ export function CardWalletStack({
                     )}
                   />
                 </div>
+
+                {partialMetrics ? (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-text-secondary tabular-nums">
+                    <span>
+                      Reservado{' '}
+                      <strong className="money-value font-semibold text-text-primary">
+                        {formatCentsToBRL(partialMetrics.reservedCents)}
+                      </strong>
+                    </span>
+                    <span>
+                      Falta reservar{' '}
+                      <strong className="money-value font-semibold text-semantic-warning">
+                        {formatCentsToBRL(partialMetrics.uncoveredCents)}
+                      </strong>
+                    </span>
+                  </div>
+                ) : null}
 
                 <div className="flex items-center justify-between gap-2 text-xs text-text-secondary tabular-nums">
                   <span>Limite disponível</span>

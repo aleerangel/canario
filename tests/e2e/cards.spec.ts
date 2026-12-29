@@ -311,7 +311,11 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
     await reserveDialog.getByRole('button', { name: 'Confirmar reserva' }).click();
     await expect(reserveDialog).toBeHidden();
 
-    await expect(summaryCard).toContainText('40% reservada · R$ 200,00');
+    await expect(summaryCard).toContainText('40% reservada');
+    await expect(summaryCard).toContainText('Reservado na caixinha');
+    await expect(summaryCard).toContainText('R$ 200,00');
+    await expect(summaryCard).toContainText('Falta reservar');
+    await expect(summaryCard).toContainText('R$ 300,00');
     await expect(page.getByRole('button', { name: 'Ajustar reserva' })).toBeVisible();
 
     const reserveMutation = controller

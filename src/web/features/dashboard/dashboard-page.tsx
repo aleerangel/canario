@@ -61,6 +61,7 @@ import {
   formatRelativeDateGroup,
   formatYearMonthShort,
   getCurrentYearMonth,
+  getPartialReservationMetrics,
 } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
 import { useSubmissionGuard } from '@web/lib/use-submission-guard';
@@ -125,11 +126,13 @@ function getRadarCoverageBadge(item: RadarItemDto) {
     return <Badge variant="info">Reservada</Badge>;
   }
   if (item.coverageStatus === 'partially_reserved') {
-    const pct = Math.min(
-      99,
-      Math.max(1, Math.round((item.reservedCents / Math.max(1, item.amountCents)) * 100)),
-    );
-    return <Badge variant="warning">{pct}% reservada</Badge>;
+    const { percent } = getPartialReservationMetrics({
+      totalCents: item.amountCents,
+      reservedCents: item.reservedCents,
+      uncoveredCents: item.uncoveredCents,
+      coverageStatus: item.coverageStatus,
+    });
+    return <Badge variant="warning">{percent}% reservada</Badge>;
   }
   return <Badge variant="neutral">Descoberta</Badge>;
 }
@@ -264,6 +267,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         limitCents: card.limitCents,
         invoiceStatus: card.invoiceStatus,
         reservedCents: card.reservedCents,
+        uncoveredCents: card.uncoveredCents,
         coverageStatus: card.coverageStatus,
       })),
     [data],
@@ -1030,12 +1034,19 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                         : item.coverageStatus === 'reserved'
                           ? 'reserved'
                           : 'pending';
+                      const partialMetrics =
+                        item.coverageStatus === 'partially_reserved'
+                          ? getPartialReservationMetrics({
+                              totalCents: item.amountCents,
+                              reservedCents: item.reservedCents,
+                              uncoveredCents: item.uncoveredCents,
+                              coverageStatus: item.coverageStatus,
+                            })
+                          : null;
 
                       return (
                         <ListRow
                           key={item.id}
-                          icon={isInvoiceItem ? <CreditCardIcon size={17} /> : undefined}
-                          iconTone={isInvoiceItem ? (item.isOverdue ? 'danger' : 'neutral') : undefined}
                           status={status}
                           leadingSlot={
                             radarSelecting && !isInvoiceItem ? (
@@ -1053,15 +1064,48 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                             </span>
                           }
                           metadata={
-                            <>
-                              <span>
-                                {formatRelativeDateGroup(item.dueDate, data.referenceDate)}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>{item.accountName ?? (isInvoiceItem ? 'Fatura' : 'Sem conta')}</span>
-                            </>
+                            <div className="w-full">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                                  <span>
+                                    {formatRelativeDateGroup(item.dueDate, data.referenceDate)}
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    {isInvoiceItem ? (
+                                      <CreditCardIcon
+                                        size={13}
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                      />
+                                    ) : null}
+                                    <span>
+                                      {item.accountName ?? (isInvoiceItem ? 'Fatura' : 'Sem conta')}
+                                    </span>
+                                  </span>
+                                </div>
+                                <span className="money-value text-sm font-bold text-text-primary shrink-0">
+                                  {formatCentsToBRL(item.amountCents)}
+                                </span>
+                              </div>
+                              {partialMetrics ? (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-text-secondary tabular-nums">
+                                  <span>
+                                    Reservado{' '}
+                                    <span className="money-value font-semibold text-text-primary">
+                                      {formatCentsToBRL(partialMetrics.reservedCents)}
+                                    </span>
+                                  </span>
+                                  <span>
+                                    Falta{' '}
+                                    <span className="money-value font-semibold text-semantic-warning">
+                                      {formatCentsToBRL(partialMetrics.uncoveredCents)}
+                                    </span>
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
                           }
-                          value={formatCentsToBRL(item.amountCents)}
                           onClick={() => {
                             if (isInvoiceItem) {
                               onNavigate?.('/carteira/cartoes');

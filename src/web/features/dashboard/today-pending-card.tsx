@@ -25,7 +25,7 @@ import {
   type AllocationSuggestionSheetContext,
 } from '@web/features/planning/allocation-suggestion-sheet';
 import { generateIdempotencyKey, isApiClientError } from '@web/lib/api-client';
-import { formatRelativeDateGroup } from '@web/lib/format';
+import { formatRelativeDateGroup, getPartialReservationMetrics } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
 
 export interface TodayPendingCardProps {
@@ -238,11 +238,25 @@ export function TodayPendingCard({
               const verb = isIncoming ? 'Receber' : 'Pagar';
               const isSubmitting = submittingIds.has(item.id);
 
-              const exceptionBadge = item.isOverdue ? (
+              const partialMetrics =
+                item.coverageStatus === 'partially_reserved'
+                  ? getPartialReservationMetrics({
+                      totalCents: item.amountCents,
+                      reservedCents: item.reservedCents,
+                      uncoveredCents: item.uncoveredCents,
+                      coverageStatus: item.coverageStatus,
+                    })
+                  : null;
+
+              const overdueBadge = item.isOverdue ? (
                 <Badge variant="danger">Atrasada</Badge>
-              ) : item.coverageStatus === 'reserved' ? (
-                <Badge variant="info">Reservada</Badge>
               ) : null;
+              const coverageBadge =
+                item.coverageStatus === 'reserved' ? (
+                  <Badge variant="info">Reservada</Badge>
+                ) : partialMetrics ? (
+                  <Badge variant="warning">{partialMetrics.percent}% reservada</Badge>
+                ) : null;
 
               return (
                 <ListRow
@@ -254,20 +268,41 @@ export function TodayPendingCard({
                       ? 'overdue'
                       : item.coverageStatus === 'reserved'
                         ? 'reserved'
-                        : 'default'
+                        : item.coverageStatus === 'partially_reserved'
+                          ? 'pending'
+                          : 'default'
                   }
                   title={
                     <span className="inline-flex items-center flex-wrap gap-1.5">
                       <span>{item.description}</span>
-                      {exceptionBadge}
+                      {overdueBadge}
+                      {coverageBadge}
                     </span>
                   }
                   metadata={
-                    <>
-                      <span>{formatRelativeDateGroup(item.dueDate, referenceDate)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{item.accountName ?? 'Sem conta'}</span>
-                    </>
+                    <div className="w-full">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span>{formatRelativeDateGroup(item.dueDate, referenceDate)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{item.accountName ?? 'Sem conta'}</span>
+                      </div>
+                      {partialMetrics ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-text-secondary tabular-nums">
+                          <span>
+                            Reservado{' '}
+                            <span className="money-value font-semibold text-text-primary">
+                              {formatCentsToBRL(partialMetrics.reservedCents)}
+                            </span>
+                          </span>
+                          <span>
+                            Falta{' '}
+                            <span className="money-value font-semibold text-semantic-warning">
+                              {formatCentsToBRL(partialMetrics.uncoveredCents)}
+                            </span>
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
                   }
                   value={`${isIncoming ? '+ ' : ''}${formatCentsToBRL(item.amountCents)}`}
                   valueTone={isIncoming ? 'positive' : 'default'}

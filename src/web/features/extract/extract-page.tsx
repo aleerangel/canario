@@ -28,6 +28,7 @@ import {
   TextInput,
   TransferIcon,
   TrendingUpIcon,
+  cn,
   formatCentsToBRL,
   type ListRowIconTone,
   type ListRowStatus,
@@ -61,6 +62,8 @@ import {
   formatRelativeDateGroup,
   formatYearMonthShort,
   getCurrentYearMonth,
+  getPartialReservationMetrics,
+  type PartialReservationMetrics,
 } from '@web/lib/format';
 import { useToast } from '@web/lib/toast-context';
 import { useSubmissionGuard } from '@web/lib/use-submission-guard';
@@ -112,12 +115,22 @@ function getTransactionIcon(tx: TransactionDto): {
   };
 }
 
+const EXTRACT_VALUE_TONE_CLASSES: Record<ListRowValueTone, string> = {
+  default: 'text-text-primary',
+  positive: 'text-semantic-positive',
+  info: 'text-semantic-info',
+  danger: 'text-semantic-danger',
+  muted: 'text-text-secondary',
+};
+
 function getRowVisualState(
   tx: TransactionDto,
   todayIso: string,
 ): {
   status: ListRowStatus;
   badge: React.ReactNode;
+  partialBadge: React.ReactNode;
+  partialMetrics: PartialReservationMetrics | null;
   valueTone: ListRowValueTone;
 } {
   const valueTone: ListRowValueTone =
@@ -130,13 +143,32 @@ function getRowVisualState(
           : 'default';
 
   if (tx.status === 'paid') {
-    return { status: 'default', badge: null, valueTone };
+    return {
+      status: 'default',
+      badge: null,
+      partialBadge: null,
+      partialMetrics: null,
+      valueTone,
+    };
   }
+
+  const partialMetrics =
+    tx.coverageStatus === 'partially_reserved'
+      ? getPartialReservationMetrics({
+          totalCents: tx.amountCents,
+          reservedCents: tx.reservedAmountCents,
+          coverageStatus: tx.coverageStatus,
+        })
+      : null;
 
   if (isOverdue(tx.dueDate, tx.status, todayIso)) {
     return {
       status: 'overdue',
       badge: <Badge variant="danger">Atrasada</Badge>,
+      partialBadge: partialMetrics ? (
+        <Badge variant="warning">{partialMetrics.percent}% reservada</Badge>
+      ) : null,
+      partialMetrics,
       valueTone,
     };
   }
@@ -145,15 +177,18 @@ function getRowVisualState(
     return {
       status: 'reserved',
       badge: <Badge variant="info">Reservada</Badge>,
+      partialBadge: null,
+      partialMetrics: null,
       valueTone,
     };
   }
 
-  if (tx.coverageStatus === 'partially_reserved') {
-    const pct = Math.min(99, Math.max(1, Math.round((tx.reservedAmountCents / tx.amountCents) * 100)));
+  if (partialMetrics) {
     return {
-      status: 'reserved',
-      badge: <Badge variant="info">{pct}% reservada</Badge>,
+      status: 'pending',
+      badge: <Badge variant="warning">{partialMetrics.percent}% reservada</Badge>,
+      partialBadge: null,
+      partialMetrics,
       valueTone,
     };
   }
@@ -161,6 +196,8 @@ function getRowVisualState(
   return {
     status: 'pending',
     badge: <Badge variant="warning">Pendente</Badge>,
+    partialBadge: null,
+    partialMetrics: null,
     valueTone,
   };
 }
@@ -845,7 +882,8 @@ export function ExtractPage() {
 
                     {group.items.map((tx) => {
                       const { icon, tone } = getTransactionIcon(tx);
-                      const { status, badge, valueTone } = getRowVisualState(tx, todayIso);
+                      const { status, badge, partialBadge, partialMetrics, valueTone } =
+                        getRowVisualState(tx, todayIso);
                       const accountName = tx.accountId
                         ? (accountNames.get(tx.accountId) ?? 'Conta')
                         : tx.creditCardId
@@ -878,33 +916,60 @@ export function ExtractPage() {
                           iconTone={tone}
                           status={status}
                           title={
-                            <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
                               <span>{tx.description}</span>
                               {installmentTag ? (
                                 <Badge variant="neutral">{installmentTag}</Badge>
                               ) : null}
+                              {badge}
+                              {partialBadge}
                             </span>
                           }
                           metadata={
-                            <>
-                              <span>{accountName}</span>
-                              {categoryName ? (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{categoryName}</span>
-                                </>
+                            <div className="w-full">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                                  <span>{accountName}</span>
+                                  {categoryName ? (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span>{categoryName}</span>
+                                    </>
+                                  ) : null}
+                                  {commercialEnabled && tx.scope === 'business' ? (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span>Comercial</span>
+                                    </>
+                                  ) : null}
+                                </div>
+                                <span
+                                  className={cn(
+                                    'money-value text-sm font-bold shrink-0',
+                                    EXTRACT_VALUE_TONE_CLASSES[valueTone],
+                                  )}
+                                >
+                                  {formattedAmount}
+                                </span>
+                              </div>
+                              {partialMetrics ? (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-text-secondary tabular-nums">
+                                  <span>
+                                    Reservado{' '}
+                                    <span className="money-value font-semibold text-text-primary">
+                                      {formatCentsToBRL(partialMetrics.reservedCents)}
+                                    </span>
+                                  </span>
+                                  <span>
+                                    Falta{' '}
+                                    <span className="money-value font-semibold text-semantic-warning">
+                                      {formatCentsToBRL(partialMetrics.uncoveredCents)}
+                                    </span>
+                                  </span>
+                                </div>
                               ) : null}
-                              {commercialEnabled && tx.scope === 'business' ? (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>Comercial</span>
-                                </>
-                              ) : null}
-                            </>
+                            </div>
                           }
-                          value={formattedAmount}
-                          valueTone={valueTone}
-                          badge={badge}
                           leadingSlot={
                             canSelect ? (
                               <Checkbox
