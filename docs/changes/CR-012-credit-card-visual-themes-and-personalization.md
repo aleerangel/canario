@@ -1,7 +1,7 @@
 ---
 doc_id: CR-012
 title: Repaginação Visual da Wallet de Cartões com Temas Dark-First, Detecção Automática e Personalização Manual
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -181,16 +181,32 @@ Criar duas funções puras e determinísticas compartilhadas entre backend e fro
 
 ## 6. Critérios Objetivos de Aceitação
 
-- [ ] **Specs normativas atualizadas antes do código:** `DS-001`, `DS-002` (`DS-COMP-006`, `DS-A11Y-001`, `DS-GOV-001`), `DB-001`, `CTR-001` e `UX-002` atualizados, validados com `python3 scripts/validate-docs.py --strict-approved` e consistentes entre si.
-- [ ] **Persistência e retrocompatibilidade:** migration Drizzle `0007_*.sql` adiciona `credit_cards.visual_theme` (`TEXT NULL` com `CHECK` dos 10 temas); cartões já existentes (`visual_theme = NULL`) recebem automaticamente `resolvedVisualTheme` coerente com o nome (ou `obsidian` no fallback) em `GET /api/v1/cards` e `GET /api/v1/dashboard`.
-- [ ] **Detecção automática determinística:** testes unitários em `tests/unit/domain/cards.test.ts` cobrem normalização de acentos/caixa, fronteira de palavras (sem falsos positivos como `"Anual"`, `"Internacional"`, `"Hobby"`), prioridade de marcas compostas (`"Itaú Personnalité"` → `navy`, `"Nubank Ultravioleta"` → `purple`, `"Banco Inter"` → `orange`, `"Banco do Brasil"` → `gold`, `"Bradesco"` → `red`, `"Mercado Pago"` e `"Caixa"` → `blue`, `"PicPay"` → `green`, `"Neon"` → `teal`, `"C6 Carbon"` → `obsidian`, `"Credicard"` → `graphite`) e fallback `obsidian`.
-- [ ] **Override manual e retorno ao automático:** testes de integração Postgres (`tests/integration/mod004-credit-cards.test.ts` e `mod006-dashboard.test.ts`) comprovam criação com tema automático (`null`), criação com override manual, `PATCH` alterando exclusivamente `visualTheme` (inclusive resetando para `null` = automático), rejeição `422` para tema inválido e paridade exata de `resolvedVisualTheme` entre `/api/v1/cards` e `/api/v1/dashboard`.
-- [ ] **Governança de tokens e WCAG 2.1 AA:** 100% das cores/gradientes de temas residem em `src/web/styles/tokens.css` (zero hex avulso em TSX; `tokens-contract.test.ts` verde) e todos os 10 temas passam contraste `≥ 4.5:1` sem violações `axe-core` (incluindo badges e limite disponível negativo).
-- [ ] **UX responsiva Mobile (`390×844`) e Desktop (`1920×1080`):** testes de componente e E2E Playwright validam pré-visualização ao vivo ao digitar o nome do cartão, troca manual de cor em `CardFormSheet`, renderização coerente na Wallet de `/painel` e `/carteira/cartoes`, alvos de toque `≥ 44px`, zero overflow horizontal e zero truncamento de valores monetários.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes:** `typecheck`, `lint`, `test` (unitários, componentes, integração Postgres) e `e2e` Playwright sem regressões.
+- [x] **Specs normativas atualizadas antes do código:** `DS-001`, `DS-002` (`DS-COMP-006`, `DS-A11Y-001`, `DS-GOV-001`), `DB-001`, `CTR-001` e `UX-002` atualizados, validados com `python3 scripts/validate-docs.py --strict-approved` e consistentes entre si.
+- [x] **Persistência e retrocompatibilidade:** migration Drizzle `0007_*.sql` adiciona `credit_cards.visual_theme` (`TEXT NULL` com `CHECK` dos 10 temas); cartões já existentes (`visual_theme = NULL`) recebem automaticamente `resolvedVisualTheme` coerente com o nome (ou `obsidian` no fallback) em `GET /api/v1/cards` e `GET /api/v1/dashboard`.
+- [x] **Detecção automática determinística:** testes unitários em `tests/unit/domain/cards.test.ts` cobrem normalização de acentos/caixa, fronteira de palavras (sem falsos positivos como `"Anual"`, `"Internacional"`, `"Hobby"`), prioridade de marcas compostas (`"Itaú Personnalité"` → `navy`, `"Nubank Ultravioleta"` → `purple`, `"Banco Inter"` → `orange`, `"Banco do Brasil"` → `gold`, `"Bradesco"` → `red`, `"Mercado Pago"` e `"Caixa"` → `blue`, `"PicPay"` → `green`, `"Neon"` → `teal`, `"C6 Carbon"` → `obsidian`, `"Credicard"` → `graphite`) e fallback `obsidian`.
+- [x] **Override manual e retorno ao automático:** testes de integração Postgres (`tests/integration/mod004-credit-cards.test.ts` e `mod006-dashboard.test.ts`) comprovam criação com tema automático (`null`), criação com override manual, `PATCH` alterando exclusivamente `visualTheme` (inclusive resetando para `null` = automático), rejeição `422` para tema inválido e paridade exata de `resolvedVisualTheme` entre `/api/v1/cards` e `/api/v1/dashboard`.
+- [x] **Governança de tokens e WCAG 2.1 AA:** 100% das cores/gradientes de temas residem em `src/web/styles/tokens.css` (zero hex avulso em TSX; `tokens-contract.test.ts` verde) e todos os 10 temas passam contraste `≥ 4.5:1` sem violações `axe-core` (incluindo badges e limite disponível negativo).
+- [x] **UX responsiva Mobile (`390×844`) e Desktop (`1920×1080`):** testes de componente e E2E Playwright validam pré-visualização ao vivo ao digitar o nome do cartão, troca manual de cor em `CardFormSheet`, renderização coerente na Wallet de `/painel` e `/carteira/cartoes`, alvos de toque `≥ 44px`, zero overflow horizontal e zero truncamento de valores monetários.
+- [x] **4 portões do CI (`GOV-CI-001`) verdes:** `typecheck`, `lint`, `test` (unitários, componentes, integração Postgres) e `e2e` Playwright sem regressões.
 
 ---
 
 ## 7. Verificação e Fechamento
 
-*(Preenchido após aprovação humana, atualização das specs, execução pela Onda 3 e parecer independente do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `feat/cr-012-credit-card-visual-themes`
+- **Commits auditados (sequência canônica Onda 3):**
+  1. `b57313f` — `docs(CR-012): atualizar especificações normativas para temas visuais de cartões` (revisado e aprovado por `AGT-GOV-001` / `doc-guardian`)
+  2. `fd8d52d` — `feat(design-system): adicionar tokens e seletores dos 10 temas dark-first de cartões (CR-012)` (`AGT-UI-001`)
+  3. `cf5596d` — `feat(cartoes): adiciona temas visuais, inferencia automatica e persistencia no backend (CR-012)` (`AGT-BE-001`)
+  4. `e8b6a6c` — `feat(web): aplica temas visuais na Wallet de cartões e seletor de aparência no CardFormSheet (CR-012)` (`AGT-FE-001`)
+  5. `e1ac77a` — `test(e2e): audita temas visuais de cartões, contraste WCAG 2.1 AA e personalização manual (CR-012)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved`: **PASS** (29 documentos canônicos e 57 arquivos Markdown validados)
+  - `npm run typecheck`: **PASS** (0 erros)
+  - `npm run lint`: **PASS** (0 erros/warnings)
+  - `npm run test:unit`: **PASS** (19/19 arquivos, 90/90 testes)
+  - `npm run test:components`: **PASS** (24/24 arquivos, 128/128 testes, incluindo `tokens-contract.test.ts` e `cards-page.test.tsx`)
+  - `npm run test:integration`: **PASS** (11/11 arquivos, 51/51 testes contra PostgreSQL 16 com migration `0007_rapid_guardian.sql`)
+  - `npm run build`: **PASS** (SSR Worker + Client bundle)
+  - `npm run test:e2e`: **PASS** (155 passed, 1 skipped pré-existente, 0 failed em `iphone-390` `390×844` e `desktop-1920` `1920×1080`, incluindo `cr012-credit-card-visual-themes.spec.ts` com `axe-core` WCAG 2.1 AA nos 10 temas)
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos funcionais, visuais ou de acessibilidade).
