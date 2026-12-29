@@ -92,6 +92,16 @@ export interface MonthlyLedgerItem {
   amountCents: number;
   dueDate: string;
   paidDate: string | null;
+  creditCardId?: string | null;
+}
+
+export interface CalculateMonthlySummaryOptions {
+  /**
+   * Quando true (padrao — regime de caixa estrito BR-002/BR-008), ignora itens individuais
+   * de cartao de credito (creditCardId preenchido) para evitar dupla contagem com o
+   * pagamento da fatura. Defina false apenas em visoes itemizadas (ex.: filtro por cartao/categoria).
+   */
+  excludeCreditCardItems?: boolean;
 }
 
 export interface MonthlySummaryResult {
@@ -113,7 +123,10 @@ export interface MonthlySummaryResult {
 export function calculateMonthlySummary(
   items: readonly MonthlyLedgerItem[],
   targetMonth: string,
+  options: CalculateMonthlySummaryOptions = {},
 ): MonthlySummaryResult {
+  const excludeCreditCardItems = options.excludeCreditCardItems ?? true;
+
   let consolidatedIncome = 0;
   let consolidatedGrossExpense = 0;
   let consolidatedRefund = 0;
@@ -124,6 +137,10 @@ export function calculateMonthlySummary(
 
   for (const item of items) {
     if (isNeutralMovementKind(item.kind) || item.kind === 'yield') {
+      continue;
+    }
+
+    if (excludeCreditCardItems && item.creditCardId != null) {
       continue;
     }
 

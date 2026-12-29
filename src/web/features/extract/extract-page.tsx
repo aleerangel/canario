@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import type { TransactionDto } from '@domain/contracts/transactions';
+import { useMemo, useRef, useState } from 'react';
+import type { TransactionDto, TransactionsSummaryDto } from '@domain/contracts/transactions';
 import { addMonthsToYearMonth, getTodayInSaoPaulo, isOverdue } from '@domain/date';
 import { calculateMonthlySummary } from '@domain/ledger';
 import {
@@ -56,7 +56,7 @@ import {
   useAccountsQuery,
   useCategoriesQuery,
 } from '@web/features/wallet/use-wallet';
-import { isApiClientError } from '@web/lib/api-client';
+import { fetchTransactions, isApiClientError } from '@web/lib/api-client';
 import {
   formatRelativeDateGroup,
   formatYearMonthShort,
@@ -185,6 +185,7 @@ export function ExtractPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [batchError, setBatchError] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const exportingPdfRef = useRef(false);
 
   const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [txSheetKind, setTxSheetKind] = useState<TransactionFormKind>('expense');
@@ -199,15 +200,27 @@ export function ExtractPage() {
     ? 'pending'
     : filters.status;
 
-  const transactionsQuery = useTransactionsInfiniteQuery({
-    month,
-    scope: filters.scope,
-    status: effectiveStatusFilter,
-    accountId: filters.accountId !== ALL_VALUE ? filters.accountId : undefined,
-    categoryId: filters.categoryId !== ALL_VALUE ? filters.categoryId : undefined,
-    q: searchQuery.trim() || undefined,
-    limit: 50,
-  });
+  const activeQueryFilters = useMemo(
+    () => ({
+      month,
+      scope: filters.scope,
+      status: effectiveStatusFilter,
+      accountId: filters.accountId !== ALL_VALUE ? filters.accountId : undefined,
+      categoryId: filters.categoryId !== ALL_VALUE ? filters.categoryId : undefined,
+      q: searchQuery.trim() || undefined,
+      limit: 50,
+    }),
+    [
+      month,
+      filters.scope,
+      effectiveStatusFilter,
+      filters.accountId,
+      filters.categoryId,
+      searchQuery,
+    ],
+  );
+
+  const transactionsQuery = useTransactionsInfiniteQuery(activeQueryFilters);
 
   const accountsQuery = useAccountsQuery();
   const cardsQuery = useCardsQuery();
@@ -262,10 +275,34 @@ export function ExtractPage() {
     return pages.flatMap((page) => page.transactions);
   }, [transactionsQuery.data]);
 
-  const summary = useMemo(
-    () => calculateMonthlySummary(allTransactions, month),
-    [allTransactions, month],
+  const serverSummary = transactionsQuery.data?.pages[0]?.summary;
+  const totalCount =
+    transactionsQuery.data?.pages[0]?.totalCount ?? allTransactions.length;
+
+  const isItemizedFilter = Boolean(
+    activeQueryFilters.categoryId || activeQueryFilters.q,
   );
+
+  const summary = useMemo<TransactionsSummaryDto>(() => {
+    if (serverSummary) {
+      return serverSummary;
+    }
+    const fallback = calculateMonthlySummary(allTransactions, month, {
+      excludeCreditCardItems: !isItemizedFilter,
+    });
+    return {
+      consolidated: {
+        incomeCents: fallback.consolidated.incomeCents,
+        expenseCents: fallback.consolidated.expenseCents,
+        balanceCents: fallback.consolidated.balanceCents,
+      },
+      planned: {
+        incomeCents: fallback.planned.incomeCents,
+        expenseCents: fallback.planned.expenseCents,
+        balanceCents: fallback.planned.balanceCents,
+      },
+    };
+  }, [serverSummary, allTransactions, month, isItemizedFilter]);
 
   const groupedByDate = useMemo(() => {
     const todayIso = getTodayInSaoPaulo();
@@ -448,7 +485,7 @@ export function ExtractPage() {
   }
 
   async function handleExportPdf() {
-    if (exportingPdf) {
+    if (exportingPdfRef.current || exportingPdf) {
       return;
     }
 
@@ -460,8 +497,54 @@ export function ExtractPage() {
       return;
     }
 
+    exportingPdfRef.current = true;
     setExportingPdf(true);
     try {
+      let exportTransactions = allTransactions;
+      let exportSummary = serverSummary;
+
+      if (transactionsQuery.hasNextPage) {
+        const loadedPages = transactionsQuery.data?.pages ?? [];
+        const seenIds = new Set<string>();
+        const collected: TransactionDto[] = [];
+
+        for (const tx of allTransactions) {
+          if (!seenIds.has(tx.id)) {
+            seenIds.add(tx.id);
+            collected.push(tx);
+          }
+        }
+
+        let nextCursor = loadedPages[loadedPages.length - 1]?.nextCursor ?? null;
+        const visitedCursors = new Set<string>();
+
+        while (nextCursor && !visitedCursors.has(nextCursor)) {
+          visitedCursors.add(nextCursor);
+          const page = await fetchTransactions({
+            ...activeQueryFilters,
+            cursor: nextCursor,
+          });
+          if (!exportSummary && page.summary) {
+            exportSummary = page.summary;
+          }
+          for (const tx of page.transactions) {
+            if (!seenIds.has(tx.id)) {
+              seenIds.add(tx.id);
+              collected.push(tx);
+            }
+          }
+          nextCursor = page.nextCursor;
+        }
+
+        exportTransactions = collected;
+      }
+
+      const resolvedSummary =
+        exportSummary ??
+        calculateMonthlySummary(exportTransactions, month, {
+          excludeCreditCardItems: !isItemizedFilter,
+        });
+
       const { generateExtractPdf } = await import('./export-extract-pdf');
       const filterSummary = [
         ...activeFilterChips.map((chip) => chip.label),
@@ -470,13 +553,13 @@ export function ExtractPage() {
 
       generateExtractPdf({
         month,
-        transactions: allTransactions,
+        transactions: exportTransactions,
         accountNames,
         categoryNames,
         summary: {
-          incomeCents: summary.consolidated.incomeCents,
-          expenseCents: summary.consolidated.expenseCents,
-          balanceCents: summary.consolidated.balanceCents,
+          incomeCents: resolvedSummary.consolidated.incomeCents,
+          expenseCents: resolvedSummary.consolidated.expenseCents,
+          balanceCents: resolvedSummary.consolidated.balanceCents,
         },
         activeFiltersSummary: filterSummary,
       });
@@ -491,6 +574,7 @@ export function ExtractPage() {
         variant: 'danger',
       });
     } finally {
+      exportingPdfRef.current = false;
       setExportingPdf(false);
     }
   }
@@ -691,9 +775,11 @@ export function ExtractPage() {
           <Card aria-label="Lista de lançamentos">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border-hairline">
               <span className="text-xs font-semibold text-text-secondary tabular-nums">
-                {allTransactions.length === 1
-                  ? '1 lançamento'
-                  : `${allTransactions.length} lançamentos`}
+                {transactionsQuery.hasNextPage && totalCount > allTransactions.length
+                  ? `Exibindo ${allTransactions.length} de ${totalCount} lançamentos`
+                  : totalCount === 1
+                    ? '1 lançamento'
+                    : `${totalCount} lançamentos`}
               </span>
 
               <div className="flex items-center gap-2">

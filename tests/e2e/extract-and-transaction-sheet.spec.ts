@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { TransactionDto } from '../../src/domain/contracts/transactions';
 import {
   assertMinFontSize12px,
   assertNoCriticalOrSeriousA11yViolations,
@@ -161,6 +162,132 @@ test.describe('Extrato Unificado (/extrato — MOD-002, UX-SCR-002)', () => {
     expect(settleReq?.body?.transactionIds).toEqual(
       expect.arrayContaining([SLICE1_IDS.txOverdueRent, SLICE1_IDS.txReservedInternet]),
     );
+  });
+
+  test('exibe resumo oficial completo e contador "Exibindo 50 de N lançamentos" com > 50 lançamentos antes de Carregar mais, exporta PDF paginado e passa axe-core (CR-007)', async ({
+    page,
+  }, testInfo) => {
+    const controller = await mockSlice1Api(page, {
+      pageSize: 50,
+      extraTransactions: (currentMonth) => {
+        const items: TransactionDto[] = [];
+        // 49 despesas na página 1 (dias 10..27) para forçar paginação > 50
+        for (let idx = 1; idx <= 49; idx++) {
+          const day = String(10 + (idx % 18)).padStart(2, '0');
+          const padded = String(idx).padStart(4, '0');
+          items.push({
+            id: `99999999-9999-4999-8999-00000000${padded}`,
+            kind: 'expense',
+            direction: 'out',
+            scope: 'personal',
+            status: 'paid',
+            amountCents: 1_500,
+            description: `Compra Recorrente #${idx}`,
+            notes: null,
+            dueDate: `${currentMonth}-${day}`,
+            paidDate: `${currentMonth}-${day}`,
+            paidAt: `${currentMonth}-${day}T12:00:00.000Z`,
+            effectiveDate: `${currentMonth}-${day}`,
+            accountId: SLICE1_IDS.operationalAccount,
+            categoryId: SLICE1_IDS.catFood,
+            transferGroupId: null,
+            installmentGroupId: null,
+            installmentNumber: null,
+            installmentTotal: null,
+            reservedAmountCents: 0,
+            coverageStatus: 'unreserved',
+            version: 1,
+            createdAt: `${currentMonth}-${day}T12:00:00.000Z`,
+            updatedAt: `${currentMonth}-${day}T12:00:00.000Z`,
+          });
+        }
+        // 1 entrada antiga no dia 01 que cai na página 2 (> 50 itens)
+        items.push({
+          id: '00000000-0000-4000-8000-000000000001',
+          kind: 'income',
+          direction: 'in',
+          scope: 'business',
+          status: 'paid',
+          amountCents: 189_263,
+          description: 'Honorários Página 2',
+          notes: null,
+          dueDate: `${currentMonth}-01`,
+          paidDate: `${currentMonth}-01`,
+          paidAt: `${currentMonth}-01T08:00:00.000Z`,
+          effectiveDate: `${currentMonth}-01`,
+          accountId: SLICE1_IDS.operationalAccount,
+          categoryId: SLICE1_IDS.catSalary,
+          transferGroupId: null,
+          installmentGroupId: null,
+          installmentNumber: null,
+          installmentTotal: null,
+          reservedAmountCents: 0,
+          coverageStatus: 'unreserved',
+          version: 1,
+          createdAt: `${currentMonth}-01T08:00:00.000Z`,
+          updatedAt: `${currentMonth}-01T08:00:00.000Z`,
+        });
+        return items;
+      },
+      summaryOverride: {
+        consolidated: {
+          incomeCents: 458_596,
+          expenseCents: 217_406,
+          balanceCents: 241_190,
+        },
+        planned: {
+          incomeCents: 458_596,
+          expenseCents: 265_000,
+          balanceCents: 193_596,
+        },
+      },
+    });
+
+    await page.goto('/extrato');
+    await expect(page.getByRole('heading', { level: 1, name: 'Extrato' })).toBeVisible();
+
+    // 1. Antes de "Carregar mais": contador "Exibindo 50 de 56 lançamentos" e resumo oficial completo
+    await expect(page.getByText('Exibindo 50 de 56 lançamentos', { exact: true })).toBeVisible();
+
+    const summaryCard = page.getByLabel('Resumo do extrato filtrado');
+    await expect(summaryCard).toBeVisible();
+    await expect(summaryCard).toContainText('4.585,96');
+    await expect(summaryCard).toContainText('2.174,06');
+    await expect(summaryCard).toContainText('2.411,90');
+    await expect(summaryCard).toContainText('2.650,00');
+
+    const loadMoreBtn = page.getByRole('button', { name: 'Carregar mais' });
+    await expect(loadMoreBtn).toBeVisible();
+    await expect(page.getByText('Honorários Página 2', { exact: true })).toBeHidden();
+
+    // Invariantes visuais e acessibilidade WCAG 2.1 AA em 390x844 e 1920x1080
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertNoInternalSpecCodes(page);
+    await assertNoCriticalOrSeriousA11yViolations(
+      page,
+      `/extrato CR-007 >50 (${testInfo.project.name})`,
+    );
+
+    // 2. Exportação PDF enquanto hasNextPage=true deve paginar via cursor para coletar 100% do recorte
+    const requestsBeforePdf = controller.getTransactionsRequests().length;
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar extrato em PDF' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^canario-extrato-\d{4}-\d{2}\.pdf$/);
+
+    const pdfRequests = controller.getTransactionsRequests().slice(requestsBeforePdf);
+    expect(pdfRequests.some((search) => search.includes('cursor='))).toBe(true);
+
+    // 3. Ao clicar em "Carregar mais", exibe página 2, atualiza contador para "56 lançamentos" e mantém resumo idêntico
+    await loadMoreBtn.click();
+    await expect(page.getByText('Honorários Página 2', { exact: true })).toBeVisible();
+    await expect(loadMoreBtn).toBeHidden();
+    await expect(page.getByText('56 lançamentos', { exact: true })).toBeVisible();
+    await expect(summaryCard).toContainText('4.585,96');
+    await expect(summaryCard).toContainText('2.174,06');
+    await expect(summaryCard).toContainText('2.411,90');
   });
 });
 

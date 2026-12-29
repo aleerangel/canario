@@ -10,6 +10,7 @@ import {
   type ListTransactionsQuery,
   type SettleTransactionInput,
   type TransactionDto,
+  type TransactionsSummaryDto,
   type UpdateTransactionInput,
 } from '../../../domain/contracts/transactions';
 import type { AllocationSuggestionDto } from '../../../domain/contracts/planning';
@@ -60,6 +61,74 @@ import {
 export interface ListTransactionsResponse {
   transactions: TransactionDto[];
   nextCursor: string | null;
+  totalCount: number;
+  summary: TransactionsSummaryDto;
+}
+
+function extractRawRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
+  if (result && typeof result === 'object' && 'rows' in result && Array.isArray(result.rows)) {
+    return result.rows as T[];
+  }
+  return [];
+}
+
+async function getMonthOpenInvoicesRemainingCents(
+  db: Database,
+  userId: string,
+  monthStartDate: string,
+  monthEndDate: string,
+): Promise<number> {
+  const rawResult = await db.execute(sql`
+    WITH invoice_items_agg AS (
+      SELECT
+        t.invoice_id,
+        COALESCE(
+          SUM(
+            CASE
+              WHEN t.kind = 'expense' THEN t.amount_cents
+              WHEN t.kind = 'refund' THEN -t.amount_cents
+              ELSE 0
+            END
+          ),
+          0
+        )::bigint AS net_cents
+      FROM transactions t
+      WHERE t.user_id = ${userId}::uuid
+        AND t.invoice_id IS NOT NULL
+        AND t.kind IN ('expense', 'refund')
+      GROUP BY t.invoice_id
+    ),
+    invoice_payments_agg AS (
+      SELECT
+        ip.invoice_id,
+        COALESCE(SUM(ip.amount_cents), 0)::bigint AS paid_cents
+      FROM invoice_payments ip
+      WHERE ip.user_id = ${userId}::uuid
+      GROUP BY ip.invoice_id
+    )
+    SELECT
+      COALESCE(
+        SUM(
+          GREATEST(0, GREATEST(0, COALESCE(it.net_cents, 0)) - COALESCE(pm.paid_cents, 0))
+        ),
+        0
+      )::bigint AS open_invoices_remaining_cents
+    FROM credit_card_invoices i
+    INNER JOIN credit_cards cc
+      ON cc.id = i.credit_card_id
+     AND cc.user_id = ${userId}::uuid
+    LEFT JOIN invoice_items_agg it ON it.invoice_id = i.id
+    LEFT JOIN invoice_payments_agg pm ON pm.invoice_id = i.id
+    WHERE i.user_id = ${userId}::uuid
+      AND i.due_date >= ${monthStartDate}::date
+      AND i.due_date <= ${monthEndDate}::date
+  `);
+
+  const row = extractRawRows<{ open_invoices_remaining_cents: number | string }>(rawResult)[0];
+  return Number(row?.open_invoices_remaining_cents ?? 0);
 }
 
 export interface SettleTransactionResponse {
@@ -81,74 +150,113 @@ export async function listTransactions(
   query: ListTransactionsQuery,
 ): Promise<ListTransactionsResponse> {
   const effectiveDateExpr = sql<string>`COALESCE(${transactions.paidDate}, ${transactions.dueDate})`;
-  const conditions = [eq(transactions.userId, userId)];
+  const filterConditions = [eq(transactions.userId, userId)];
+  const monthBounds = query.month ? getMonthBounds(query.month) : null;
 
-  if (query.month) {
-    const { startDate, endDate } = getMonthBounds(query.month);
-    conditions.push(
+  if (monthBounds) {
+    filterConditions.push(
       or(
         and(
           eq(transactions.status, 'paid'),
-          gte(transactions.paidDate, startDate),
-          lte(transactions.paidDate, endDate),
+          gte(transactions.paidDate, monthBounds.startDate),
+          lte(transactions.paidDate, monthBounds.endDate),
         ),
         and(
           eq(transactions.status, 'pending'),
-          gte(transactions.dueDate, startDate),
-          lte(transactions.dueDate, endDate),
+          gte(transactions.dueDate, monthBounds.startDate),
+          lte(transactions.dueDate, monthBounds.endDate),
         ),
       )!,
     );
   }
 
   if (query.scope !== 'all') {
-    conditions.push(eq(transactions.scope, query.scope));
+    filterConditions.push(eq(transactions.scope, query.scope));
   }
 
   if (query.status !== 'all') {
-    conditions.push(eq(transactions.status, query.status));
+    filterConditions.push(eq(transactions.status, query.status));
   }
 
   if (query.kind) {
-    conditions.push(eq(transactions.kind, query.kind));
+    filterConditions.push(eq(transactions.kind, query.kind));
   }
 
   if (query.accountId) {
-    conditions.push(eq(transactions.accountId, query.accountId));
+    filterConditions.push(eq(transactions.accountId, query.accountId));
   }
 
   if (query.creditCardId) {
-    conditions.push(eq(transactions.creditCardId, query.creditCardId));
+    filterConditions.push(eq(transactions.creditCardId, query.creditCardId));
   }
 
   if (query.invoiceId) {
-    conditions.push(eq(transactions.invoiceId, query.invoiceId));
+    filterConditions.push(eq(transactions.invoiceId, query.invoiceId));
   }
 
   if (query.categoryId) {
-    conditions.push(eq(transactions.categoryId, query.categoryId));
+    filterConditions.push(eq(transactions.categoryId, query.categoryId));
   }
 
   if (query.q && query.q.length > 0) {
     const pattern = `%${query.q}%`;
-    conditions.push(
+    filterConditions.push(
       or(ilike(transactions.description, pattern), ilike(transactions.notes, pattern))!,
     );
   }
 
+  const pageConditions = [...filterConditions];
   if (query.cursor) {
     const decoded = decodeTransactionCursor(query.cursor);
-    conditions.push(
+    pageConditions.push(
       sql`(${effectiveDateExpr}, ${transactions.id}) < (${decoded.effectiveDate}::date, ${decoded.id}::uuid)`,
     );
   }
 
-  const rows = await db
-    .select()
-    .from(transactions)
-    .where(and(...conditions))
-    .orderBy(desc(effectiveDateExpr), desc(transactions.id))
-    .limit(query.limit + 1);
+  const isItemizedMode = Boolean(
+    query.creditCardId || query.invoiceId || query.categoryId || (query.q && query.q.length > 0),
+  );
+  const shouldIncludeOpenInvoices =
+    !isItemizedMode &&
+    monthBounds !== null &&
+    query.status !== 'paid' &&
+    !query.accountId &&
+    query.scope !== 'business' &&
+    (!query.kind || query.kind === 'expense');
+
+  const notInvoicePaymentSql = sql`NOT EXISTS (SELECT 1 FROM invoice_payments ip WHERE ip.transaction_id = ${transactions.id} AND ip.user_id = ${userId}::uuid)`;
+
+  const summarySelect = isItemizedMode
+    ? {
+        totalCount: sql<string>`COUNT(*)`,
+        consolidatedIncomeCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'paid' AND ${transactions.kind} = 'income' AND ${notInvoicePaymentSql} THEN ${transactions.amountCents} ELSE 0 END), 0)`,
+        consolidatedExpenseCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'paid' AND ${transactions.kind} = 'expense' AND ${notInvoicePaymentSql} THEN ${transactions.amountCents} WHEN ${transactions.status} = 'paid' AND ${transactions.kind} = 'refund' AND ${notInvoicePaymentSql} THEN -${transactions.amountCents} ELSE 0 END), 0)`,
+        pendingIncomeCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'pending' AND ${transactions.kind} = 'income' THEN ${transactions.amountCents} ELSE 0 END), 0)`,
+        pendingExpenseCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'pending' AND ${transactions.kind} = 'expense' THEN ${transactions.amountCents} WHEN ${transactions.status} = 'pending' AND ${transactions.kind} = 'refund' THEN -${transactions.amountCents} ELSE 0 END), 0)`,
+      }
+    : {
+        totalCount: sql<string>`COUNT(*)`,
+        consolidatedIncomeCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'paid' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'income' THEN ${transactions.amountCents} ELSE 0 END), 0)`,
+        consolidatedExpenseCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'paid' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'expense' THEN ${transactions.amountCents} WHEN ${transactions.status} = 'paid' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'refund' THEN -${transactions.amountCents} ELSE 0 END), 0)`,
+        pendingIncomeCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'pending' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'income' THEN ${transactions.amountCents} ELSE 0 END), 0)`,
+        pendingExpenseCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.status} = 'pending' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'expense' THEN ${transactions.amountCents} WHEN ${transactions.status} = 'pending' AND ${transactions.creditCardId} IS NULL AND ${transactions.kind} = 'refund' THEN -${transactions.amountCents} ELSE 0 END), 0)`,
+      };
+
+  const [rows, aggRows, monthOpenInvoicesExpenseCents] = await Promise.all([
+    db
+      .select()
+      .from(transactions)
+      .where(and(...pageConditions))
+      .orderBy(desc(effectiveDateExpr), desc(transactions.id))
+      .limit(query.limit + 1),
+    db
+      .select(summarySelect)
+      .from(transactions)
+      .where(and(...filterConditions)),
+    shouldIncludeOpenInvoices && monthBounds
+      ? getMonthOpenInvoicesRemainingCents(db, userId, monthBounds.startDate, monthBounds.endDate)
+      : Promise.resolve(0),
+  ]);
 
   const hasMore = rows.length > query.limit;
   const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
@@ -187,9 +295,33 @@ export async function listTransactions(
         })
       : null;
 
+  const agg = aggRows[0];
+  const totalCount = Number(agg?.totalCount ?? 0);
+  const consolidatedIncomeCents = Number(agg?.consolidatedIncomeCents ?? 0);
+  const consolidatedExpenseCents = Number(agg?.consolidatedExpenseCents ?? 0);
+  const consolidatedBalanceCents = consolidatedIncomeCents - consolidatedExpenseCents;
+
+  const plannedIncomeCents = consolidatedIncomeCents + Number(agg?.pendingIncomeCents ?? 0);
+  const plannedExpenseCents =
+    consolidatedExpenseCents + Number(agg?.pendingExpenseCents ?? 0) + monthOpenInvoicesExpenseCents;
+  const plannedBalanceCents = plannedIncomeCents - plannedExpenseCents;
+
   return {
     transactions: items,
     nextCursor,
+    totalCount,
+    summary: {
+      consolidated: {
+        incomeCents: consolidatedIncomeCents,
+        expenseCents: consolidatedExpenseCents,
+        balanceCents: consolidatedBalanceCents,
+      },
+      planned: {
+        incomeCents: plannedIncomeCents,
+        expenseCents: plannedExpenseCents,
+        balanceCents: plannedBalanceCents,
+      },
+    },
   };
 }
 
