@@ -1,7 +1,7 @@
 ---
 doc_id: CR-013
 title: Exibição do Valor da Parcela em 2 Colunas no Seletor de Parcelamento do Cartão de Crédito
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -117,12 +117,12 @@ Inspeção estritamente somente-leitura realizada nos arquivos reais do reposit�
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Estado zerado (`R$ 0,00`):** ao abrir `TransactionSheet` em modo despesa no cartão com `amountCents === 0`, o seletor `Parcelas` exibe apenas a coluna de rótulos (`À vista (1x)`, `2x`, `3x`, `4x`, …, `24x`), sem coluna de valor `R$ 0,00`.
-- [ ] **Exibição em 2 colunas com valor preenchido (`BR-008`):** com valor `R$ 100,00` (`10_000` centavos), o seletor `Parcelas` exibe em 2 colunas alinhadas `À vista (1x)` \| `R$ 100,00`, `2x` \| `R$ 50,00`, `3x` \| `R$ 33,33`, `4x` \| `R$ 25,00`, `5x` \| `R$ 20,00`, `10x` \| `R$ 10,00`, etc., sem poluir as linhas com `(1ª R$ X,XX)`, e exibe o mesmo par em 2 colunas no Trigger fechado.
-- [ ] **Transparência da 1ª parcela (`BR-008`):** ao selecionar `3x` para `R$ 100,00`, o banner `role="status"` (`installmentPreview`) abaixo do seletor exibe `1ª parcela: R$ 33,34 · demais 2x de R$ 33,33`.
-- [ ] **Caso de borda `0 < amountCents < N`:** com valor `R$ 0,05` (`5` centavos), não ocorre erro de renderização; opções `1x` a `5x` exibem seus valores na coluna direita e opções `6x` a `24x` omitem a coluna direita mantendo o rótulo neutro.
-- [ ] **Conformidade `DS-TOK-006` e responsividade (`390×844` e `1920×1080`):** `Trigger` e `Item` usam `tabular-nums` / `.money-value` sem `text-overflow: ellipsis`, mantêm alinhamento vertical consistente da coluna de valores (slot fixo do `CheckIcon`), alvos de toque `≥ 44px`, largura total no fluxo de cartão no Desktop e `0px` de overflow horizontal (`scrollWidth <= clientWidth`) em `390×844` mesmo com valores altos (ex.: `R$ 12.345,67`).
-- [ ] **Testes de regressão e acessibilidade:**
+- [x] **Estado zerado (`R$ 0,00`):** ao abrir `TransactionSheet` em modo despesa no cartão com `amountCents === 0`, o seletor `Parcelas` exibe apenas a coluna de rótulos (`À vista (1x)`, `2x`, `3x`, `4x`, …, `24x`), sem coluna de valor `R$ 0,00`.
+- [x] **Exibição em 2 colunas com valor preenchido (`BR-008`):** com valor `R$ 100,00` (`10_000` centavos), o seletor `Parcelas` exibe em 2 colunas alinhadas `À vista (1x)` \| `R$ 100,00`, `2x` \| `R$ 50,00`, `3x` \| `R$ 33,33`, `4x` \| `R$ 25,00`, `5x` \| `R$ 20,00`, `10x` \| `R$ 10,00`, etc., sem poluir as linhas com `(1ª R$ X,XX)`, e exibe o mesmo par em 2 colunas no Trigger fechado.
+- [x] **Transparência da 1ª parcela (`BR-008`):** ao selecionar `3x` para `R$ 100,00`, o banner `role="status"` (`installmentPreview`) abaixo do seletor exibe `1ª parcela: R$ 33,34 · demais 2x de R$ 33,33`.
+- [x] **Caso de borda `0 < amountCents < N`:** com valor `R$ 0,05` (`5` centavos), não ocorre erro de renderização; opções `1x` a `5x` exibem seus valores na coluna direita e opções `6x` a `24x` omitem a coluna direita mantendo o rótulo neutro.
+- [x] **Conformidade `DS-TOK-006` e responsividade (`390×844` e `1920×1080`):** `Trigger` e `Item` usam `tabular-nums` / `.money-value` sem `text-overflow: ellipsis`, mantêm alinhamento vertical consistente da coluna de valores (slot fixo do `CheckIcon`), alvos de toque `≥ 44px`, largura total no fluxo de cartão no Desktop e `0px` de overflow horizontal (`scrollWidth <= clientWidth`) em `390×844` mesmo com valores altos (ex.: `R$ 12.345,67`).
+- [x] **Testes de regressão e acessibilidade:**
   - Testes em `tests/components/ui/overlays-and-controls.test.tsx` (cobrindo `secondaryLabel` + `tabularNums` no `Select`) e `tests/components/features/cards-page.test.tsx` (cobrindo `R$ 0,00`, `R$ 100,00` exato e com resto, e `R$ 0,05`).
   - Teste E2E Playwright em `tests/e2e/cards.spec.ts` validando o seletor aberto e fechado em `390×844` e `1920×1080` com auditoria `axe-core` WCAG 2.1 AA sem violações.
   - 4 portões do CI (`GOV-CI-001`: `typecheck`, `lint`, `test` + `validate-docs --strict-approved` e `e2e`) verdes.
@@ -131,4 +131,17 @@ Inspeção estritamente somente-leitura realizada nos arquivos reais do reposit�
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução da Onda 3 e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `fix/cr-013-installment-selector-amount-preview` (a partir de `main`)
+- **Parecer do Auditor Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos pendentes; defeito `DEF-CR013-001` de `label-content-name-mismatch` identificado na 1ª rodada e corrigido no Ciclo 1 pelo `AGT-UI-001`).
+- **Commits auditados da entrega:**
+  - `9e6f3f8` — `docs(cr): registrar solicitação aprovada CR-013 para exibição do valor da parcela no seletor`
+  - `fd4f037` — `feat(ui): adiciona suporte a secondaryLabel e tabularNums no Select (CR-013)` (`AGT-UI-001`)
+  - `f057976` — `feat(cartoes): exibir valor da parcela em 2 colunas no seletor de parcelamento (CR-013)` (`AGT-FE-001`)
+  - `c6351f1` — `test(e2e): auditar seletor de parcelas em 2 colunas no TransactionSheet (CR-013)` (`AGT-QA-001`)
+  - `221ebce` — `fix(ui): adiciona separador lexical entre label e secondaryLabel no Select (DEF-CR013-001)` (`AGT-UI-001`)
+  - `1f4d7cf` — `test(e2e): comparar largura do seletor Parcelas com o container do formulário no Desktop (CR-013)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  1. `python3 scripts/validate-docs.py --strict-approved` — **PASS** (29 documentos canônicos e 57 arquivos Markdown validados).
+  2. `npm run typecheck` e `npm run lint` — **PASS** (0 erros, 0 warnings).
+  3. `npm run test:unit` (19 arquivos, 89/89), `npm run test:components` (24 arquivos, 127/127) e `npm run test:integration` contra PostgreSQL 16 real (11 arquivos, 49/49) — **PASS**.
+  4. `npm run build` (worker + client) e `npm run test:e2e` em `iphone-390` (`390×844`) e `desktop-1920` (`1920×1080`) (151 passed, 0 failed, 1 skipped pré-existente; 14/14 em `tests/e2e/cards.spec.ts`; 0 violações `axe-core` WCAG 2.1 AA com seletor aberto e fechado) — **PASS**.
