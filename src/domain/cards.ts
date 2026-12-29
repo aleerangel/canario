@@ -9,6 +9,207 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 export const INVOICE_PAYMENT_TYPES = ['full', 'specific_items', 'generic_partial'] as const;
 export type InvoicePaymentType = (typeof INVOICE_PAYMENT_TYPES)[number];
 
+export const CARD_VISUAL_THEMES = [
+  'obsidian',
+  'purple',
+  'orange',
+  'red',
+  'blue',
+  'navy',
+  'green',
+  'teal',
+  'gold',
+  'graphite',
+] as const;
+export type CardVisualTheme = (typeof CARD_VISUAL_THEMES)[number];
+
+export const CARD_VISUAL_THEME_LABELS: Record<CardVisualTheme, string> = {
+  obsidian: 'Obsidiana',
+  purple: 'Roxo',
+  orange: 'Laranja',
+  red: 'Vermelho',
+  blue: 'Azul',
+  navy: 'Marinho',
+  green: 'Verde',
+  teal: 'Petróleo',
+  gold: 'Dourado',
+  graphite: 'Titânio',
+};
+
+const CARD_VISUAL_THEME_SET: ReadonlySet<string> = new Set(CARD_VISUAL_THEMES);
+
+interface CardThemeRule {
+  theme: CardVisualTheme;
+  patterns: readonly string[];
+}
+
+const CARD_THEME_PRIORITY_1_RULES: readonly CardThemeRule[] = [
+  {
+    theme: 'purple',
+    patterns: ['nubank', 'roxinho', 'ultravioleta', 'nu'],
+  },
+  {
+    theme: 'navy',
+    patterns: [
+      'personnalite',
+      'btg',
+      'pactual',
+      'safra',
+      'latam',
+      'amex',
+      'american express',
+      'azul itau',
+      'tudoazul',
+    ],
+  },
+  {
+    theme: 'gold',
+    patterns: ['banco do brasil', 'ourocard', 'bb', 'will', 'willbank', 'will bank'],
+  },
+  {
+    theme: 'orange',
+    patterns: ['itau', 'itaucard', 'magalu', 'banco inter', 'inter'],
+  },
+  {
+    theme: 'red',
+    patterns: ['bradesco', 'santander', 'sx', 'renner', 'claro pay'],
+  },
+  {
+    theme: 'blue',
+    patterns: [
+      'caixa',
+      'mercado pago',
+      'mercadopago',
+      'digio',
+      'banrisul',
+      'banco pan',
+      'pan',
+      'trigg',
+      'smiles',
+    ],
+  },
+  {
+    theme: 'green',
+    patterns: [
+      'picpay',
+      'sicredi',
+      'sicoob',
+      'next',
+      'stone',
+      'pagbank',
+      'pagseguro',
+      'original',
+      'wise',
+    ],
+  },
+  {
+    theme: 'teal',
+    patterns: ['neon', 'nomad', 'porto', 'porto bank', 'porto seguro', 'cora', 'infinitepay'],
+  },
+  {
+    theme: 'obsidian',
+    patterns: ['c6', 'xp', 'rico', 'avenue', 'apple card'],
+  },
+  {
+    theme: 'graphite',
+    patterns: ['credicard', 'hipercard', 'samsung'],
+  },
+];
+
+const CARD_THEME_PRIORITY_2_RULES: readonly CardThemeRule[] = [
+  {
+    theme: 'obsidian',
+    patterns: ['black', 'carbon', 'infinite', 'obsidian', 'obsidiana', 'preto'],
+  },
+  {
+    theme: 'gold',
+    patterns: ['gold', 'ouro', 'dourado', 'nanquim'],
+  },
+  {
+    theme: 'graphite',
+    patterns: ['platinum', 'prata', 'silver', 'titanio', 'titanium', 'grafite'],
+  },
+  {
+    theme: 'purple',
+    patterns: ['roxo', 'purple'],
+  },
+  {
+    theme: 'orange',
+    patterns: ['laranja', 'orange'],
+  },
+  {
+    theme: 'red',
+    patterns: ['vermelho', 'red'],
+  },
+  {
+    theme: 'blue',
+    patterns: ['azul', 'blue'],
+  },
+  {
+    theme: 'green',
+    patterns: ['verde', 'green'],
+  },
+];
+
+function normalizeCardNameForTheme(cardName: string): string {
+  return cardName
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function matchesCardThemeRules(
+  paddedName: string,
+  rules: readonly CardThemeRule[],
+): CardVisualTheme | null {
+  for (const rule of rules) {
+    for (const pattern of rule.patterns) {
+      if (paddedName.includes(` ${pattern} `)) {
+        return rule.theme;
+      }
+    }
+  }
+  return null;
+}
+
+export function isCardVisualTheme(value: unknown): value is CardVisualTheme {
+  return typeof value === 'string' && CARD_VISUAL_THEME_SET.has(value);
+}
+
+/**
+ * Infere deterministicamente o tema visual dark-first de um cartao a partir do nome (CR-012 / DS-TOK-008).
+ * Usa fronteira de palavra/token para evitar falsos positivos em substrings (ex.: "nu" em "anual").
+ */
+export function inferCardVisualTheme(cardName: string): CardVisualTheme {
+  const normalized = normalizeCardNameForTheme(cardName);
+  if (normalized.length === 0) {
+    return 'obsidian';
+  }
+
+  const padded = ` ${normalized} `;
+  return (
+    matchesCardThemeRules(padded, CARD_THEME_PRIORITY_1_RULES) ??
+    matchesCardThemeRules(padded, CARD_THEME_PRIORITY_2_RULES) ??
+    'obsidian'
+  );
+}
+
+/**
+ * Resolve o tema visual efetivo de um cartao: respeita override manual valido ou infere pelo nome.
+ */
+export function resolveCardVisualTheme(
+  cardName: string,
+  visualTheme?: CardVisualTheme | null,
+): CardVisualTheme {
+  if (isCardVisualTheme(visualTheme)) {
+    return visualTheme;
+  }
+  return inferCardVisualTheme(cardName);
+}
+
 export interface InvoiceCycleDates {
   billingMonth: string; // YYYY-MM (mes do vencimento)
   closingDate: string; // YYYY-MM-DD

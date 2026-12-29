@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
   deriveInvoiceStatus,
+  isCardVisualTheme,
+  resolveCardVisualTheme,
   resolveInvoiceCycleForPurchaseDate,
   sortWalletCardsByNextDue,
+  type CardVisualTheme,
 } from '../../../domain/cards';
 import type {
   CategoryBreakdownItemDto,
@@ -91,6 +94,7 @@ interface ActiveCardRow {
   limitCents: number;
   closingDay: number;
   dueDay: number;
+  visualTheme: string | null;
 }
 
 interface DashboardCteQueryRow {
@@ -316,7 +320,8 @@ export async function getDashboardOverview(
         cc.name,
         cc.limit_cents AS "limitCents",
         cc.closing_day AS "closingDay",
-        cc.due_day AS "dueDay"
+        cc.due_day AS "dueDay",
+        cc.visual_theme AS "visualTheme"
       FROM credit_cards cc
       WHERE cc.user_id = ${userId}::uuid
         AND cc.archived_at IS NULL
@@ -611,6 +616,10 @@ export async function getDashboardOverview(
 
   // Wallet de Cartoes ordenada pelo proximo vencimento (BR-013)
   const walletCardsUnsorted: WalletCardSummaryDto[] = activeCardRows.map((card) => {
+    const visualTheme: CardVisualTheme | null = isCardVisualTheme(card.visualTheme)
+      ? card.visualTheme
+      : null;
+    const resolvedVisualTheme = resolveCardVisualTheme(card.name, visualTheme);
     const cardOpenInvoices = openInvoicesByCard.get(card.id) ?? [];
     const usedLimitCents = cardOpenInvoices.reduce(
       (sum, inv) => sum + Number(inv.remainingCents),
@@ -635,6 +644,8 @@ export async function getDashboardOverview(
       return {
         cardId: card.id,
         name: card.name,
+        visualTheme,
+        resolvedVisualTheme,
         invoiceId: nextInv.id,
         billingMonth: nextInv.billingMonth,
         currentInvoiceCents,
@@ -658,6 +669,8 @@ export async function getDashboardOverview(
     return {
       cardId: card.id,
       name: card.name,
+      visualTheme,
+      resolvedVisualTheme,
       invoiceId: null,
       billingMonth: cycle.billingMonth,
       currentInvoiceCents: 0,

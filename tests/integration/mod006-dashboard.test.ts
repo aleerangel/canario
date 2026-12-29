@@ -552,4 +552,58 @@ describe('MOD-006 — Integracao PostgreSQL 16 (GET /api/v1/dashboard)', () => {
     expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
     expect(badRes.body.error.stateMutated).toBe(false);
   });
+
+  it('projeta visualTheme e resolvedVisualTheme em walletCards com paridade exata a /api/v1/cards (CR-012)', async () => {
+    const user = await createAuthenticatedTestUser(connection.db, {
+      email: 'dashboard-card-themes@canario.test',
+      name: 'Titular Temas Dashboard',
+    });
+
+    const cardAuto = await user.requestJson<{ card: { id: string } }>('/api/v1/cards', {
+      method: 'POST',
+      body: {
+        name: 'Itaú Personnalité',
+        limitCents: 600_000,
+        closingDay: 8,
+        dueDay: 15,
+      },
+    });
+    const cardManual = await user.requestJson<{ card: { id: string } }>('/api/v1/cards', {
+      method: 'POST',
+      body: {
+        name: 'Cartão Principal',
+        limitCents: 300_000,
+        closingDay: 10,
+        dueDay: 20,
+        visualTheme: 'green',
+      },
+    });
+    expect(cardAuto.status).toBe(201);
+    expect(cardManual.status).toBe(201);
+
+    const [cardsRes, dashRes] = await Promise.all([
+      user.requestJson<{
+        cards: Array<{ id: string; visualTheme: string | null; resolvedVisualTheme: string }>;
+      }>('/api/v1/cards'),
+      user.requestJson<DashboardResponseDto>('/api/v1/dashboard?scope=all&evolutionMonths=6'),
+    ]);
+
+    expect(cardsRes.status).toBe(200);
+    expect(dashRes.status).toBe(200);
+    const parsedDash = dashboardResponseSchema.parse(dashRes.body);
+    expect(parsedDash.walletCards).toHaveLength(2);
+
+    const dashAuto = parsedDash.walletCards.find((w) => w.cardId === cardAuto.body.card.id);
+    const dashManual = parsedDash.walletCards.find((w) => w.cardId === cardManual.body.card.id);
+    expect(dashAuto?.visualTheme).toBeNull();
+    expect(dashAuto?.resolvedVisualTheme).toBe('navy');
+    expect(dashManual?.visualTheme).toBe('green');
+    expect(dashManual?.resolvedVisualTheme).toBe('green');
+
+    for (const card of cardsRes.body.cards) {
+      const dashCard = parsedDash.walletCards.find((w) => w.cardId === card.id);
+      expect(dashCard?.visualTheme).toBe(card.visualTheme);
+      expect(dashCard?.resolvedVisualTheme).toBe(card.resolvedVisualTheme);
+    }
+  });
 });
