@@ -20,6 +20,7 @@ const RESERVATION_INV_PARTIAL_ID = '66666666-6666-4666-8666-666666666664';
 const PARTIAL_TX_ID = '55555555-5555-4555-8555-555555555556';
 const FULL_INVOICE_ID = '77777777-7777-4777-8777-777777777771';
 const PARTIAL_INVOICE_ID = '77777777-7777-4777-8777-777777777772';
+const ARCHIVED_GOAL_ID = '88888888-8888-4888-8888-888888888881';
 
 const WALLET_FIXTURE = {
   patrimony: {
@@ -167,6 +168,62 @@ const WALLET_FIXTURE = {
       version: 2,
     },
   ],
+  yields: {
+    referenceMonth: '2026-12',
+    referenceYear: 2026,
+    realized: {
+      monthCents: 38_500,
+      yearCents: 150_000,
+      byAccount: [
+        {
+          accountId: EMERGENCY_ID,
+          accountName: 'Reserva de Emergência',
+          accountRole: 'emergency_reserve' as const,
+          isArchived: false,
+          monthCents: 25_000,
+          yearCents: 100_000,
+        },
+        {
+          accountId: GOAL_ID,
+          accountName: 'Viagem Japão',
+          accountRole: 'goal_pocket' as const,
+          isArchived: false,
+          monthCents: 13_500,
+          yearCents: 50_000,
+        },
+      ],
+    },
+    projected: {
+      nextMonthCents: 36_500,
+      next12MonthsCents: 461_280,
+      eligibleAccountsCount: 2,
+      eligibleBalanceCents: 3_800_000,
+      byAccount: [
+        {
+          accountId: EMERGENCY_ID,
+          accountName: 'Reserva de Emergência',
+          accountRole: 'emergency_reserve' as const,
+          currentBalanceCents: 2_000_000,
+          cdiPercentBps: 10000,
+          irRateBps: 1500,
+          netAnnualRateBps: 1203,
+          projectedNextMonthYieldCents: 19_000,
+          projected12MonthsYieldCents: 240_600,
+        },
+        {
+          accountId: GOAL_ID,
+          accountName: 'Viagem Japão',
+          accountRole: 'goal_pocket' as const,
+          currentBalanceCents: 1_800_000,
+          cdiPercentBps: 10500,
+          irRateBps: 1750,
+          netAnnualRateBps: 1226,
+          projectedNextMonthYieldCents: 17_500,
+          projected12MonthsYieldCents: 220_680,
+        },
+      ],
+    },
+  },
 };
 
 const RESERVED_BILL_TX = {
@@ -240,10 +297,12 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     expect(await screen.findByText('R$ 48.500,00')).toBeInTheDocument();
     expect(screen.getByText('CDI 14,15% a.a.')).toBeInTheDocument();
     expect(screen.getByText('Itaú Conta')).toBeInTheDocument();
-    expect(screen.getByText('Caixinha de Contas')).toBeInTheDocument();
-    expect(screen.getByText('Reserva de Emergência')).toBeInTheDocument();
-    expect(screen.getByText('Viagem Japão')).toBeInTheDocument();
-    expect(screen.getByText(/Cobertura: 5 meses/i)).toBeInTheDocument();
+    const billsCard = screen.getByLabelText('Caixinha de Contas');
+    expect(within(billsCard).getByRole('heading', { name: 'Caixinha de Contas' })).toBeInTheDocument();
+    const pocketsCard = screen.getByLabelText('Reserva de emergência e caixinhas de meta');
+    expect(within(pocketsCard).getByText('Reserva de Emergência')).toBeInTheDocument();
+    expect(within(pocketsCard).getByText('Viagem Japão')).toBeInTheDocument();
+    expect(within(pocketsCard).getByText(/Cobertura: 5 meses/i)).toBeInTheDocument();
     expect(await screen.findByText('Aluguel Apartamento')).toBeInTheDocument();
 
     // Sub-navegação real para /carteira/cartoes
@@ -354,7 +413,8 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     renderWallet();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByText('Viagem Japão'));
+    const pocketsCard = await screen.findByLabelText('Reserva de emergência e caixinhas de meta');
+    await user.click(within(pocketsCard).getByText('Viagem Japão'));
     await user.click(await screen.findByRole('button', { name: 'Lançar rendimento' }));
     await user.click(await screen.findByRole('radio', { name: 'Saldo no banco' }));
 
@@ -749,5 +809,329 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     });
     expect(deleteCalls[1]).toContain(`/api/v1/reservations/${RESERVATION_INV_PARTIAL_ID}`);
     expect(deleteCalls[1]).toContain('expectedVersion=5');
+  });
+
+  it('exibe card Rendimentos da carteira com alternância Mês | Ano, projeções líquidas, referência CDI e decomposição por caixinha ativa e arquivada (CR-016)', async () => {
+    const fixtureWithArchivedYield = {
+      ...WALLET_FIXTURE,
+      yields: {
+        ...WALLET_FIXTURE.yields,
+        realized: {
+          monthCents: 43_500,
+          yearCents: 192_000,
+          byAccount: [
+            ...WALLET_FIXTURE.yields.realized.byAccount,
+            {
+              accountId: ARCHIVED_GOAL_ID,
+              accountName: 'Meta Carro Antiga',
+              accountRole: 'goal_pocket' as const,
+              isArchived: true,
+              monthCents: 5_000,
+              yearCents: 42_000,
+            },
+          ],
+        },
+      },
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureWithArchivedYield, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderWallet();
+    const user = userEvent.setup();
+
+    const yieldsCard = await screen.findByLabelText('Rendimentos da carteira');
+    expect(within(yieldsCard).getByRole('heading', { name: 'Rendimentos da carteira' })).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('Realizado em Dez/2026')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 435,00')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('CDI 14,15% a.a. · líquido de IR')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('Projeção mensal')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 365,00/mês')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('Projeção 12 meses')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 4.612,80')).toBeInTheDocument();
+
+    // Decomposição: caixinha ativa clicável + metadados CDI/IR
+    const emergencyRowBtn = within(yieldsCard).getByRole('button', {
+      name: /Abrir ações de Reserva de Emergência/i,
+    });
+    expect(within(emergencyRowBtn).getByText('100% CDI')).toBeInTheDocument();
+    expect(within(emergencyRowBtn).getByText('Proj. +R$ 190,00/mês')).toBeInTheDocument();
+    expect(within(emergencyRowBtn).getByText('+R$ 2.406,00/12m')).toBeInTheDocument();
+    expect(within(emergencyRowBtn).getByText('IR 15,0%')).toBeInTheDocument();
+    expect(within(emergencyRowBtn).getByText('+R$ 250,00')).toBeInTheDocument();
+
+    // Caixinha arquivada: informativa, com badge Arquivada e não clicável
+    expect(within(yieldsCard).getByText('Meta Carro Antiga')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('Arquivada')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 50,00')).toBeInTheDocument();
+    expect(
+      within(yieldsCard).queryByRole('button', { name: /Meta Carro Antiga/i }),
+    ).not.toBeInTheDocument();
+
+    // Alternância Mês -> Ano
+    const periodGroup = within(yieldsCard).getByRole('radiogroup', {
+      name: 'Período de rendimentos realizados',
+    });
+    await user.click(within(periodGroup).getByRole('radio', { name: 'Ano' }));
+
+    expect(within(yieldsCard).getByText('Realizado em 2026')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 1.920,00')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 1.000,00')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 500,00')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 420,00')).toBeInTheDocument();
+
+    await expectNoA11yViolations(view.container);
+
+    // Clicar em caixinha ativa na decomposição abre AccountActionsSheet
+    await user.click(emergencyRowBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Reserva de Emergência')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Lançar rendimento' })).toBeInTheDocument();
+  });
+
+  it('exibe estado vazio parcial quando não há rendimento realizado no período mas há projeções CDI e sinaliza CDI em cache (CR-016)', async () => {
+    const fixtureNoRealized = {
+      ...WALLET_FIXTURE,
+      cdi: {
+        ...WALLET_FIXTURE.cdi,
+        isFallback: true,
+      },
+      yields: {
+        ...WALLET_FIXTURE.yields,
+        realized: {
+          monthCents: 0,
+          yearCents: 0,
+          byAccount: [],
+        },
+      },
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureNoRealized, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderWallet();
+    const yieldsCard = await screen.findByLabelText('Rendimentos da carteira');
+
+    expect(within(yieldsCard).getByText('Realizado em Dez/2026')).toBeInTheDocument();
+    expect(
+      within(yieldsCard).getByText('CDI 14,15% a.a. · líquido de IR · CDI em cache'),
+    ).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 365,00/mês')).toBeInTheDocument();
+    expect(within(yieldsCard).getByText('+R$ 4.612,80')).toBeInTheDocument();
+    expect(
+      within(yieldsCard).getByText('Nenhum rendimento registrado em Dez/2026.'),
+    ).toBeInTheDocument();
+    expect(
+      within(yieldsCard).getByRole('button', { name: /Abrir ações de Reserva de Emergência/i }),
+    ).toBeInTheDocument();
+
+    await expectNoA11yViolations(view.container);
+  });
+
+  it('exibe estado vazio total com CTA Criar caixinha (sem caixinhas) ou Configurar rendimento (caixinhas sem CDI) (CR-016)', async () => {
+    const emptyYields = {
+      referenceMonth: '2026-12',
+      referenceYear: 2026,
+      realized: {
+        monthCents: 0,
+        yearCents: 0,
+        byAccount: [],
+      },
+      projected: {
+        nextMonthCents: 0,
+        next12MonthsCents: 0,
+        eligibleAccountsCount: 0,
+        eligibleBalanceCents: 0,
+        byAccount: [],
+      },
+    };
+
+    // Caso 1: apenas conta operacional (nenhuma caixinha) -> CTA Criar caixinha
+    const onlyOperationalFixture = {
+      ...WALLET_FIXTURE,
+      accounts: [WALLET_FIXTURE.accounts[0]],
+      reservations: [],
+      yields: emptyYields,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(onlyOperationalFixture, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view1 = renderWallet();
+    const user = userEvent.setup();
+    const yieldsCard1 = await screen.findByLabelText('Rendimentos da carteira');
+    const createBtn = within(yieldsCard1).getByRole('button', { name: 'Criar caixinha' });
+    expect(createBtn).toBeInTheDocument();
+    await expectNoA11yViolations(view1.container);
+
+    await user.click(createBtn);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    cleanup();
+    vi.restoreAllMocks();
+
+    // Caso 2: possui Caixinha de Contas sem CDI e sem rendimentos -> CTA Configurar rendimento
+    const pocketWithoutCdiFixture = {
+      ...WALLET_FIXTURE,
+      accounts: [WALLET_FIXTURE.accounts[0], WALLET_FIXTURE.accounts[1]],
+      reservations: [],
+      yields: emptyYields,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(pocketWithoutCdiFixture, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view2 = renderWallet();
+    const yieldsCard2 = await screen.findByLabelText('Rendimentos da carteira');
+    const configureBtn = within(yieldsCard2).getByRole('button', { name: 'Configurar rendimento' });
+    expect(configureBtn).toBeInTheDocument();
+    await expectNoA11yViolations(view2.container);
+
+    await user.click(configureBtn);
+    const actionsDialog = await screen.findByRole('dialog');
+    expect(within(actionsDialog).getByRole('button', { name: 'Lançar rendimento' })).toBeInTheDocument();
+  });
+
+  it('padroniza rótulo Caixinha de Contas na decomposição patrimonial e normaliza nome genérico "Contas" da bills_pocket preservando nomes customizados (CR-016)', async () => {
+    const fixtureGenericBillsName = {
+      ...WALLET_FIXTURE,
+      accounts: WALLET_FIXTURE.accounts.map((acc) =>
+        acc.id === BILLS_POCKET_ID
+          ? {
+              ...acc,
+              name: '  Contas  ',
+              cdiPercentBps: 10000,
+              cdiProjection: {
+                annualCdiBps: 1415,
+                cdiPercentBps: 10000,
+                irRateBps: 2250,
+                netAnnualRateBps: 1097,
+                projectedNextMonthYieldCents: 4_350,
+                projected12MonthsYieldCents: 54_850,
+                progressBps: null,
+                requiredMonthlyContributionCents: null,
+              },
+            }
+          : acc,
+      ),
+      yields: {
+        ...WALLET_FIXTURE.yields,
+        projected: {
+          ...WALLET_FIXTURE.yields.projected,
+          byAccount: [
+            ...WALLET_FIXTURE.yields.projected.byAccount,
+            {
+              accountId: BILLS_POCKET_ID,
+              accountName: '  Contas  ',
+              accountRole: 'bills_pocket' as const,
+              currentBalanceCents: 500_000,
+              cdiPercentBps: 10000,
+              irRateBps: 2250,
+              netAnnualRateBps: 1097,
+              projectedNextMonthYieldCents: 4_350,
+              projected12MonthsYieldCents: 54_850,
+            },
+          ],
+        },
+      },
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureGenericBillsName, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderWallet();
+
+    const patrimonyCard = await screen.findByLabelText('Patrimônio consolidado');
+    expect(within(patrimonyCard).getByText('Caixinha de Contas')).toBeInTheDocument();
+    expect(within(patrimonyCard).queryByText('Caixinha Contas')).not.toBeInTheDocument();
+
+    const billsCard = screen.getByLabelText('Caixinha de Contas');
+    expect(within(billsCard).getByRole('heading', { name: 'Caixinha de Contas' })).toBeInTheDocument();
+
+    const yieldsCard = screen.getByLabelText('Rendimentos da carteira');
+    expect(
+      within(yieldsCard).getByRole('button', { name: /Abrir ações de Caixinha de Contas/i }),
+    ).toBeInTheDocument();
+
+    cleanup();
+    vi.restoreAllMocks();
+
+    // Preserva nome customizado específico da bills_pocket
+    const fixtureCustomBillsName = {
+      ...fixtureGenericBillsName,
+      accounts: fixtureGenericBillsName.accounts.map((acc) =>
+        acc.id === BILLS_POCKET_ID ? { ...acc, name: 'Contas da Casa' } : acc,
+      ),
+      yields: {
+        ...fixtureGenericBillsName.yields,
+        projected: {
+          ...fixtureGenericBillsName.yields.projected,
+          byAccount: fixtureGenericBillsName.yields.projected.byAccount.map((acc) =>
+            acc.accountId === BILLS_POCKET_ID ? { ...acc, accountName: 'Contas da Casa' } : acc,
+          ),
+        },
+      },
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureCustomBillsName, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderWallet();
+
+    const billsCardCustom = await screen.findByLabelText('Caixinha de Contas');
+    expect(within(billsCardCustom).getByRole('heading', { name: 'Contas da Casa' })).toBeInTheDocument();
+
+    const yieldsCardCustom = screen.getByLabelText('Rendimentos da carteira');
+    expect(
+      within(yieldsCardCustom).getByRole('button', { name: /Abrir ações de Contas da Casa/i }),
+    ).toBeInTheDocument();
   });
 });

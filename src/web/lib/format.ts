@@ -1,5 +1,5 @@
 import { getTodayInSaoPaulo } from '@domain/date';
-import type { CoverageStatus } from '@domain/ledger';
+import type { AccountRole, CoverageStatus } from '@domain/ledger';
 
 const SHORT_MONTHS_PT = [
   'Jan',
@@ -36,6 +36,13 @@ export function formatYearMonthShort(yearMonth: string): string {
   const monthIdx = Number(monthStr) - 1;
   const label = SHORT_MONTHS_PT[monthIdx] ?? monthStr ?? '';
   return `${label} ${yearStr ?? ''}`.trim();
+}
+
+export function formatYearMonthSlash(yearMonth: string): string {
+  const [yearStr, monthStr] = yearMonth.split('-');
+  const monthIdx = Number(monthStr) - 1;
+  const label = SHORT_MONTHS_PT[monthIdx] ?? monthStr ?? '';
+  return yearStr ? `${label}/${yearStr}` : label;
 }
 
 export function formatYearMonthLong(yearMonth: string): string {
@@ -117,6 +124,17 @@ export function formatMonthsCoverage(months: number): string {
     maximumFractionDigits: 1,
   });
   return months === 1 ? `${formatted} mês` : `${formatted} meses`;
+}
+
+export function formatWalletAccountDisplayName(
+  accountName: string,
+  accountRole: AccountRole,
+): string {
+  const trimmed = accountName.trim();
+  if (accountRole === 'bills_pocket' && trimmed.toLocaleLowerCase('pt-BR') === 'contas') {
+    return 'Caixinha de Contas';
+  }
+  return trimmed || accountName;
 }
 
 export function getCurrentYearMonth(): string {

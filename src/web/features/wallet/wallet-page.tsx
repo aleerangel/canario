@@ -37,12 +37,14 @@ import {
   TransferSheet,
   YieldSheet,
 } from '@web/features/wallet/wallet-sheets';
+import { WalletYieldsCard } from '@web/features/wallet/wallet-yields-card';
 import {
   formatBpsPercent,
   formatCdiPercent,
   formatIsoDateShort,
   formatMonthsCoverage,
   formatSignedBpsPercent,
+  formatWalletAccountDisplayName,
   getPartialReservationMetrics,
 } from '@web/lib/format';
 
@@ -304,7 +306,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
     },
     {
       key: 'bills',
-      label: 'Caixinha Contas',
+      label: 'Caixinha de Contas',
       valueCents: byRole.billsPocketCents,
       dotClass: 'bg-semantic-info',
     },
@@ -410,6 +412,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
             <Skeleton rounded="card" className="h-44 w-full" />
           </div>
           <div className="space-y-4">
+            <Skeleton rounded="card" className="h-56 w-full" />
             <Skeleton rounded="card" className="h-80 w-full" />
           </div>
         </div>
@@ -569,7 +572,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <h2 className="text-sm font-bold text-text-primary">
-                        {billsPocket.name}
+                        {formatWalletAccountDisplayName(billsPocket.name, billsPocket.role)}
                       </h2>
                       {billsPocket.cdiPercentBps !== null ? (
                         <Badge variant="neutral">
@@ -746,8 +749,22 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
             ) : null}
           </div>
 
-          {/* COLUNA DIREITA: RESERVA DE EMERGÊNCIA + CAIXINHAS DE META (CDI) */}
+          {/* COLUNA DIREITA: RENDIMENTOS DA CARTEIRA + RESERVA DE EMERGÊNCIA + CAIXINHAS DE META (CDI) */}
           <div className="space-y-4 min-w-0">
+            <WalletYieldsCard
+              yields={data?.yields}
+              cdi={
+                data?.cdi ?? {
+                  annualRateBps: cdiAnnualBps,
+                  referenceDate: '',
+                  isFallback: false,
+                }
+              }
+              accounts={allAccounts}
+              onSelectAccount={openAccountActions}
+              onCreateAccount={openNewAccount}
+            />
+
             <Card aria-label="Reserva de emergência e caixinhas de meta">
               <div className="flex items-center justify-between gap-2 px-4 py-3.5">
                 <h2 className="text-sm font-bold text-text-primary">
