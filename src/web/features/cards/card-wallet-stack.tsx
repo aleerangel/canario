@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import type { InvoiceStatus } from '@domain/cards';
+import { useMemo, useState } from 'react';
+import type { CardVisualTheme, InvoiceStatus } from '@domain/cards';
 import type { CoverageStatus } from '@domain/ledger';
 import { Badge, cn, formatCentsToBRL } from '@web/components/ui';
 import { formatIsoDateShort, getPartialReservationMetrics } from '@web/lib/format';
@@ -7,6 +7,7 @@ import { formatIsoDateShort, getPartialReservationMetrics } from '@web/lib/forma
 export interface CardWalletStackItem {
   cardId: string;
   name: string;
+  resolvedVisualTheme: CardVisualTheme;
   currentInvoiceCents: number;
   closingDate: string;
   dueDate: string;
@@ -36,24 +37,6 @@ const INVOICE_STATUS_META: Record<
   partially_paid: { label: 'Parcial', variant: 'info' },
   paid: { label: 'Paga', variant: 'positive' },
 };
-
-const CARD_SURFACE_GRADIENTS: readonly string[] = [
-  'linear-gradient(135deg, color-mix(in srgb, var(--color-accent-interactive) 18%, var(--color-surface-card)) 0%, var(--color-surface-canvas) 100%)',
-  'linear-gradient(135deg, var(--color-surface-elevated) 0%, var(--color-surface-card) 100%)',
-  'linear-gradient(135deg, color-mix(in srgb, var(--color-semantic-warning) 14%, var(--color-surface-card)) 0%, var(--color-surface-canvas) 100%)',
-  'linear-gradient(135deg, color-mix(in srgb, var(--color-semantic-info) 16%, var(--color-surface-card)) 0%, var(--color-surface-canvas) 100%)',
-];
-
-function resolveCardGradient(cardId: string, fallbackIndex: number): CSSProperties {
-  let hash = 0;
-  for (let i = 0; i < cardId.length; i += 1) {
-    hash = (hash * 31 + cardId.charCodeAt(i)) >>> 0;
-  }
-  const idx = (hash + fallbackIndex) % CARD_SURFACE_GRADIENTS.length;
-  return {
-    background: CARD_SURFACE_GRADIENTS[idx] ?? CARD_SURFACE_GRADIENTS[0],
-  };
-}
 
 export function CardWalletStack({
   cards,
@@ -109,7 +92,6 @@ export function CardWalletStack({
             ? Math.min(100, Math.max(0, Math.round((card.usedLimitCents / card.limitCents) * 100)))
             : 0;
         const isOverLimit = card.limitCents > 0 && card.usedLimitCents >= card.limitCents;
-        const originalIndex = cards.findIndex((item) => item.cardId === card.cardId);
         const partialMetrics =
           card.coverageStatus === 'partially_reserved'
             ? getPartialReservationMetrics({
@@ -125,12 +107,12 @@ export function CardWalletStack({
             key={card.cardId}
             type="button"
             data-card-id={card.cardId}
+            data-card-theme={card.resolvedVisualTheme}
             data-active={isActive ? 'true' : 'false'}
             aria-expanded={isActive}
             onClick={() => handleSelect(card.cardId)}
-            style={resolveCardGradient(card.cardId, Math.max(0, originalIndex))}
             className={cn(
-              'pressable relative w-full text-left rounded-wallet border border-border-strong cursor-pointer',
+              'pressable relative w-full text-left rounded-wallet border cursor-pointer',
               'shadow-[0_-6px_20px_rgba(0,0,0,0.45),var(--shadow-specular)]',
               'transition-[transform,opacity] duration-[170ms] ease-[var(--ease-canario)]',
               visualIndex > 0 && '-mt-3',
@@ -144,9 +126,13 @@ export function CardWalletStack({
                 <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-bold text-text-primary leading-snug break-words">
                   <span>{card.name}</span>
                   {isActive && card.coverageStatus === 'reserved' ? (
-                    <Badge variant="info">Reservada</Badge>
+                    <Badge variant="info" className="card-theme-badge">
+                      Reservada
+                    </Badge>
                   ) : isActive && partialMetrics ? (
-                    <Badge variant="warning">{partialMetrics.percent}% reservada</Badge>
+                    <Badge variant="warning" className="card-theme-badge">
+                      {partialMetrics.percent}% reservada
+                    </Badge>
                   ) : null}
                 </span>
                 <span className="block text-xs text-text-secondary tabular-nums mt-0.5">
@@ -164,7 +150,9 @@ export function CardWalletStack({
               <div className="mt-3.5 pt-3 border-t border-border-hairline space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                    <Badge variant={statusMeta.variant} className="card-theme-badge">
+                      {statusMeta.label}
+                    </Badge>
                   </div>
                   <span className="text-xs text-text-secondary tabular-nums">
                     Usado {usedRatio}%
@@ -192,7 +180,7 @@ export function CardWalletStack({
                         {formatCentsToBRL(partialMetrics.reservedCents)}
                       </strong>
                     </span>
-                    <span>
+                    <span className="card-theme-alert-pill inline-flex items-center gap-1 px-2 py-0.5">
                       Falta reservar{' '}
                       <strong className="money-value font-semibold text-semantic-warning">
                         {formatCentsToBRL(partialMetrics.uncoveredCents)}
@@ -207,7 +195,7 @@ export function CardWalletStack({
                     className={cn(
                       'money-value font-bold',
                       card.availableLimitCents < 0
-                        ? 'text-semantic-danger'
+                        ? 'card-theme-alert-pill inline-flex items-center px-2 py-0.5 text-semantic-danger'
                         : 'text-text-primary',
                     )}
                   >

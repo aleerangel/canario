@@ -220,6 +220,7 @@ export function CardsPage({ onNavigate }: CardsPageProps) {
       activeCards.map((card) => ({
         cardId: card.id,
         name: card.name,
+        resolvedVisualTheme: card.resolvedVisualTheme,
         currentInvoiceCents: card.currentInvoice.remainingCents,
         closingDate: card.currentInvoice.closingDate,
         dueDate: card.currentInvoice.dueDate,

@@ -1,5 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { InvoicePaymentType } from '@domain/cards';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import {
+  CARD_VISUAL_THEMES,
+  CARD_VISUAL_THEME_LABELS,
+  resolveCardVisualTheme,
+  type CardVisualTheme,
+  type InvoicePaymentType,
+} from '@domain/cards';
 import type {
   CreditCardSummaryDto,
   InvoiceSummaryDto,
@@ -9,6 +22,7 @@ import type { AccountSummaryDto } from '@domain/contracts/wallet';
 import { getTodayInSaoPaulo } from '@domain/date';
 import {
   Button,
+  CheckIcon,
   Checkbox,
   HoldToDeleteButton,
   MoneyInput,
@@ -18,6 +32,7 @@ import {
   SheetContent,
   TextInput,
   TrashIcon,
+  cn,
   formatCentsToBRL,
   type SegmentedControlOption,
 } from '@web/components/ui';
@@ -87,10 +102,12 @@ export function CardFormSheet({
   const [closingDay, setClosingDay] = useState('25');
   const [dueDay, setDueDay] = useState('5');
   const [defaultAccountId, setDefaultAccountId] = useState(NONE_ACCOUNT_VALUE);
+  const [visualTheme, setVisualTheme] = useState<CardVisualTheme | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [hasVersionConflict, setHasVersionConflict] = useState(false);
+  const themeRadioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     submitGuard.resetIdempotencyKey();
@@ -110,6 +127,7 @@ export function CardFormSheet({
       setClosingDay(String(card.closingDay));
       setDueDay(String(card.dueDay));
       setDefaultAccountId(card.defaultAccountId ?? NONE_ACCOUNT_VALUE);
+      setVisualTheme(card.visualTheme);
       return;
     }
 
@@ -118,7 +136,37 @@ export function CardFormSheet({
     setClosingDay('25');
     setDueDay('5');
     setDefaultAccountId(operationalAccounts[0]?.id ?? NONE_ACCOUNT_VALUE);
+    setVisualTheme(null);
   }, [open, card, operationalAccounts, submitGuard, deleteGuard]);
+
+  const resolvedPreviewTheme = resolveCardVisualTheme(name, visualTheme);
+
+  function handleThemeRadioKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) {
+    const totalOptions = CARD_VISUAL_THEMES.length + 1;
+    let nextIndex: number | null = null;
+
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % totalOptions;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + totalOptions) % totalOptions;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = totalOptions - 1;
+    }
+
+    if (nextIndex === null) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextTheme = nextIndex === 0 ? null : (CARD_VISUAL_THEMES[nextIndex - 1] ?? null);
+    setVisualTheme(nextTheme);
+    themeRadioRefs.current[nextIndex]?.focus();
+  }
 
   const isSubmitting =
     createCard.isPending || updateCard.isPending || deleteCard.isPending;
@@ -174,6 +222,7 @@ export function CardFormSheet({
               closingDay: parsedClosing,
               dueDay: parsedDue,
               defaultAccountId: resolvedDefaultAccountId,
+              visualTheme,
               expectedVersion: card.version,
             },
             idempotencyKey,
@@ -191,6 +240,7 @@ export function CardFormSheet({
               closingDay: parsedClosing,
               dueDay: parsedDue,
               defaultAccountId: resolvedDefaultAccountId,
+              visualTheme,
             },
             idempotencyKey,
           });
@@ -364,6 +414,81 @@ export function CardFormSheet({
               disabled={isSubmitting}
               required
             />
+
+            <div className="space-y-2.5" role="radiogroup" aria-label="Aparência">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-text-secondary">Aparência</span>
+                <button
+                  ref={(el) => {
+                    themeRadioRefs.current[0] = el;
+                  }}
+                  type="button"
+                  role="radio"
+                  aria-checked={visualTheme === null}
+                  aria-label="Automático"
+                  tabIndex={visualTheme === null ? 0 : -1}
+                  disabled={isSubmitting}
+                  onClick={() => setVisualTheme(null)}
+                  onKeyDown={(event) => handleThemeRadioKeyDown(event, 0)}
+                  className={cn(
+                    'pressable inline-flex items-center justify-center min-h-11 px-3.5 rounded-pill border text-xs font-semibold cursor-pointer',
+                    visualTheme === null
+                      ? 'bg-accent-interactive-soft border-accent-interactive text-text-primary ring-2 ring-accent-interactive/40'
+                      : 'bg-surface-subtle border-border-hairline text-text-secondary hover:text-text-primary hover:border-border-strong',
+                  )}
+                >
+                  Automático
+                </button>
+              </div>
+
+              <div
+                data-testid="card-theme-preview"
+                data-card-theme={resolvedPreviewTheme}
+                className="rounded-wallet border px-4 py-3 flex items-center justify-between gap-3 min-w-0"
+              >
+                <span className="text-sm font-bold text-text-primary truncate min-w-0">
+                  {name.trim() || 'Novo cartão'}
+                </span>
+                <span className="card-theme-badge inline-flex items-center px-2 py-0.5 rounded-badge text-xs font-semibold text-text-secondary shrink-0">
+                  {CARD_VISUAL_THEME_LABELS[resolvedPreviewTheme]}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-5 gap-2.5">
+                {CARD_VISUAL_THEMES.map((theme, index) => {
+                  const selected = visualTheme === theme;
+                  const label = CARD_VISUAL_THEME_LABELS[theme];
+                  return (
+                    <button
+                      key={theme}
+                      ref={(el) => {
+                        themeRadioRefs.current[index + 1] = el;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={label}
+                      tabIndex={selected ? 0 : -1}
+                      data-card-theme-swatch={theme}
+                      disabled={isSubmitting}
+                      onClick={() => setVisualTheme(theme)}
+                      onKeyDown={(event) => handleThemeRadioKeyDown(event, index + 1)}
+                      className={cn(
+                        'pressable relative flex items-center justify-center min-h-11 min-w-11 w-full rounded-control border cursor-pointer',
+                        selected &&
+                          'border-accent-interactive ring-2 ring-accent-interactive/40 outline-2 outline-offset-1 outline-accent-interactive',
+                      )}
+                    >
+                      {selected ? (
+                        <span className="card-theme-badge inline-flex items-center justify-center rounded-pill p-1">
+                          <CheckIcon size={14} className="text-text-primary" />
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <MoneyInput
               label="Limite total"
