@@ -3,6 +3,9 @@ import { expect, type Page } from '@playwright/test';
 import {
   buildInvoiceCycleDates,
   calculateInvoiceFinancials,
+  isCardVisualTheme,
+  resolveCardVisualTheme,
+  type CardVisualTheme,
   type InvoicePaymentType,
 } from '../../../src/domain/cards';
 import type {
@@ -75,6 +78,7 @@ interface InternalCardState {
   closingDay: number;
   dueDay: number;
   defaultAccountId: string | null;
+  visualTheme: CardVisualTheme | null;
   archivedAt: string | null;
   version: number;
   createdAt: string;
@@ -236,6 +240,7 @@ export async function mockSlice3CardsApi(
       closingDay: 28,
       dueDay: 5,
       defaultAccountId: SLICE3_IDS.operationalAccount,
+      visualTheme: null,
       archivedAt: null,
       version: 1,
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -248,6 +253,7 @@ export async function mockSlice3CardsApi(
       closingDay: 5,
       dueDay: 12,
       defaultAccountId: SLICE3_IDS.operationalAccount,
+      visualTheme: null,
       archivedAt: null,
       version: 1,
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -260,6 +266,7 @@ export async function mockSlice3CardsApi(
       closingDay: 13,
       dueDay: 20,
       defaultAccountId: SLICE3_IDS.operationalAccount,
+      visualTheme: null,
       archivedAt: null,
       version: 1,
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -498,6 +505,8 @@ export async function mockSlice3CardsApi(
       closingDay: card.closingDay,
       dueDay: card.dueDay,
       defaultAccountId: card.defaultAccountId,
+      visualTheme: card.visualTheme,
+      resolvedVisualTheme: resolveCardVisualTheme(card.name, card.visualTheme),
       archivedAt: card.archivedAt,
       openInvoicesCount: summaries.filter((s) => s.remainingCents > 0).length,
       currentInvoice: currentInv,
@@ -532,6 +541,8 @@ export async function mockSlice3CardsApi(
     const walletCards: WalletCardSummaryDto[] = orderedCards.map((card) => ({
       cardId: card.id,
       name: card.name,
+      visualTheme: card.visualTheme,
+      resolvedVisualTheme: card.resolvedVisualTheme,
       currentInvoiceCents: card.currentInvoice.remainingCents,
       closingDate: card.currentInvoice.closingDate,
       dueDate: card.currentInvoice.dueDate,
@@ -736,6 +747,7 @@ export async function mockSlice3CardsApi(
         dueDay: Number(body.dueDay ?? 5),
         defaultAccountId:
           typeof body.defaultAccountId === 'string' ? body.defaultAccountId : null,
+        visualTheme: isCardVisualTheme(body.visualTheme) ? body.visualTheme : null,
         archivedAt: null,
         version: 1,
         createdAt: new Date().toISOString(),
@@ -813,6 +825,9 @@ export async function mockSlice3CardsApi(
       if (typeof body.dueDay === 'number') card.dueDay = body.dueDay;
       if (typeof body.defaultAccountId === 'string' || body.defaultAccountId === null) {
         card.defaultAccountId = body.defaultAccountId;
+      }
+      if (body.visualTheme === null || isCardVisualTheme(body.visualTheme)) {
+        card.visualTheme = body.visualTheme;
       }
       card.version += 1;
       card.updatedAt = new Date().toISOString();
@@ -996,6 +1011,8 @@ export async function mockSlice3CardsApi(
         closingDay: card.closingDay,
         dueDay: card.dueDay,
         defaultAccountId: card.defaultAccountId,
+        visualTheme: card.visualTheme,
+        resolvedVisualTheme: cardSummary.resolvedVisualTheme,
       },
       items: invoiceItems.filter((item) => item.invoiceId === inv.id),
       payments: invoicePayments.filter((p) => p.invoiceId === inv.id),

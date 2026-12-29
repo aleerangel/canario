@@ -8,6 +8,7 @@ import {
   nonNegativeCentsSchema,
   positiveCentsSchema,
 } from '../money';
+import { cardVisualThemeSchema } from './cards';
 import { expectedVersionSchema } from './wallet';
 
 const signedCentsSchema = z
@@ -83,6 +84,8 @@ export type FreeToSpendDto = z.infer<typeof freeToSpendSchema>;
 export const walletCardSummarySchema = z.object({
   cardId: z.string().uuid(),
   name: z.string().min(1),
+  visualTheme: cardVisualThemeSchema.nullable(),
+  resolvedVisualTheme: cardVisualThemeSchema,
   invoiceId: z.string().uuid().nullable().optional(),
   billingMonth: yearMonthSchema.optional(),
   currentInvoiceCents: nonNegativeCentsSchema,

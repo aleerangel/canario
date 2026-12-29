@@ -87,6 +87,28 @@ Todos os tokens de texto superam com folga o mínimo **WCAG 2.1 AA (`4.5:1`)** m
   - `≥ 100%`: barra (travada em 100% visual) e percentual acendem em `semantic.danger` (`#FB7185`).
 - **Meta de Aporte / Caixinhas de Meta:** barra ou anel vetorial em `semantic.positive` (`#34D399`).
 
+### 2.5 Paleta Curada de Cartões da *Wallet* — *Obsidiana + Glow de Marca* (`DS-TOK-008`)
+
+Os cartões físicos da *Wallet* (`/painel` e `/carteira/cartoes`) consomem exclusivamente os **10 temas *dark-first*** abaixo, resolvidos automaticamente pelo nome do cartão (fallback `obsidian`) ou escolhidos manualmente pelo usuário. Cada tema combina um corpo escuro obsidiana (`145deg`), um *glow* radial primário vibrante no canto superior direito, um segundo *glow* suave (`16%–20%`) no canto inferior esquerdo, brilho especular sutil no topo (`highlight.specular`) e borda luminosa tingida na cor da marca.
+
+| ID do Tema | Rótulo PT-BR | Base Obsidiana (`145deg`) | *Glow* Radial Primário (topo-dir.) + Borda | *Swatch* de Seleção | Contraste mín. `text.primary` / `text.secondary` |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `obsidian` | **Obsidiana** | `#1A1E27` → `#0E1015` | `rgba(148, 163, 184, 0.22)` · borda `rgba(148, 163, 184, 0.30)` | `#94A3B8` | `10.78:1` / `5.60:1` |
+| `purple` | **Roxo** | `#191523` → `#0E0C14` | `rgba(168, 85, 247, 0.38)` · borda `rgba(168, 85, 247, 0.42)` | `#A855F7` | `10.28:1` / `5.34:1` |
+| `orange` | **Laranja** | `#1E1714` → `#110D0B` | `rgba(249, 115, 22, 0.38)` · borda `rgba(249, 115, 22, 0.44)` | `#F97316` | `8.69:1` / `4.51:1` |
+| `red` | **Vermelho** | `#1F1418` → `#110B0D` | `rgba(244, 63, 94, 0.36)` · borda `rgba(244, 63, 94, 0.42)` | `#F43F5E` | `10.48:1` / `5.44:1` |
+| `blue` | **Azul** | `#131A26` → `#0B0E16` | `rgba(59, 130, 246, 0.38)` · borda `rgba(59, 130, 246, 0.42)` | `#3B82F6` | `9.57:1` / `4.97:1` |
+| `navy` | **Marinho** | `#141827` → `#0B0D17` | `rgba(99, 102, 241, 0.34)` · borda `rgba(99, 102, 241, 0.40)` | `#6366F1` | `11.12:1` / `5.78:1` |
+| `green` | **Verde** | `#121D1A` → `#0A110F` | `rgba(16, 185, 129, 0.34)` · borda `rgba(16, 185, 129, 0.40)` | `#10B981` | `8.77:1` / `4.55:1` |
+| `teal` | **Petróleo** | `#121C1F` → `#0A1012` | `rgba(20, 184, 166, 0.34)` · borda `rgba(20, 184, 166, 0.40)` | `#14B8A6` | `8.71:1` / `4.53:1` |
+| `gold` | **Dourado** | `#1D1A12` → `#100E0A` | `rgba(234, 179, 8, 0.28)` · borda `rgba(234, 179, 8, 0.42)` | `#EAB308` | `8.94:1` / `4.64:1` |
+| `graphite` | **Titânio** | `#1D212B` → `#111319` | `rgba(203, 213, 225, 0.22)` · borda `rgba(203, 213, 225, 0.36)` | `#CBD5E1` | `8.70:1` / `4.52:1` |
+
+- **Superfícies auxiliares sobre o cartão e garantia WCAG 2.1 AA (`≥ 4.5:1`):**
+  - Mesmo no ponto mais iluminado do *glow* radial primário, todos os 10 temas mantêm contraste `≥ 8.69:1` (AAA) para `text.primary` (`#FAFAFC`) e `≥ 4.51:1` (AA/AA+) para `text.secondary` (`#B2B7C4`);
+  - Alertas semânticos exibidos sobre o cartão (`Falta reservar` em `semantic.warning` `#F5B027` e limite disponível negativo em `semantic.danger` `#FB7185`) usam **pílula escura discreta (`rgba(9, 10, 13, 0.56)`)**, assegurando contraste `≥ 8.14:1` (AAA) para `semantic.warning` e `≥ 5.71:1` (AA+) para `semantic.danger` em 100% dos temas;
+  - Badges de status/cobertura sobre a superfície do cartão (`Aberta`, `Fechada`, `Parcial`, `Paga`, `Reservada`, `X% reservada`) utilizam superfície escura translúcida dedicada de cartão preservando contraste `≥ 4.5:1`.
+
 ---
 
 ## 3. Tipografia, Números Tabulares e Iconografia (`DS-TOK-006`)

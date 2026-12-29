@@ -99,6 +99,8 @@ const CARDS_FIXTURE: CreditCardSummaryDto[] = [
     closingDay: 28,
     dueDay: 5,
     defaultAccountId: OP_ACC_ID,
+    visualTheme: null,
+    resolvedVisualTheme: 'purple',
     archivedAt: null,
     openInvoicesCount: 1,
     currentInvoice: {
@@ -131,6 +133,8 @@ const CARDS_FIXTURE: CreditCardSummaryDto[] = [
     closingDay: 5,
     dueDay: 12,
     defaultAccountId: OP_ACC_ID,
+    visualTheme: null,
+    resolvedVisualTheme: 'orange',
     archivedAt: null,
     openInvoicesCount: 1,
     currentInvoice: {
@@ -171,6 +175,8 @@ const INVOICE_DETAIL_FIXTURE: InvoiceDetailResponseDto = {
     closingDay: 28,
     dueDay: 5,
     defaultAccountId: OP_ACC_ID,
+    visualTheme: null,
+    resolvedVisualTheme: 'purple',
   },
   items: [
     {
@@ -386,6 +392,8 @@ function createStandardCardsFetchMock(overrides?: {
           closingDay: 5,
           dueDay: 12,
           defaultAccountId: OP_ACC_ID,
+          visualTheme: null,
+          resolvedVisualTheme: 'orange',
         },
         items: [],
         payments: [],
@@ -441,6 +449,7 @@ describe('CardWalletStack — Wallet Empilhada (DS-COMP-006, BR-013)', () => {
     {
       cardId: CARD_UV_ID,
       name: 'Nubank Ultravioleta',
+      resolvedVisualTheme: 'purple',
       currentInvoiceCents: 150_000,
       closingDate: '2026-10-28',
       dueDate: '2026-11-05',
@@ -453,6 +462,7 @@ describe('CardWalletStack — Wallet Empilhada (DS-COMP-006, BR-013)', () => {
     {
       cardId: CARD_BLACK_ID,
       name: 'Itaú Black',
+      resolvedVisualTheme: 'orange',
       currentInvoiceCents: 89_000,
       closingDate: '2026-11-05',
       dueDate: '2026-11-12',
@@ -882,7 +892,198 @@ describe('CardFormSheet — Validação de fechamento e vencimento 1..31 (CR-006
       closingDay: 29,
       dueDay: 31,
       defaultAccountId: OP_ACC_ID,
+      visualTheme: null,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('CR-012 — Temas Visuais da Wallet e Seletor de Aparência no CardFormSheet', () => {
+  it('aplica data-card-theme, .card-theme-badge e .card-theme-alert-pill na Wallet sem gradiente inline', async () => {
+    vi.stubGlobal('fetch', createStandardCardsFetchMock());
+    const { container } = renderWithProviders(<CardsPage onNavigate={vi.fn()} />);
+
+    expect(await screen.findByText('Passagem Aérea')).toBeInTheDocument();
+
+    const uvButton = container.querySelector<HTMLButtonElement>(
+      `button[data-card-id="${CARD_UV_ID}"]`,
+    );
+    const itauButton = container.querySelector<HTMLButtonElement>(
+      `button[data-card-id="${CARD_BLACK_ID}"]`,
+    );
+    expect(uvButton).toHaveAttribute('data-card-theme', 'purple');
+    expect(itauButton).toHaveAttribute('data-card-theme', 'orange');
+    expect(uvButton?.getAttribute('style')).toBeNull();
+    expect(itauButton?.getAttribute('style')).toBeNull();
+    expect(uvButton?.querySelector('.card-theme-badge')).not.toBeNull();
+
+    // Limite negativo e Falta reservar usam .card-theme-alert-pill
+    cleanup();
+    const { container: stackContainer } = render(
+      <CardWalletStack
+        cards={[
+          {
+            cardId: CARD_UV_ID,
+            name: 'Mercado Pago',
+            resolvedVisualTheme: 'blue',
+            currentInvoiceCents: 100_000,
+            closingDate: '2026-11-20',
+            dueDate: '2026-11-28',
+            usedLimitCents: 120_000,
+            availableLimitCents: -20_000,
+            limitCents: 100_000,
+            invoiceStatus: 'closed',
+            reservedCents: 40_000,
+            uncoveredCents: 60_000,
+            coverageStatus: 'partially_reserved',
+          },
+        ]}
+      />,
+    );
+
+    const mpButton = stackContainer.querySelector<HTMLButtonElement>(
+      `button[data-card-id="${CARD_UV_ID}"]`,
+    );
+    expect(mpButton).toHaveAttribute('data-card-theme', 'blue');
+    expect(mpButton?.querySelectorAll('.card-theme-alert-pill')).toHaveLength(2);
+    await expectNoA11yViolations(stackContainer);
+  });
+
+  it('atualiza a pré-visualização ao vivo em modo Automático, preserva override manual ao renomear e omite prosa didática', async () => {
+    const user = userEvent.setup();
+    const createdPayloads: Array<Record<string, unknown>> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === 'string' ? input : input.toString());
+        if (url.pathname === '/api/v1/cards' && init?.method === 'POST') {
+          createdPayloads.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>);
+          return jsonResponse({ card: CARDS_FIXTURE[0] }, 201);
+        }
+        return jsonResponse({}, 200);
+      }),
+    );
+
+    renderWithProviders(
+      <CardFormSheet open onOpenChange={vi.fn()} accounts={ACCOUNTS_FIXTURE} />,
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    const radioGroup = within(dialog).getByRole('radiogroup', { name: 'Aparência' });
+    const autoRadio = within(radioGroup).getByRole('radio', { name: 'Automático' });
+    const preview = within(dialog).getByTestId('card-theme-preview');
+
+    expect(autoRadio).toHaveAttribute('aria-checked', 'true');
+    expect(preview).toHaveAttribute('data-card-theme', 'obsidian');
+
+    // Ausência de prosa didática (DS-PRIN-001 / CR-012 Seção 5.4)
+    expect(dialog.textContent).not.toMatch(/Detecção automática pelo nome/i);
+    expect(dialog.textContent).not.toMatch(/\(detectado pelo nome\)/i);
+    expect(dialog.textContent).not.toMatch(/\(escolha manual\)/i);
+
+    const nameInput = within(dialog).getByLabelText(/Nome do cartão/i);
+
+    // Pré-visualização reage ao nome em modo Automático
+    await user.type(nameInput, 'Mercado Pago');
+    expect(preview).toHaveAttribute('data-card-theme', 'blue');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Nubank');
+    expect(preview).toHaveAttribute('data-card-theme', 'purple');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Itaú Personnalité');
+    expect(preview).toHaveAttribute('data-card-theme', 'navy');
+
+    // Escolha manual preservada ao renomear o cartão
+    const greenRadio = within(radioGroup).getByRole('radio', { name: 'Verde' });
+    await user.click(greenRadio);
+    expect(greenRadio).toHaveAttribute('aria-checked', 'true');
+    expect(autoRadio).toHaveAttribute('aria-checked', 'false');
+    expect(preview).toHaveAttribute('data-card-theme', 'green');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Nubank Principal');
+    expect(preview).toHaveAttribute('data-card-theme', 'green');
+
+    await expectNoA11yViolations(dialog);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(createdPayloads).toHaveLength(1);
+    });
+    expect(createdPayloads[0]).toMatchObject({
+      name: 'Nubank Principal',
+      visualTheme: 'green',
+    });
+  });
+
+  it('permite voltar ao modo Automático (visualTheme: null) na edição e suporta navegação por setas no radiogroup', async () => {
+    const user = userEvent.setup();
+    const patchPayloads: Array<Record<string, unknown>> = [];
+
+    const manualThemeCard: CreditCardSummaryDto = {
+      ...CARDS_FIXTURE[0]!,
+      name: 'Nubank Ultravioleta',
+      visualTheme: 'gold',
+      resolvedVisualTheme: 'gold',
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === 'string' ? input : input.toString());
+        if (url.pathname === `/api/v1/cards/${CARD_UV_ID}` && init?.method === 'PATCH') {
+          patchPayloads.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>);
+          return jsonResponse(
+            { card: { ...manualThemeCard, visualTheme: null, resolvedVisualTheme: 'purple' } },
+            200,
+          );
+        }
+        return jsonResponse({}, 200);
+      }),
+    );
+
+    renderWithProviders(
+      <CardFormSheet
+        open
+        onOpenChange={vi.fn()}
+        card={manualThemeCard}
+        accounts={ACCOUNTS_FIXTURE}
+      />,
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    const radioGroup = within(dialog).getByRole('radiogroup', { name: 'Aparência' });
+    const goldRadio = within(radioGroup).getByRole('radio', { name: 'Dourado' });
+    const autoRadio = within(radioGroup).getByRole('radio', { name: 'Automático' });
+    const preview = within(dialog).getByTestId('card-theme-preview');
+
+    expect(goldRadio).toHaveAttribute('aria-checked', 'true');
+    expect(preview).toHaveAttribute('data-card-theme', 'gold');
+
+    // Navegação por teclado (Home seleciona Automático)
+    goldRadio.focus();
+    fireEvent.keyDown(goldRadio, { key: 'Home' });
+    expect(autoRadio).toHaveAttribute('aria-checked', 'true');
+    expect(preview).toHaveAttribute('data-card-theme', 'purple');
+
+    // Seta direita avança para o primeiro tema (Obsidiana) e esquerda volta para Automático
+    fireEvent.keyDown(autoRadio, { key: 'ArrowRight' });
+    const obsidianRadio = within(radioGroup).getByRole('radio', { name: 'Obsidiana' });
+    expect(obsidianRadio).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(obsidianRadio, { key: 'ArrowLeft' });
+    expect(autoRadio).toHaveAttribute('aria-checked', 'true');
+    expect(preview).toHaveAttribute('data-card-theme', 'purple');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(patchPayloads).toHaveLength(1);
+    });
+    expect(patchPayloads[0]).toMatchObject({
+      visualTheme: null,
+      expectedVersion: manualThemeCard.version,
+    });
   });
 });

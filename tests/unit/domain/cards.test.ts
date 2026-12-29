@@ -3,11 +3,19 @@ import {
   buildInvoiceCycleDates,
   calculateCardLimitSummary,
   calculateInvoiceFinancials,
+  CARD_VISUAL_THEME_LABELS,
+  CARD_VISUAL_THEMES,
   deriveInvoiceStatus,
+  inferCardVisualTheme,
+  resolveCardVisualTheme,
   resolveInstallmentInvoiceCycles,
   resolveInvoiceCycleForPurchaseDate,
   sortWalletCardsByNextDue,
 } from '../../../src/domain/cards';
+import {
+  createCreditCardSchema,
+  updateCreditCardSchema,
+} from '../../../src/domain/contracts/cards';
 import { splitInstallmentsCents } from '../../../src/domain/ledger';
 
 describe('domain/cards — BR-008 e BR-013 (Cartoes, Faturas, Parcelamento e Wallet)', () => {
@@ -245,5 +253,164 @@ describe('domain/cards — BR-008 e BR-013 (Cartoes, Faturas, Parcelamento e Wal
     ]);
 
     expect(sorted.map((c) => c.name)).toEqual(['Inter', 'XP', 'Nubank', 'Zero Cedo']);
+  });
+
+  it('expoe catalogo canonico de 10 temas visuais e infere tema pelo nome com normalizacao e fronteira de palavra (CR-012)', () => {
+    expect(CARD_VISUAL_THEMES).toEqual([
+      'obsidian',
+      'purple',
+      'orange',
+      'red',
+      'blue',
+      'navy',
+      'green',
+      'teal',
+      'gold',
+      'graphite',
+    ]);
+    expect(CARD_VISUAL_THEME_LABELS).toEqual({
+      obsidian: 'Obsidiana',
+      purple: 'Roxo',
+      orange: 'Laranja',
+      red: 'Vermelho',
+      blue: 'Azul',
+      navy: 'Marinho',
+      green: 'Verde',
+      teal: 'Petróleo',
+      gold: 'Dourado',
+      graphite: 'Titânio',
+    });
+
+    // Falsos positivos por substring devem ser evitados (fronteira de palavra/token)
+    expect(inferCardVisualTheme('Anual')).toBe('obsidian');
+    expect(inferCardVisualTheme('Cartao Internacional')).toBe('obsidian');
+    expect(inferCardVisualTheme('Hobby Pessoal')).toBe('obsidian');
+    expect(inferCardVisualTheme('Padaria do Bairro')).toBe('obsidian');
+
+    // Fallback padrao
+    expect(inferCardVisualTheme('Cartao Principal')).toBe('obsidian');
+    expect(inferCardVisualTheme('')).toBe('obsidian');
+    expect(inferCardVisualTheme('   ')).toBe('obsidian');
+
+    // Prioridade 1 — Instituicoes / Marcas especificas (incluindo marcas compostas e acentos)
+    expect(inferCardVisualTheme('Nubank Ultravioleta')).toBe('purple');
+    expect(inferCardVisualTheme('  ROXINHO  ')).toBe('purple');
+    expect(inferCardVisualTheme('Nu Conta')).toBe('purple');
+
+    expect(inferCardVisualTheme('Itaú Personnalité')).toBe('navy');
+    expect(inferCardVisualTheme('Azul Itaú')).toBe('navy');
+    expect(inferCardVisualTheme('BTG Pactual')).toBe('navy');
+    expect(inferCardVisualTheme('Safra')).toBe('navy');
+    expect(inferCardVisualTheme('Latam Pass')).toBe('navy');
+    expect(inferCardVisualTheme('American Express')).toBe('navy');
+    expect(inferCardVisualTheme('Amex')).toBe('navy');
+    expect(inferCardVisualTheme('TudoAzul')).toBe('navy');
+
+    expect(inferCardVisualTheme('Banco do Brasil')).toBe('gold');
+    expect(inferCardVisualTheme('Ourocard')).toBe('gold');
+    expect(inferCardVisualTheme('BB Estilo')).toBe('gold');
+    expect(inferCardVisualTheme('Will Bank')).toBe('gold');
+    expect(inferCardVisualTheme('Willbank')).toBe('gold');
+
+    expect(inferCardVisualTheme('Itaú')).toBe('orange');
+    expect(inferCardVisualTheme('Itaucard')).toBe('orange');
+    expect(inferCardVisualTheme('Magalu')).toBe('orange');
+    expect(inferCardVisualTheme('Banco Inter')).toBe('orange');
+    expect(inferCardVisualTheme('Inter Black')).toBe('orange');
+
+    expect(inferCardVisualTheme('Bradesco')).toBe('red');
+    expect(inferCardVisualTheme('Santander SX')).toBe('red');
+    expect(inferCardVisualTheme('Renner')).toBe('red');
+    expect(inferCardVisualTheme('Claro Pay')).toBe('red');
+
+    expect(inferCardVisualTheme('Mercado Pago')).toBe('blue');
+    expect(inferCardVisualTheme('MercadoPago')).toBe('blue');
+    expect(inferCardVisualTheme('Caixa')).toBe('blue');
+    expect(inferCardVisualTheme('Digio')).toBe('blue');
+    expect(inferCardVisualTheme('Banrisul')).toBe('blue');
+    expect(inferCardVisualTheme('Banco Pan')).toBe('blue');
+    expect(inferCardVisualTheme('Pan')).toBe('blue');
+    expect(inferCardVisualTheme('Trigg')).toBe('blue');
+    expect(inferCardVisualTheme('Smiles')).toBe('blue');
+
+    expect(inferCardVisualTheme('PicPay')).toBe('green');
+    expect(inferCardVisualTheme('Sicredi')).toBe('green');
+    expect(inferCardVisualTheme('Sicoob')).toBe('green');
+    expect(inferCardVisualTheme('Next')).toBe('green');
+    expect(inferCardVisualTheme('Stone')).toBe('green');
+    expect(inferCardVisualTheme('PagBank')).toBe('green');
+    expect(inferCardVisualTheme('PagSeguro')).toBe('green');
+    expect(inferCardVisualTheme('Original')).toBe('green');
+    expect(inferCardVisualTheme('Wise')).toBe('green');
+
+    expect(inferCardVisualTheme('Neon')).toBe('teal');
+    expect(inferCardVisualTheme('Nomad')).toBe('teal');
+    expect(inferCardVisualTheme('Porto Bank')).toBe('teal');
+    expect(inferCardVisualTheme('Porto Seguro')).toBe('teal');
+    expect(inferCardVisualTheme('Cora')).toBe('teal');
+    expect(inferCardVisualTheme('InfinitePay')).toBe('teal');
+
+    expect(inferCardVisualTheme('C6 Carbon')).toBe('obsidian');
+    expect(inferCardVisualTheme('XP Visa Infinite')).toBe('obsidian');
+    expect(inferCardVisualTheme('Rico')).toBe('obsidian');
+    expect(inferCardVisualTheme('Avenue')).toBe('obsidian');
+    expect(inferCardVisualTheme('Apple Card')).toBe('obsidian');
+
+    expect(inferCardVisualTheme('Credicard')).toBe('graphite');
+    expect(inferCardVisualTheme('Hipercard')).toBe('graphite');
+    expect(inferCardVisualTheme('Samsung')).toBe('graphite');
+
+    // Prioridade 2 — Categorias / Metais / Cores (sem marca de Prioridade 1)
+    expect(inferCardVisualTheme('Cartão Black')).toBe('obsidian');
+    expect(inferCardVisualTheme('Cartão Infinite')).toBe('obsidian');
+    expect(inferCardVisualTheme('Cartão Obsidiana')).toBe('obsidian');
+    expect(inferCardVisualTheme('Cartão Gold')).toBe('gold');
+    expect(inferCardVisualTheme('Elo Nanquim')).toBe('gold');
+    expect(inferCardVisualTheme('Cartão Platinum')).toBe('graphite');
+    expect(inferCardVisualTheme('Cartão Titânio')).toBe('graphite');
+    expect(inferCardVisualTheme('Cartão Grafite')).toBe('graphite');
+    expect(inferCardVisualTheme('Cartão Roxo')).toBe('purple');
+    expect(inferCardVisualTheme('Cartão Laranja')).toBe('orange');
+    expect(inferCardVisualTheme('Cartão Vermelho')).toBe('red');
+    expect(inferCardVisualTheme('Cartão Azul')).toBe('blue');
+    expect(inferCardVisualTheme('Cartão Verde')).toBe('green');
+
+    // resolveCardVisualTheme: respeita override manual ou recorre a inferencia
+    expect(resolveCardVisualTheme('Nubank Ultravioleta', null)).toBe('purple');
+    expect(resolveCardVisualTheme('Nubank Ultravioleta', undefined)).toBe('purple');
+    expect(resolveCardVisualTheme('Nubank Ultravioleta', 'teal')).toBe('teal');
+    expect(resolveCardVisualTheme('Cartao Principal', 'gold')).toBe('gold');
+
+    // Contratos Zod de criacao e atualizacao
+    expect(
+      createCreditCardSchema.safeParse({
+        name: 'Mercado Pago',
+        limitCents: 100_000,
+        closingDay: 10,
+        dueDay: 18,
+        visualTheme: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      updateCreditCardSchema.safeParse({
+        visualTheme: 'navy',
+        expectedVersion: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      updateCreditCardSchema.safeParse({
+        visualTheme: null,
+        expectedVersion: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      createCreditCardSchema.safeParse({
+        name: 'Mercado Pago',
+        limitCents: 100_000,
+        closingDay: 10,
+        dueDay: 18,
+        visualTheme: 'magenta',
+      }).success,
+    ).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INVOICE_PAYMENT_TYPES, INVOICE_STATUSES } from '../cards';
+import { CARD_VISUAL_THEMES, INVOICE_PAYMENT_TYPES, INVOICE_STATUSES } from '../cards';
 import { isoDateSchema, yearMonthSchema } from '../date';
 import { COVERAGE_STATUSES } from '../ledger';
 import {
@@ -19,6 +19,7 @@ const signedCentsSchema = z
 
 export const invoiceStatusSchema = z.enum(INVOICE_STATUSES);
 export const invoicePaymentTypeSchema = z.enum(INVOICE_PAYMENT_TYPES);
+export const cardVisualThemeSchema = z.enum(CARD_VISUAL_THEMES);
 
 const cardDaySchema = z
   .number()
@@ -37,6 +38,7 @@ export const createCreditCardSchema = z
     closingDay: cardDaySchema,
     dueDay: cardDaySchema,
     defaultAccountId: z.string().uuid('Conta padrao invalida.').nullable().optional(),
+    visualTheme: cardVisualThemeSchema.nullable().optional(),
   })
   .strict();
 
@@ -54,6 +56,7 @@ export const updateCreditCardSchema = z
     closingDay: cardDaySchema.optional(),
     dueDay: cardDaySchema.optional(),
     defaultAccountId: z.string().uuid('Conta padrao invalida.').nullable().optional(),
+    visualTheme: cardVisualThemeSchema.nullable().optional(),
     archived: z.boolean().optional(),
     expectedVersion: expectedVersionSchema,
   })
@@ -65,6 +68,7 @@ export const updateCreditCardSchema = z
       payload.closingDay !== undefined ||
       payload.dueDay !== undefined ||
       payload.defaultAccountId !== undefined ||
+      payload.visualTheme !== undefined ||
       payload.archived !== undefined,
     { message: 'Informe ao menos um campo para atualizar o cartao.' },
   );
@@ -108,6 +112,8 @@ export const creditCardSummarySchema = z.object({
   closingDay: cardDaySchema,
   dueDay: cardDaySchema,
   defaultAccountId: z.string().uuid().nullable(),
+  visualTheme: cardVisualThemeSchema.nullable(),
+  resolvedVisualTheme: cardVisualThemeSchema,
   archivedAt: z.string().datetime().nullable(),
   openInvoicesCount: z.number().int().min(0),
   currentInvoice: invoiceSummarySchema,
@@ -146,6 +152,8 @@ export const invoiceDetailResponseSchema = z.object({
     closingDay: cardDaySchema,
     dueDay: cardDaySchema,
     defaultAccountId: z.string().uuid().nullable(),
+    visualTheme: cardVisualThemeSchema.nullable(),
+    resolvedVisualTheme: cardVisualThemeSchema,
   }),
   items: z.array(transactionDtoSchema),
   payments: z.array(invoicePaymentDtoSchema),

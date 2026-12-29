@@ -207,6 +207,8 @@ export async function mockSlice4PlanningApi(
       closingDay: 25,
       dueDay: 5,
       defaultAccountId: SLICE4_IDS.accItau,
+      visualTheme: null,
+      resolvedVisualTheme: 'purple',
       archivedAt: null,
       version: 1,
       usedLimitCents: 150_000,

@@ -1,0 +1,2 @@
+ALTER TABLE "credit_cards" ADD COLUMN "visual_theme" text;--> statement-breakpoint
+ALTER TABLE "credit_cards" ADD CONSTRAINT "credit_cards_visual_theme_valid" CHECK ("credit_cards"."visual_theme" IS NULL OR "credit_cards"."visual_theme" IN ('obsidian', 'purple', 'orange', 'red', 'blue', 'navy', 'green', 'teal', 'gold', 'graphite'));

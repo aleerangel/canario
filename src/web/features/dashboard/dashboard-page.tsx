@@ -258,6 +258,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       (data?.walletCards ?? []).map((card) => ({
         cardId: card.cardId,
         name: card.name,
+        resolvedVisualTheme: card.resolvedVisualTheme,
         currentInvoiceCents: card.currentInvoiceCents,
         closingDate: card.closingDate,
         dueDate: card.dueDate,

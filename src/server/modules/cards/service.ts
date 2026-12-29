@@ -3,8 +3,11 @@ import {
   buildInvoiceCycleDates,
   calculateCardLimitSummary,
   calculateInvoiceFinancials,
+  isCardVisualTheme,
+  resolveCardVisualTheme,
   resolveInvoiceCycleForPurchaseDate,
   sortWalletCardsByNextDue,
+  type CardVisualTheme,
   type InvoiceStatus,
 } from '../../../domain/cards';
 import type {
@@ -59,6 +62,10 @@ export interface PayInvoiceResponse {
   invoice: InvoiceSummaryDto & { id: string; version: number };
   consumedReservationCents: number;
   releasedReservationCents: number;
+}
+
+function toCardVisualTheme(value: string | null | undefined): CardVisualTheme | null {
+  return isCardVisualTheme(value) ? value : null;
 }
 
 function toReservationDto(row: ExpenseReservationRow): ReservationDto {
@@ -294,6 +301,8 @@ async function buildCardSummaries(
       }
     }
 
+    const visualTheme = toCardVisualTheme(card.visualTheme);
+
     return {
       id: card.id,
       name: card.name,
@@ -303,6 +312,8 @@ async function buildCardSummaries(
       closingDay: card.closingDay,
       dueDay: card.dueDay,
       defaultAccountId: card.defaultAccountId,
+      visualTheme,
+      resolvedVisualTheme: resolveCardVisualTheme(card.name, visualTheme),
       archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
       openInvoicesCount: openInvoices.length,
       currentInvoice,
@@ -374,6 +385,7 @@ export async function createCard(
           closingDay: input.closingDay,
           dueDay: input.dueDay,
           defaultAccountId: input.defaultAccountId ?? null,
+          visualTheme: input.visualTheme ?? null,
           version: 1,
           createdAt: now,
           updatedAt: now,
@@ -439,6 +451,7 @@ export async function updateCard(
       if (input.closingDay !== undefined) patch.closingDay = input.closingDay;
       if (input.dueDay !== undefined) patch.dueDay = input.dueDay;
       if (input.defaultAccountId !== undefined) patch.defaultAccountId = input.defaultAccountId;
+      if (input.visualTheme !== undefined) patch.visualTheme = input.visualTheme;
       if (input.archived !== undefined) patch.archivedAt = input.archived ? now : null;
 
       const [updated] = await tx
@@ -704,6 +717,8 @@ export async function getInvoiceDetail(
       closingDay: card.closingDay,
       dueDay: card.dueDay,
       defaultAccountId: card.defaultAccountId,
+      visualTheme: toCardVisualTheme(card.visualTheme),
+      resolvedVisualTheme: resolveCardVisualTheme(card.name, toCardVisualTheme(card.visualTheme)),
     },
     items: itemRows.map((row) => toTransactionDto(row, 0)),
     payments: paymentRows.map((row) => toInvoicePaymentDto(row.payment, row.accountName)),

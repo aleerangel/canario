@@ -33,6 +33,7 @@ export const creditCards = pgTable(
     defaultAccountId: uuid('default_account_id').references(() => accounts.id, {
       onDelete: 'set null',
     }),
+    visualTheme: text('visual_theme'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -42,6 +43,10 @@ export const creditCards = pgTable(
     check('credit_cards_limit_non_negative', sql`${table.limitCents} >= 0`),
     check('credit_cards_closing_day_range', sql`${table.closingDay} >= 1 AND ${table.closingDay} <= 31`),
     check('credit_cards_due_day_range', sql`${table.dueDay} >= 1 AND ${table.dueDay} <= 31`),
+    check(
+      'credit_cards_visual_theme_valid',
+      sql`${table.visualTheme} IS NULL OR ${table.visualTheme} IN ('obsidian', 'purple', 'orange', 'red', 'blue', 'navy', 'green', 'teal', 'gold', 'graphite')`,
+    ),
     check('credit_cards_version_positive', sql`${table.version} >= 1`),
     index('idx_credit_cards_user').on(table.userId),
   ],

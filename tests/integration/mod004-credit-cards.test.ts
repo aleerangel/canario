@@ -538,4 +538,137 @@ describe('MOD-004 — Integracao PostgreSQL 16 (Cartoes, Faturas, Pagamentos, Re
     expect(dashAfter.status).toBe(200);
     expect(dashAfter.body.monthlySummary.consolidated.expenseCents).toBe(50_000);
   });
+
+  it('persiste e resolve visualTheme (automatico, override manual, PATCH exclusivo, reset para null, rejeicao 422 e paridade com dashboard — CR-012)', async () => {
+    const titular = await createAuthenticatedTestUser(connection.db, {
+      email: 'temas-cartoes@canario.test',
+      name: 'Titular Temas',
+    });
+
+    // 1. Criacao automatica (visualTheme omitido -> null, inferencia por nome)
+    const autoCardRes = await titular.requestJson<{ card: CreditCardSummaryDto }>('/api/v1/cards', {
+      method: 'POST',
+      body: {
+        name: 'Mercado Pago',
+        limitCents: 400_000,
+        closingDay: 8,
+        dueDay: 15,
+      },
+    });
+    expect(autoCardRes.status).toBe(201);
+    expect(autoCardRes.body.card.visualTheme).toBeNull();
+    expect(autoCardRes.body.card.resolvedVisualTheme).toBe('blue');
+
+    // 2. Criacao com override manual explicito
+    const manualCardRes = await titular.requestJson<{ card: CreditCardSummaryDto }>('/api/v1/cards', {
+      method: 'POST',
+      body: {
+        name: 'Nubank Ultravioleta',
+        limitCents: 900_000,
+        closingDay: 10,
+        dueDay: 18,
+        visualTheme: 'teal',
+      },
+    });
+    expect(manualCardRes.status).toBe(201);
+    expect(manualCardRes.body.card.visualTheme).toBe('teal');
+    expect(manualCardRes.body.card.resolvedVisualTheme).toBe('teal');
+
+    // 3. Rejeicao 422 para tema invalido (POST e PATCH)
+    const invalidCreate = await titular.requestJson<{
+      error: { code: string; stateMutated: boolean };
+    }>('/api/v1/cards', {
+      method: 'POST',
+      body: {
+        name: 'Cartao Invalido',
+        limitCents: 100_000,
+        closingDay: 5,
+        dueDay: 12,
+        visualTheme: 'neon-pink',
+      },
+    });
+    expect(invalidCreate.status).toBe(422);
+    expect(invalidCreate.body.error.code).toBe('VALIDATION_ERROR');
+    expect(invalidCreate.body.error.stateMutated).toBe(false);
+
+    const invalidPatch = await titular.requestJson<{
+      error: { code: string; stateMutated: boolean };
+    }>(`/api/v1/cards/${autoCardRes.body.card.id}`, {
+      method: 'PATCH',
+      body: {
+        visualTheme: 'invalid-theme',
+        expectedVersion: 1,
+      },
+    });
+    expect(invalidPatch.status).toBe(422);
+    expect(invalidPatch.body.error.code).toBe('VALIDATION_ERROR');
+    expect(invalidPatch.body.error.stateMutated).toBe(false);
+
+    // 4. PATCH alterando exclusivamente visualTheme (automatico -> override manual)
+    const patchToManual = await titular.requestJson<{ card: CreditCardSummaryDto }>(
+      `/api/v1/cards/${autoCardRes.body.card.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          visualTheme: 'gold',
+          expectedVersion: 1,
+        },
+      },
+    );
+    expect(patchToManual.status).toBe(200);
+    expect(patchToManual.body.card.version).toBe(2);
+    expect(patchToManual.body.card.visualTheme).toBe('gold');
+    expect(patchToManual.body.card.resolvedVisualTheme).toBe('gold');
+
+    // 5. PATCH resetando visualTheme para null (volta ao modo automatico)
+    const patchBackToAuto = await titular.requestJson<{ card: CreditCardSummaryDto }>(
+      `/api/v1/cards/${manualCardRes.body.card.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          visualTheme: null,
+          expectedVersion: 1,
+        },
+      },
+    );
+    expect(patchBackToAuto.status).toBe(200);
+    expect(patchBackToAuto.body.card.version).toBe(2);
+    expect(patchBackToAuto.body.card.visualTheme).toBeNull();
+    expect(patchBackToAuto.body.card.resolvedVisualTheme).toBe('purple');
+
+    // 6. Compra no cartao para validar tambem invoiceDetailResponseSchema.card
+    const txRes = await titular.requestJson<{ transaction: TransactionDto }>('/api/v1/transactions', {
+      method: 'POST',
+      body: {
+        kind: 'expense',
+        scope: 'personal',
+        amountCents: 15_000,
+        description: 'Compra Teste Tema',
+        dueDate: '2026-06-05',
+        creditCardId: autoCardRes.body.card.id,
+      },
+    });
+    expect(txRes.status).toBe(201);
+    const invDetail = await titular.requestJson<InvoiceDetailResponseDto>(
+      `/api/v1/invoices/${txRes.body.transaction.invoiceId!}`,
+    );
+    expect(invDetail.status).toBe(200);
+    expect(invDetail.body.card.visualTheme).toBe('gold');
+    expect(invDetail.body.card.resolvedVisualTheme).toBe('gold');
+
+    // 7. Paridade exata entre GET /api/v1/cards e GET /api/v1/dashboard
+    const [cardsRes, dashRes] = await Promise.all([
+      titular.requestJson<{ cards: CreditCardSummaryDto[] }>('/api/v1/cards'),
+      titular.requestJson<DashboardResponseDto>('/api/v1/dashboard?scope=all&evolutionMonths=6'),
+    ]);
+    expect(cardsRes.status).toBe(200);
+    expect(dashRes.status).toBe(200);
+
+    for (const card of cardsRes.body.cards) {
+      const dashCard = dashRes.body.walletCards.find((w) => w.cardId === card.id);
+      expect(dashCard).toBeDefined();
+      expect(dashCard?.visualTheme).toBe(card.visualTheme);
+      expect(dashCard?.resolvedVisualTheme).toBe(card.resolvedVisualTheme);
+    }
+  });
 });
