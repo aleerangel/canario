@@ -1134,4 +1134,96 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
       within(yieldsCardCustom).getByRole('button', { name: /Abrir ações de Contas da Casa/i }),
     ).toBeInTheDocument();
   });
+
+  it('posiciona Rendimentos da carteira imediatamente após Patrimônio consolidado e renderiza cada caixinha de Reserva & Metas em Card individual sem cards aninhados (CR-017)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(WALLET_FIXTURE, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const view = renderWallet();
+
+    const patrimonyCard = await screen.findByLabelText('Patrimônio consolidado');
+    const yieldsCard = screen.getByLabelText('Rendimentos da carteira');
+    const operationalCard = screen.getByLabelText('Contas operacionais');
+
+    // Ordem estrita na coluna esquerda: Patrimônio consolidado -> Rendimentos da carteira -> Contas operacionais
+    expect(patrimonyCard.parentElement).toBe(yieldsCard.parentElement);
+    expect(yieldsCard.parentElement).toBe(operationalCard.parentElement);
+    expect(patrimonyCard.nextElementSibling).toBe(yieldsCard);
+    expect(yieldsCard.nextElementSibling).toBe(operationalCard);
+    expect(
+      patrimonyCard.compareDocumentPosition(yieldsCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      yieldsCard.compareDocumentPosition(operationalCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Reserva & Metas como <section> com 1 <Card> individual por caixinha (zero cards aninhados)
+    const pocketsSection = screen.getByRole('region', {
+      name: 'Reserva de emergência e caixinhas de meta',
+    });
+    expect(pocketsSection.tagName).toBe('SECTION');
+    expect(pocketsSection.className).not.toContain('rounded-card');
+    expect(within(pocketsSection).getByRole('heading', { name: 'Reserva & Metas' })).toBeInTheDocument();
+    expect(within(pocketsSection).getByText('CDI 14,15% a.a.')).toBeInTheDocument();
+
+    const pocketCards = pocketsSection.querySelectorAll('.rounded-card');
+    expect(pocketCards).toHaveLength(2);
+    expect(pocketsSection.querySelector('.rounded-card .rounded-card')).toBeNull();
+    expect(pocketsSection.querySelector('.divide-y')).toBeNull();
+
+    // Cada caixinha agrupa os 4 KPIs em bg-surface-subtle rounded-control e preserva money-value whitespace-nowrap
+    pocketCards.forEach((card) => {
+      const kpiGrid = card.querySelector('.bg-surface-subtle.rounded-control');
+      expect(kpiGrid).not.toBeNull();
+      expect(kpiGrid?.className).toContain('grid-cols-2');
+      expect(kpiGrid?.className).not.toContain('border-t');
+
+      const moneyValues = card.querySelectorAll('.money-value');
+      expect(moneyValues.length).toBeGreaterThanOrEqual(5);
+      moneyValues.forEach((el) => {
+        expect(el.className).toContain('whitespace-nowrap');
+        expect(el.className).not.toContain('truncate');
+        expect(el.className).not.toContain('text-ellipsis');
+      });
+    });
+
+    await expectNoA11yViolations(view.container);
+
+    // Estado vazio em Reserva & Metas: 1 único <Card> dentro da <section>
+    cleanup();
+    vi.restoreAllMocks();
+
+    const fixtureWithoutPockets = {
+      ...WALLET_FIXTURE,
+      accounts: [WALLET_FIXTURE.accounts[0], WALLET_FIXTURE.accounts[1]],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/wallet')) {
+        return jsonResponse(fixtureWithoutPockets, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        return jsonResponse({ transactions: [], nextCursor: null }, 200);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const emptyView = renderWallet();
+    const emptySection = await screen.findByRole('region', {
+      name: 'Reserva de emergência e caixinhas de meta',
+    });
+    expect(emptySection.tagName).toBe('SECTION');
+    expect(emptySection.querySelectorAll('.rounded-card')).toHaveLength(1);
+    expect(within(emptySection).getByRole('button', { name: 'Criar caixinha' })).toBeInTheDocument();
+    await expectNoA11yViolations(emptyView.container);
+  });
 });
