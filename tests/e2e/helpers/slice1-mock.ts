@@ -1,7 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import type { CategoryDto } from '../../../src/domain/contracts/categories';
-import type { TransactionDto } from '../../../src/domain/contracts/transactions';
+import type {
+  TransactionDto,
+  TransactionsSummaryDto,
+} from '../../../src/domain/contracts/transactions';
 import type { AccountSummaryDto } from '../../../src/domain/contracts/wallet';
+import { calculateMonthlySummary } from '../../../src/domain/ledger';
 import {
   mockAuthenticatedSession,
   type MockUserProfile,
@@ -35,11 +39,14 @@ export interface Slice1MockOptions {
   user?: Partial<MockUserProfile>;
   pageSize?: number;
   transactionCreateDelayMs?: number;
+  extraTransactions?: (currentMonth: string) => TransactionDto[];
+  summaryOverride?: TransactionsSummaryDto;
 }
 
 export interface Slice1MockController {
   getMutations: () => RecordedMutationRequest[];
   getWalletRequests: () => string[];
+  getTransactionsRequests: () => string[];
   getAccounts: () => AccountSummaryDto[];
   getTransactions: () => TransactionDto[];
 }
@@ -401,9 +408,13 @@ export async function mockSlice1Api(
   const currentMonth = getCurrentYearMonthSaoPaulo();
   let accounts = createInitialAccounts();
   const categories = createInitialCategories();
-  let transactions = createInitialTransactions(currentMonth);
+  let transactions = [
+    ...createInitialTransactions(currentMonth),
+    ...(options.extraTransactions ? options.extraTransactions(currentMonth) : []),
+  ];
   const mutations: RecordedMutationRequest[] = [];
   const walletRequests: string[] = [];
+  const transactionsRequests: string[] = [];
 
   const pageSize = options.pageSize ?? 50;
   const txCreateDelayMs = options.transactionCreateDelayMs ?? 0;
@@ -825,6 +836,7 @@ export async function mockSlice1Api(
     const method = route.request().method();
 
     if (method === 'GET' && url.pathname === '/api/v1/transactions') {
+      transactionsRequests.push(url.search);
       const month = url.searchParams.get('month');
       const scope = url.searchParams.get('scope');
       const status = url.searchParams.get('status');
@@ -859,6 +871,23 @@ export async function mockSlice1Api(
         filtered = filtered.filter((tx) => tx.description.toLowerCase().includes(q));
       }
 
+      const isItemized = Boolean(categoryId || q);
+      const computedSummary = calculateMonthlySummary(filtered, month ?? currentMonth, {
+        excludeCreditCardItems: !isItemized,
+      });
+      const summary: TransactionsSummaryDto = options.summaryOverride ?? {
+        consolidated: {
+          incomeCents: computedSummary.consolidated.incomeCents,
+          expenseCents: computedSummary.consolidated.expenseCents,
+          balanceCents: computedSummary.consolidated.balanceCents,
+        },
+        planned: {
+          incomeCents: computedSummary.planned.incomeCents,
+          expenseCents: computedSummary.planned.expenseCents,
+          balanceCents: computedSummary.planned.balanceCents,
+        },
+      };
+
       let startIndex = 0;
       if (cursor) {
         const [, cursorId] = cursor.split('|');
@@ -877,6 +906,8 @@ export async function mockSlice1Api(
         body: JSON.stringify({
           transactions: slice,
           nextCursor,
+          totalCount: filtered.length,
+          summary,
         }),
       });
       return;
@@ -948,6 +979,7 @@ export async function mockSlice1Api(
   return {
     getMutations: () => mutations,
     getWalletRequests: () => walletRequests,
+    getTransactionsRequests: () => transactionsRequests,
     getAccounts: () => accounts,
     getTransactions: () => transactions,
   };
