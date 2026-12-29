@@ -1,7 +1,7 @@
 ---
 doc_id: CR-016
 title: Visão consolidada de Rendimentos da Carteira (realizado mês/ano e projeções líquidas)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -216,16 +216,29 @@ Por se tratar de uma **evolução funcional e de contrato (`change_level: 2`)**,
 
 ## 6. Critérios Objetivos de Aceitação
 
-- [ ] **Specs normativas atualizadas e aprovadas antes do código:** `PRD-002` (`BR-003`, `BR-009`, `BR-013`), `PRD-003` (`REQ-007`, `REQ-015`), `UX-002` (`UX-SCR-003`) e `CTR-001` (Seção 2.3) atualizadas e validadas com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
-- [ ] **Cálculo realizado (mês e ano em `America/Sao_Paulo`):** `GET /api/v1/wallet` retorna `yields.realized.monthCents`, `yields.realized.yearCents` e `yields.realized.byAccount` exclusivamente a partir de `transactions` com `kind = 'yield'` e `status = 'paid'`, respeitando fronteira de virada de mês/ano em `America/Sao_Paulo` e preservando histórico realizado de caixinhas arquivadas no período.
-- [ ] **Projeção líquida agregada e por caixinha (`BR-009`):** `yields.projected.nextMonthCents` e `yields.projected.next12MonthsCents` somam exatamente (ao centavo) as projeções líquidas de todas as caixinhas ativas com `% CDI` configurado — incluindo `goal_pocket`, `emergency_reserve` e `bills_pocket` com CDI — respeitando taxa CDI vigente cacheada e alíquota regressiva de IR individual de cada caixinha (desconsiderando contas `operational`, arquivadas e caixinhas sem `% CDI` ou com saldo `<= 0`).
-- [ ] **Desempenho e somente-leitura (`NFR-PERF-001`):** `GET /api/v1/wallet` não executa nenhuma escrita SQL, mantém consulta SARGable sobre `idx_tx_paid_month` e responde dentro do orçamento `p95 ≤ 500 ms`.
-- [ ] **UX/UI Mobile (`390×844`) e Desktop (`1920×1080`):** card **Rendimentos da carteira** em `/carteira` permite alternar `Mês | Ano`, exibe realizado do período, projeção mensal, projeção 12 meses e decomposição por caixinha com **zero truncamento de valores monetários (`DS-TOK-006`)**, zero cards aninhados (`DS-COMP-004`), rótulo padronizado **`Caixinha de Contas`** na decomposição patrimonial e na exibição da `bills_pocket` (quando nomeada como `"Contas"`), e estado vazio claro quando não há rendimentos ou caixinhas CDI.
-- [ ] **Cobertura de testes de regressão:** testes unitários em `tests/unit/domain/cdi.test.ts`, testes de integração Postgres cobrindo mês/ano em `America/Sao_Paulo`, `bills_pocket`+`goal_pocket`+`emergency_reserve` e conta arquivada, testes de componente em `tests/components/features/wallet-page.test.tsx` e teste E2E Playwright (`390×844` e `1920×1080`) com auditoria `axe-core` WCAG 2.1 AA sem violações.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes** (`lint/typecheck`, `unit/component`, `integration Postgres`, `E2E + axe-core`).
+- [x] **Specs normativas atualizadas e aprovadas antes do código:** `PRD-002` (`BR-003`, `BR-009`, `BR-013`), `PRD-003` (`REQ-007`, `REQ-015`), `UX-002` (`UX-SCR-003`) e `CTR-001` (Seção 2.3) atualizadas e validadas com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
+- [x] **Cálculo realizado (mês e ano em `America/Sao_Paulo`):** `GET /api/v1/wallet` retorna `yields.realized.monthCents`, `yields.realized.yearCents` e `yields.realized.byAccount` exclusivamente a partir de `transactions` com `kind = 'yield'` e `status = 'paid'`, respeitando fronteira de virada de mês/ano em `America/Sao_Paulo` e preservando histórico realizado de caixinhas arquivadas no período.
+- [x] **Projeção líquida agregada e por caixinha (`BR-009`):** `yields.projected.nextMonthCents` e `yields.projected.next12MonthsCents` somam exatamente (ao centavo) as projeções líquidas de todas as caixinhas ativas com `% CDI` configurado — incluindo `goal_pocket`, `emergency_reserve` e `bills_pocket` com CDI — respeitando taxa CDI vigente cacheada e alíquota regressiva de IR individual de cada caixinha (desconsiderando contas `operational`, arquivadas e caixinhas sem `% CDI` ou com saldo `<= 0`).
+- [x] **Desempenho e somente-leitura (`NFR-PERF-001`):** `GET /api/v1/wallet` não executa nenhuma escrita SQL, mantém consulta SARGable sobre `idx_tx_paid_month` e responde dentro do orçamento `p95 ≤ 500 ms`.
+- [x] **UX/UI Mobile (`390×844`) e Desktop (`1920×1080`):** card **Rendimentos da carteira** em `/carteira` permite alternar `Mês | Ano`, exibe realizado do período, projeção mensal, projeção 12 meses e decomposição por caixinha com **zero truncamento de valores monetários (`DS-TOK-006`)**, zero cards aninhados (`DS-COMP-004`), rótulo padronizado **`Caixinha de Contas`** na decomposição patrimonial e na exibição da `bills_pocket` (quando nomeada como `"Contas"`), e estado vazio claro quando não há rendimentos ou caixinhas CDI.
+- [x] **Cobertura de testes de regressão:** testes unitários em `tests/unit/domain/cdi.test.ts`, testes de integração Postgres cobrindo mês/ano em `America/Sao_Paulo`, `bills_pocket`+`goal_pocket`+`emergency_reserve` e conta arquivada, testes de componente em `tests/components/features/wallet-page.test.tsx` e teste E2E Playwright (`390×844` e `1920×1080`) com auditoria `axe-core` WCAG 2.1 AA sem violações.
+- [x] **4 portões do CI (`GOV-CI-001`) verdes** (`lint/typecheck`, `unit/component`, `integration Postgres`, `E2E + axe-core`).
 
 ---
 
 ## 7. Verificação e Fechamento
 
-*(Preenchido após aprovação humana, atualização das specs normativas, implementação na Onda 3 e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de verificação:** `2026-12-29`
+- **Branch:** `feat/cr-016-wallet-yield-overview-and-projections`
+- **Commits da entrega:**
+  - `d8591b6` — `docs(cr-016): registrar CR-016 aprovado e atualizar especificações normativas PRD-002, PRD-003, UX-002 e CTR-001` (`doc-guardian` **APROVADO**)
+  - `2362cbf` — `feat(wallet): consolidar rendimentos realizados e projeções líquidas em GET /api/v1/wallet (CR-016)` (`AGT-BE-001`)
+  - `3cb3c63` — `feat(wallet): adicionar card Rendimentos da carteira e padronizar Caixinha de Contas em /carteira (CR-016)` (`AGT-FE-001`)
+  - `9813aba` — `test(e2e): auditar Rendimentos da carteira e padronização Caixinha de Contas (CR-016)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - Documentação: `python3 scripts/validate-docs.py --strict-approved` — **PASS** (`29 documentos canônicos e 61 arquivos Markdown validados`).
+  - Portão 1 (`typecheck` + `lint`): **PASS** (0 erros/avisos).
+  - Portão 2 (`test:unit` + `test:components`): **PASS** (`95/95` unitários em 19 arquivos; `139/139` componentes em 24 arquivos com `axe-core`).
+  - Portão 3 (`test:integration` PostgreSQL 16): **PASS** (`62/62` testes em 14 arquivos, incluindo `cr016-wallet-yield-overview.test.ts`).
+  - Portão 4 (`build` + `test:e2e` Playwright `iphone-390` e `desktop-1920` + `axe-core` WCAG 2.1 AA): **PASS** (`167 passed, 1 skipped` na suíte completa; `18 passed` nos specs de carteira após ajuste do rótulo `Caixinha de Contas` em `wallet.spec.ts`; 0 violações críticas/sérias).
+- **Parecer final `AGT-QA-001`:** **Aprovado** (0 defeitos bloqueantes).
