@@ -51,6 +51,11 @@ export {
 } from './button';
 
 export {
+  HoldToDeleteButton,
+  type HoldToDeleteButtonProps,
+} from './hold-to-delete-button';
+
+export {
   MoneyInput,
   formatCentsToBRL,
   formatCentsToBRLInput,

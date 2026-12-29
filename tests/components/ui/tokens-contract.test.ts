@@ -27,6 +27,7 @@ describe('Contrato de tokens.css (DS-001)', () => {
       '--color-semantic-positive: #34D399;',
       '--color-semantic-warning: #F5B027;',
       '--color-semantic-danger: #FB7185;',
+      '--color-semantic-danger-fill: #BE123C;',
       '--color-semantic-info: #93C5FD;',
       '--color-semantic-neutral-bar: #949DB2;',
     ];
