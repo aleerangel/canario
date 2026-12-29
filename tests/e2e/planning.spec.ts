@@ -4,6 +4,7 @@ import {
   assertNoHorizontalOverflow,
   assertNoInternalSpecCodes,
 } from './helpers/auth-mock';
+import { holdButton } from './helpers/hold-to-delete';
 import { assertNoMonetaryEllipsis } from './helpers/slice1-mock';
 import {
   assertStrictSlice4A11y,
@@ -207,10 +208,10 @@ test.describe('Planejamento (/planejar — SLICE-4-QA, MOD-005, REQ-010/011, BR-
         .filter((m) => m.method === 'DELETE' && m.pathname.includes(SLICE4_IDS.catBothPersonal)),
     ).toHaveLength(0);
 
-    // Confirma exclusão → servidor arquiva automaticamente para preservar lançamentos
+    // Confirma exclusão por hold-to-delete → servidor arquiva automaticamente para preservar lançamentos
     await editDialog.getByRole('button', { name: 'Excluir' }).click();
     await expect(confirmDialog).toBeVisible();
-    await confirmDialog.getByRole('button', { name: 'Confirmar exclusão' }).click();
+    await holdButton(page, confirmDialog.getByRole('button', { name: 'Confirmar exclusão' }));
 
     await expect(
       page
