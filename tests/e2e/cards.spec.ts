@@ -423,13 +423,13 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
     await amountInput.pressSequentially('1234567'); // R$ 12.345,67
     await expect(amountInput).toHaveValue('12.345,67');
 
-    // Largura total no fluxo de cartão no Desktop (mesma largura do campo Descrição)
+    // Largura total no fluxo de cartão no Desktop (ocupa 100% da largura útil do formulário, ~420px)
     if (testInfo.project.name === 'desktop-1920') {
-      const descBox = await txDialog.getByLabel(/Descrição/i).boundingBox();
+      const formBox = await txDialog.locator('form').boundingBox();
       const fullTriggerBox = await installmentsTrigger.boundingBox();
-      expect(descBox).not.toBeNull();
+      expect(formBox).not.toBeNull();
       expect(fullTriggerBox).not.toBeNull();
-      expect(Math.abs(fullTriggerBox!.width - descBox!.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(fullTriggerBox!.width - formBox!.width)).toBeLessThanOrEqual(2);
       expect(fullTriggerBox!.width).toBeGreaterThanOrEqual(380);
     }
 
