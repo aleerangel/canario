@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  batchInvoiceResultSchema,
+  batchTransactionsResponseSchema,
   batchTransactionsSchema,
   createTransactionSchema,
   decodeTransactionCursor,
@@ -136,6 +138,134 @@ describe('domain/contracts (wallet & transactions)', () => {
         valueCents: 105_000,
         date: '2026-05-20',
         destination: { type: 'apply_reservation', invoiceId: invId },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('valida batchTransactionsSchema com transactionIds, invoiceIds e lotes mistos (CR-014)', () => {
+    const makeUuid = (n: number) =>
+      `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const pocketId = makeUuid(999);
+    const tx1 = makeUuid(1);
+    const inv1 = makeUuid(101);
+    const inv2 = makeUuid(102);
+
+    // Somente transactionIds (retrocompatibilidade)
+    const onlyTx = batchTransactionsSchema.parse({
+      action: 'settle',
+      transactionIds: [tx1],
+    });
+    expect(onlyTx.transactionIds).toEqual([tx1]);
+    expect(onlyTx.invoiceIds).toEqual([]);
+
+    // Somente invoiceIds
+    const onlyInv = batchTransactionsSchema.parse({
+      action: 'settle',
+      invoiceIds: [inv1, inv2],
+    });
+    expect(onlyInv.transactionIds).toEqual([]);
+    expect(onlyInv.invoiceIds).toEqual([inv1, inv2]);
+
+    // Lote misto (despesas + faturas) em reserve com billsPocketAccountId
+    const mixedReserve = batchTransactionsSchema.parse({
+      action: 'reserve',
+      transactionIds: [tx1],
+      invoiceIds: [inv1],
+      billsPocketAccountId: pocketId,
+    });
+    expect(mixedReserve.transactionIds).toEqual([tx1]);
+    expect(mixedReserve.invoiceIds).toEqual([inv1]);
+
+    // Exatamente 50 itens unicos no total (25 tx + 25 inv) -> valido
+    const tx25 = Array.from({ length: 25 }, (_, i) => makeUuid(i + 1));
+    const inv25 = Array.from({ length: 25 }, (_, i) => makeUuid(i + 101));
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        transactionIds: tx25,
+        invoiceIds: inv25,
+      }).success,
+    ).toBe(true);
+
+    // 50 unicos com duplicatas -> valido
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        transactionIds: [...tx25, tx25[0]!],
+        invoiceIds: [...inv25, inv25[0]!],
+      }).success,
+    ).toBe(true);
+
+    // Lote vazio (sem arrays ou arrays vazios) -> rejeitado
+    expect(batchTransactionsSchema.safeParse({ action: 'settle' }).success).toBe(false);
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        transactionIds: [],
+        invoiceIds: [],
+      }).success,
+    ).toBe(false);
+
+    // Mais de 50 itens unicos no somatorio (26 tx + 25 inv = 51) -> rejeitado
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        transactionIds: [...tx25, makeUuid(26)],
+        invoiceIds: inv25,
+      }).success,
+    ).toBe(false);
+
+    // Mais de 50 faturas unicas -> rejeitado
+    const inv51 = Array.from({ length: 51 }, (_, i) => makeUuid(i + 200));
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        invoiceIds: inv51,
+      }).success,
+    ).toBe(false);
+
+    // action: 'reserve' sem billsPocketAccountId (apenas faturas) -> rejeitado
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'reserve',
+        invoiceIds: [inv1],
+      }).success,
+    ).toBe(false);
+
+    // UUID invalido em invoiceIds -> rejeitado
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        invoiceIds: ['nao-e-uuid'],
+      }).success,
+    ).toBe(false);
+
+    // Strict rejeita campos desconhecidos
+    expect(
+      batchTransactionsSchema.safeParse({
+        action: 'settle',
+        invoiceIds: [inv1],
+        extraField: true,
+      }).success,
+    ).toBe(false);
+
+    // Valida schemas de resposta (CTR-001)
+    const sampleInvoiceResult = {
+      id: inv1,
+      status: 'paid' as const,
+      remainingCents: 0,
+      reservedCents: 0,
+      uncoveredCents: 0,
+      coverageStatus: 'unreserved' as const,
+      version: 2,
+    };
+    expect(batchInvoiceResultSchema.safeParse(sampleInvoiceResult).success).toBe(true);
+    expect(
+      batchTransactionsResponseSchema.safeParse({
+        action: 'settle',
+        processedCount: 1,
+        transactions: [],
+        invoices: [sampleInvoiceResult],
       }).success,
     ).toBe(true);
   });

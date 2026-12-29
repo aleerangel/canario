@@ -276,10 +276,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
   const radarItems = useMemo(() => data?.radar ?? [], [data]);
   const selectedRadarItems = useMemo(
-    () =>
-      radarItems.filter(
-        (item) => item.itemType !== 'invoice' && selectedRadarIds.has(item.id),
-      ),
+    () => radarItems.filter((item) => selectedRadarIds.has(item.id)),
     [radarItems, selectedRadarIds],
   );
   const selectedRadarTotalCents = useMemo(
@@ -395,24 +392,32 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
     try {
       await batchGuard.runExclusive(async (idempotencyKey) => {
-        const transactionIds = selectedRadarItems.map((item) => item.id);
+        const transactionIds = selectedRadarItems
+          .filter((item) => item.itemType !== 'invoice')
+          .map((item) => item.id);
+        const invoiceIds = selectedRadarItems
+          .filter((item) => item.itemType === 'invoice')
+          .map((item) => item.id);
+
         await batchMutation.mutateAsync({
           input:
             action === 'reserve'
               ? {
                   action: 'reserve',
                   transactionIds,
+                  invoiceIds,
                   billsPocketAccountId: billsPocket?.id,
                 }
               : {
                   action: 'settle',
                   transactionIds,
+                  invoiceIds,
                   paidDate: data?.referenceDate,
                 },
           idempotencyKey,
         });
 
-        const count = transactionIds.length;
+        const count = transactionIds.length + invoiceIds.length;
         const label =
           action === 'reserve'
             ? count === 1
@@ -1029,7 +1034,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                   <div>
                     {radarItems.map((item) => {
                       const isInvoiceItem = item.itemType === 'invoice';
-                      const isChecked = !isInvoiceItem && selectedRadarIds.has(item.id);
+                      const isChecked = selectedRadarIds.has(item.id);
                       const status = item.isOverdue
                         ? 'overdue'
                         : item.coverageStatus === 'reserved'
@@ -1050,11 +1055,12 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                           key={item.id}
                           status={status}
                           leadingSlot={
-                            radarSelecting && !isInvoiceItem ? (
+                            radarSelecting ? (
                               <Checkbox
                                 checked={isChecked}
                                 onCheckedChange={() => handleToggleRadarItem(item.id)}
                                 label={`Selecionar ${item.description}`}
+                                className="[&>label]:sr-only"
                               />
                             ) : undefined
                           }
@@ -1108,21 +1114,21 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                             </div>
                           }
                           onClick={() => {
+                            if (radarSelecting) {
+                              handleToggleRadarItem(item.id);
+                              return;
+                            }
                             if (isInvoiceItem) {
                               onNavigate?.('/carteira/cartoes');
                               return;
                             }
-                            if (radarSelecting) {
-                              handleToggleRadarItem(item.id);
-                            } else {
-                              handleOpenRadarTransaction(item);
-                            }
+                            handleOpenRadarTransaction(item);
                           }}
                           actionLabel={
-                            isInvoiceItem
-                              ? 'Abrir fatura em Cartões'
-                              : radarSelecting
-                                ? 'Alternar seleção'
+                            radarSelecting
+                              ? 'Alternar seleção'
+                              : isInvoiceItem
+                                ? 'Abrir fatura em Cartões'
                                 : 'Abrir lançamento'
                           }
                         />

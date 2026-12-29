@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { addDaysToIsoDate } from '../../src/domain/date';
 import { formatIsoDateShort } from '../../src/web/lib/format';
@@ -343,6 +344,190 @@ test.describe('Painel Principal (/painel — SLICE-2-QA, UX-SCR-001, BR-005, REQ
       .find((m) => m.pathname.endsWith('/transactions/batch') && m.body?.action === 'settle');
     expect(settleBatchCall).toBeDefined();
     expect(settleBatchCall?.idempotencyKey).toBeTruthy();
+  });
+
+  test('CR-014: Radar seleciona fatura de cartão + despesa sem rótulo visível duplicado, reserva e quita em lote atualizando Radar, Wallet e Livre para Gastar', async ({
+    page,
+  }, testInfo) => {
+    const controller = await mockSlice2DashboardApi(page, {
+      scenario: 'healthy',
+      includeRadarInvoice: true,
+      batchDelayMs: 100,
+    });
+    await page.goto('/painel');
+
+    const radarCard = page.getByLabel('Radar de próximos vencimentos');
+    const walletSection = page.getByLabel('Wallet de cartões de crédito');
+    const liquidityTrigger = page.getByRole('button', { name: /Livre para gastar/i });
+
+    // Estado inicial com Fatura Nubank (R$ 800,00) incluída no Radar e na Wallet
+    await expect(radarCard).toContainText('Fatura Nubank (2027-01)');
+    await expect(radarCard).toContainText('R$ 800,00');
+    await expect(walletSection).toContainText('Nubank');
+    await expect(walletSection).toContainText('R$ 800,00');
+    await expect(liquidityTrigger).toContainText('R$ 3.654,50');
+    await expect(liquidityTrigger).toContainText('R$ 2.845,50');
+
+    // Ativa modo Selecionar no Radar
+    await radarCard.getByRole('button', { name: 'Selecionar' }).click();
+    await expect(radarCard.getByRole('button', { name: 'Cancelar' })).toBeVisible();
+
+    // Tanto despesas quanto faturas exibem checkbox acessível
+    const invoiceCheckbox = radarCard.getByRole('checkbox', {
+      name: 'Selecionar Fatura Nubank (2027-01)',
+    });
+    const expenseCheckbox = radarCard.getByRole('checkbox', {
+      name: 'Selecionar Plano de Saúde',
+    });
+    await expect(invoiceCheckbox).toBeVisible();
+    await expect(expenseCheckbox).toBeVisible();
+
+    // Verifica que o texto "Selecionar <Nome>" está visualmente oculto (sr-only) e não duplica o título na tela
+    const labelMetrics = await radarCard.locator('label').evaluateAll((labels) =>
+      labels
+        .filter((el) => (el.textContent ?? '').trim().startsWith('Selecionar '))
+        .map((el) => {
+          const rect = el.getBoundingClientRect();
+          const style = window.getComputedStyle(el);
+          return {
+            text: (el.textContent ?? '').trim(),
+            width: rect.width,
+            height: rect.height,
+            overflow: style.overflow,
+            position: style.position,
+          };
+        }),
+    );
+    expect(labelMetrics.length).toBeGreaterThanOrEqual(2);
+    for (const metric of labelMetrics) {
+      expect(
+        metric.width <= 1 && metric.height <= 1 && metric.overflow === 'hidden',
+        `Rótulo do checkbox "${metric.text}" deve permanecer sr-only (não visível na tela): ${JSON.stringify(metric)}`,
+      ).toBe(true);
+    }
+
+    // Clicar na linha da fatura em modo seleção alterna seleção SEM redirecionar para /carteira/cartoes
+    await radarCard
+      .getByRole('button', { name: 'Alternar seleção: Fatura Nubank (2027-01)' })
+      .click();
+    await expect(page).toHaveURL(/\/painel/);
+    await expect(invoiceCheckbox).toHaveAttribute('aria-checked', 'true');
+
+    // Seleciona também a despesa Plano de Saúde (R$ 450,00) -> 2 selecionados, R$ 1.250,00
+    await expenseCheckbox.click();
+    await expect(expenseCheckbox).toHaveAttribute('aria-checked', 'true');
+
+    const batchBar = page.getByRole('region', { name: /Ações em lote/i });
+    await expect(batchBar).toBeVisible();
+    await expect(batchBar).toContainText('2 selecionadas');
+    await expect(batchBar).toContainText('R$ 1.250,00');
+
+    // Auditoria visual e WCAG 2.1 AA no estado de seleção ativa do Radar
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertNoInternalSpecCodes(page);
+    await assertNoCriticalOrSeriousA11yViolations(
+      page,
+      `/painel radar CR-014 seleção ativa (${testInfo.project.name})`,
+    );
+
+    const axeResults = await new AxeBuilder({ page })
+      .withRules(['label-content-name-mismatch'])
+      .analyze();
+    expect(
+      axeResults.violations,
+      `Violação label-content-name-mismatch detectada no Radar (${testInfo.project.name}): ${JSON.stringify(axeResults.violations)}`,
+    ).toEqual([]);
+
+    // No mobile 390x844, verifica alvos de toque >= 44x44px no estado de seleção ativa
+    if (testInfo.project.name === 'iphone-390') {
+      const mobileSelectionControls = [
+        {
+          label: 'Cancelar (Radar)',
+          locator: radarCard.getByRole('button', { name: 'Cancelar' }),
+        },
+        {
+          label: 'Reservar (BatchActionBar)',
+          locator: batchBar.getByRole('button', { name: 'Reservar' }),
+        },
+        {
+          label: 'Quitar lote (BatchActionBar)',
+          locator: batchBar.getByRole('button', { name: 'Quitar lote' }),
+        },
+        {
+          label: 'Linha Fatura Nubank (2027-01)',
+          locator: radarCard
+            .getByRole('button', { name: /Fatura Nubank \(2027-01\)/i })
+            .first(),
+        },
+      ];
+      for (const control of mobileSelectionControls) {
+        const box = await control.locator.boundingBox();
+        expect(box, `Controle "${control.label}" deve estar visível`).not.toBeNull();
+        expect(
+          box!.height,
+          `Altura de "${control.label}" deve ser >= 44px no mobile`,
+        ).toBeGreaterThanOrEqual(44);
+        expect(
+          box!.width,
+          `Largura de "${control.label}" deve ser >= 44px no mobile`,
+        ).toBeGreaterThanOrEqual(44);
+      }
+    }
+
+    // 1. Aciona Reservar em lote (fatura + despesa)
+    await batchBar.getByRole('button', { name: 'Reservar' }).click();
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: /2 vencimentos reservados na Caixinha de Contas/i }),
+    ).toBeVisible();
+
+    const reserveCall = controller
+      .getMutations()
+      .find((m) => m.pathname.endsWith('/transactions/batch') && m.body?.action === 'reserve');
+    expect(reserveCall).toBeDefined();
+    expect(reserveCall?.idempotencyKey).toBeTruthy();
+    expect(reserveCall?.body?.transactionIds).toEqual([SLICE2_IDS.radarUncoveredPersonal]);
+    expect(reserveCall?.body?.invoiceIds).toEqual([SLICE2_IDS.radarInvoiceNubank]);
+    expect(reserveCall?.body?.billsPocketAccountId).toBe(SLICE2_IDS.billsPocket);
+
+    // Verifica atualização em tempo real: Radar, Wallet e Livre para Gastar
+    await expect(walletSection).toContainText('Reservada');
+    await expect(liquidityTrigger).toContainText('R$ 4.904,50');
+    await expect(liquidityTrigger).toContainText('R$ 1.595,50');
+
+    // 2. Reativa modo Selecionar e executa Quitar lote (Fatura Nubank R$ 800 + Hospedagem Servidor R$ 350)
+    await radarCard.getByRole('button', { name: 'Selecionar' }).click();
+    await radarCard
+      .getByRole('button', { name: 'Alternar seleção: Fatura Nubank (2027-01)' })
+      .click();
+    await radarCard.getByRole('checkbox', { name: 'Selecionar Hospedagem Servidor' }).click();
+    await expect(batchBar).toContainText('2 selecionadas');
+    await expect(batchBar).toContainText('R$ 1.150,00');
+
+    await batchBar.getByRole('button', { name: 'Quitar lote' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: /2 vencimentos quitados em lote/i }),
+    ).toBeVisible();
+
+    const settleCall = controller
+      .getMutations()
+      .find((m) => m.pathname.endsWith('/transactions/batch') && m.body?.action === 'settle');
+    expect(settleCall).toBeDefined();
+    expect(settleCall?.idempotencyKey).toBeTruthy();
+    expect(settleCall?.body?.transactionIds).toEqual([SLICE2_IDS.radarUncoveredBusiness]);
+    expect(settleCall?.body?.invoiceIds).toEqual([SLICE2_IDS.radarInvoiceNubank]);
+
+    // Verifica atualização em tempo real após Quitar lote: Radar, Wallet e Livre para Gastar
+    await expect(radarCard).not.toContainText('Fatura Nubank (2027-01)');
+    await expect(radarCard).not.toContainText('Hospedagem Servidor');
+    await expect(walletSection).toContainText('R$ 0,00');
+    await expect(walletSection).toContainText('Paga');
+    await expect(liquidityTrigger).toContainText('R$ 5.350,00');
+    await expect(liquidityTrigger).toContainText('R$ 1.245,50');
+    await expect(liquidityTrigger).toContainText('R$ 4.104,50');
   });
 
   test('estados transversais (erro com Tentar novamente e vazio com CTA) e auditoria de alvos de toque mobile', async ({

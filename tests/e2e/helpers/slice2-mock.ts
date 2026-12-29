@@ -10,6 +10,7 @@ import type {
   RadarItemDto,
   TodayPendingCardDto,
   TodayPendingItemDto,
+  WalletCardSummaryDto,
 } from '../../../src/domain/contracts/dashboard';
 import type { AccountSummaryDto } from '../../../src/domain/contracts/wallet';
 import { addDaysToIsoDate, addMonthsToYearMonth } from '../../../src/domain/date';
@@ -29,6 +30,8 @@ export const SLICE2_IDS = {
   radarPartial: '55555555-2222-4555-8555-555555555552',
   radarUncoveredPersonal: '55555555-2222-4555-8555-555555555553',
   radarUncoveredBusiness: '55555555-2222-4555-8555-555555555554',
+  cardNubank: '66666666-2222-4666-8666-666666666661',
+  radarInvoiceNubank: '77777777-2222-4777-8777-777777777771',
 } as const;
 
 export type DashboardMockScenario = 'healthy' | 'deficit' | 'empty' | 'error';
@@ -52,6 +55,7 @@ export interface Slice2MockOptions {
   settleDelayMs?: number;
   batchDelayMs?: number;
   failDashboardOnce?: boolean;
+  includeRadarInvoice?: boolean;
 }
 
 export interface Slice2MockController {
@@ -336,7 +340,54 @@ export async function mockSlice2DashboardApi(
       uncoveredCents: 35_000,
       version: 1,
     },
+    ...(options.includeRadarInvoice
+      ? [
+          {
+            id: SLICE2_IDS.radarInvoiceNubank,
+            itemType: 'invoice' as const,
+            invoiceId: SLICE2_IDS.radarInvoiceNubank,
+            kind: 'expense' as const,
+            scope: 'personal' as const,
+            description: 'Fatura Nubank (2027-01)',
+            amountCents: 80_000,
+            dueDate: addDaysToIsoDate(referenceDate, 5),
+            isOverdue: false,
+            accountId: null,
+            accountName: 'Nubank',
+            categoryId: null,
+            categoryName: 'Fatura de cartão',
+            coverageStatus: 'unreserved' as const,
+            reservedCents: 0,
+            uncoveredCents: 80_000,
+            version: 1,
+          },
+        ]
+      : []),
   ];
+
+  // Estado mutável da Wallet de Cartões (quando habilitado no cenário CR-014)
+  let walletCards: WalletCardSummaryDto[] = options.includeRadarInvoice
+    ? [
+        {
+          cardId: SLICE2_IDS.cardNubank,
+          name: 'Nubank',
+          visualTheme: 'purple',
+          resolvedVisualTheme: 'purple',
+          invoiceId: SLICE2_IDS.radarInvoiceNubank,
+          billingMonth: '2027-01',
+          currentInvoiceCents: 80_000,
+          closingDate: addDaysToIsoDate(referenceDate, -2),
+          dueDate: addDaysToIsoDate(referenceDate, 5),
+          usedLimitCents: 80_000,
+          availableLimitCents: 420_000,
+          limitCents: 500_000,
+          invoiceStatus: 'closed',
+          reservedCents: 0,
+          uncoveredCents: 80_000,
+          coverageStatus: 'unreserved',
+        },
+      ]
+    : [];
 
   // Totais mutáveis para refletir quitações e reservas imediatamente
   let settledExtraIncomeBusinessCents = 0;
@@ -610,7 +661,7 @@ export async function mockSlice2DashboardApi(
       referenceDate,
       todayPendingCard,
       freeToSpend: buildFreeToSpend(),
-      walletCards: [],
+      walletCards,
       monthlySummary: buildMonthlySummary(scope),
       categoriesBreakdown: buildCategoriesBreakdown(scope),
       evolution: buildEvolutionSeries(month, evolutionMonths, scope),
@@ -747,6 +798,7 @@ export async function mockSlice2DashboardApi(
     const body = (route.request().postDataJSON() ?? null) as {
       action?: 'reserve' | 'settle';
       transactionIds?: string[];
+      invoiceIds?: string[];
       billsPocketAccountId?: string;
     } | null;
     const idempotencyKey = route.request().headers()['idempotency-key'] ?? null;
@@ -758,28 +810,94 @@ export async function mockSlice2DashboardApi(
       idempotencyKey,
     });
 
-    const ids = new Set(body?.transactionIds ?? []);
+    const txIds = new Set(body?.transactionIds ?? []);
+    const invIds = new Set(body?.invoiceIds ?? []);
+    const allIds = new Set([...txIds, ...invIds]);
+    const invoiceResults: Array<{
+      id: string;
+      status: 'open' | 'closed' | 'partially_paid' | 'paid';
+      remainingCents: number;
+      reservedCents: number;
+      uncoveredCents: number;
+      coverageStatus: 'reserved' | 'partially_reserved' | 'unreserved';
+      version: number;
+    }> = [];
+
     if (body?.action === 'reserve') {
-      radarItems = radarItems.map((item) =>
-        ids.has(item.id)
-          ? {
-              ...item,
-              coverageStatus: 'reserved',
-              reservedCents: item.amountCents,
-              uncoveredCents: 0,
-              version: item.version + 1,
-            }
-          : item,
-      );
+      radarItems = radarItems.map((item) => {
+        if (!allIds.has(item.id)) {
+          return item;
+        }
+        const nextItem: RadarItemDto = {
+          ...item,
+          coverageStatus: 'reserved',
+          reservedCents: item.amountCents,
+          uncoveredCents: 0,
+          version: item.version + 1,
+        };
+        if (item.itemType === 'invoice') {
+          invoiceResults.push({
+            id: item.id,
+            status: 'closed',
+            remainingCents: item.amountCents,
+            reservedCents: item.amountCents,
+            uncoveredCents: 0,
+            coverageStatus: 'reserved',
+            version: nextItem.version,
+          });
+        }
+        return nextItem;
+      });
+
+      if (invIds.size > 0) {
+        walletCards = walletCards.map((card) =>
+          card.invoiceId && invIds.has(card.invoiceId)
+            ? {
+                ...card,
+                reservedCents: card.currentInvoiceCents,
+                uncoveredCents: 0,
+                coverageStatus: 'reserved',
+              }
+            : card,
+        );
+      }
     } else if (body?.action === 'settle') {
-      const settledRadar = radarItems.filter((item) => ids.has(item.id));
+      const settledRadar = radarItems.filter((item) => allIds.has(item.id));
       for (const item of settledRadar) {
         operationalBalanceCents -= item.amountCents;
         if (item.scope === 'personal') {
           settledExtraExpensePersonalCents += item.amountCents;
         }
+        if (item.itemType === 'invoice') {
+          invoiceResults.push({
+            id: item.id,
+            status: 'paid',
+            remainingCents: 0,
+            reservedCents: 0,
+            uncoveredCents: 0,
+            coverageStatus: 'reserved',
+            version: item.version + 1,
+          });
+        }
       }
-      radarItems = radarItems.filter((item) => !ids.has(item.id));
+      radarItems = radarItems.filter((item) => !allIds.has(item.id));
+
+      if (invIds.size > 0) {
+        walletCards = walletCards.map((card) =>
+          card.invoiceId && invIds.has(card.invoiceId)
+            ? {
+                ...card,
+                currentInvoiceCents: 0,
+                usedLimitCents: 0,
+                availableLimitCents: card.limitCents,
+                invoiceStatus: 'paid',
+                reservedCents: 0,
+                uncoveredCents: 0,
+                coverageStatus: 'reserved',
+              }
+            : card,
+        );
+      }
     }
 
     await route.fulfill({
@@ -787,8 +905,9 @@ export async function mockSlice2DashboardApi(
       contentType: 'application/json',
       body: JSON.stringify({
         action: body?.action ?? 'settle',
-        affectedCount: ids.size,
-        transactionIds: Array.from(ids),
+        processedCount: txIds.size + invIds.size,
+        transactions: Array.from(txIds).map((id) => ({ id })),
+        invoices: invoiceResults,
       }),
     });
   });
