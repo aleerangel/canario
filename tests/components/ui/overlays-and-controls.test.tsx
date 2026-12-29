@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   Badge,
   Button,
@@ -28,6 +28,25 @@ import {
   Toast,
 } from '@web/components/ui';
 import { expectNoA11yViolations } from './a11y';
+
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {};
+  }
+  if (!Element.prototype.hasPointerCapture) {
+    Element.prototype.hasPointerCapture = () => false;
+  }
+  if (!Element.prototype.releasePointerCapture) {
+    Element.prototype.releasePointerCapture = () => {};
+  }
+});
 
 afterEach(() => {
   cleanup();
@@ -161,6 +180,85 @@ describe('Primitivos Radix UI, Feedback e Superfícies (DS-COMP-003 a 008)', () 
     expect(switchEl).toHaveAttribute('aria-checked', 'false');
 
     expect(screen.getByLabelText('Conta afetada')).toBeInTheDocument();
+
+    await expectNoA11yViolations(container);
+  });
+
+  it('Select suporta secondaryLabel em 2 colunas com tabularNums e mantém retrocompatibilidade', async () => {
+    const user = userEvent.setup();
+
+    function SelectHarness() {
+      const [installments, setInstallments] = useState('1');
+      const [account, setAccount] = useState('nubank');
+
+      return (
+        <div>
+          <Select
+            label="Parcelas"
+            value={installments}
+            onValueChange={setInstallments}
+            tabularNums
+            options={[
+              { value: '1', label: 'À vista (1x)', secondaryLabel: 'R$ 100,00' },
+              { value: '2', label: '2x', secondaryLabel: 'R$ 50,00' },
+              { value: '3', label: '3x', secondaryLabel: 'R$ 33,33' },
+            ]}
+          />
+
+          <Select
+            label="Conta simples"
+            value={account}
+            onValueChange={setAccount}
+            options={[
+              { value: 'nubank', label: 'Nubank Principal' },
+              { value: 'inter', label: 'Inter Empresa' },
+            ]}
+          />
+        </div>
+      );
+    }
+
+    const { container } = render(<SelectHarness />);
+
+    // Trigger fechado exibe label + secondaryLabel separados por espaço (SC 2.5.3) com tabular-nums e money-value
+    const installmentsTrigger = screen.getByRole('combobox', { name: 'Parcelas' });
+    expect(installmentsTrigger).toHaveClass('tabular-nums', 'h-auto', 'min-h-11');
+    expect(installmentsTrigger.textContent).toBe('À vista (1x) R$ 100,00');
+    const triggerMoney = installmentsTrigger.querySelector('.money-value');
+    expect(triggerMoney).toHaveTextContent('R$ 100,00');
+
+    // Abre o dropdown e valida opções em 2 colunas com secondaryLabel acessível e separador lexical (SC 2.5.3)
+    await user.click(installmentsTrigger);
+
+    const option2x = await screen.findByRole('option', { name: '2x R$ 50,00' });
+    expect(option2x.textContent).toBe('2x R$ 50,00');
+    expect(option2x).toHaveClass('min-h-11', 'tabular-nums');
+    expect(option2x.querySelector('.money-value')).toHaveTextContent('R$ 50,00');
+
+    const option3x = await screen.findByRole('option', { name: '3x R$ 33,33' });
+    expect(option3x.textContent).toBe('3x R$ 33,33');
+    expect(option3x).toHaveClass('min-h-11', 'tabular-nums');
+    expect(option3x.querySelector('.money-value')).toHaveTextContent('R$ 33,33');
+
+    await expectNoA11yViolations(screen.getByRole('listbox'));
+
+    // Seleciona 3x e valida atualização do Trigger fechado
+    await user.click(option3x);
+    expect(installmentsTrigger.textContent).toBe('3x R$ 33,33');
+    expect(installmentsTrigger.querySelector('.money-value')).toHaveTextContent('R$ 33,33');
+
+    // Retrocompatibilidade sem secondaryLabel e sem tabularNums
+    const simpleTrigger = screen.getByRole('combobox', { name: 'Conta simples' });
+    expect(simpleTrigger).not.toHaveClass('tabular-nums');
+    expect(simpleTrigger.querySelector('.money-value')).toBeNull();
+    expect(simpleTrigger).toHaveTextContent('Nubank Principal');
+
+    await user.click(simpleTrigger);
+    const interOption = await screen.findByRole('option', { name: 'Inter Empresa' });
+    expect(interOption).not.toHaveClass('tabular-nums');
+    expect(interOption.querySelector('.money-value')).toBeNull();
+    await user.click(interOption);
+    expect(simpleTrigger).toHaveTextContent('Inter Empresa');
 
     await expectNoA11yViolations(container);
   });

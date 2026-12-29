@@ -677,16 +677,39 @@ describe('Fluxo Único de Lançamento (+) no Cartão — Parcelamento BR-008 e E
 
     await user.type(within(dialog).getByLabelText(/Descrição/i), 'Tênis Corrida');
 
-    // Abre o Select de Parcelas e escolhe 3x
+    // Abre o Select de Parcelas, valida opções em 2 colunas (CR-013) e escolhe 3x
     const installmentsTrigger = within(dialog).getByRole('combobox', { name: /Parcelas/i });
-    await user.click(installmentsTrigger);
-    await user.click(await screen.findByRole('option', { name: '3x' }));
+    expect(installmentsTrigger).toHaveClass('tabular-nums');
+    expect(installmentsTrigger).toHaveTextContent(/À vista \(1x\)/);
+    expect(installmentsTrigger).toHaveTextContent(/R\$\s*100,00/);
 
-    // Verifica prévia de diferença de centavos na 1ª parcela (BR-008)
-    expect(within(dialog).getByText(/1ª parcela:/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/R\$\s*33,34/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/demais 2x de/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/R\$\s*33,33/)).toBeInTheDocument();
+    // No fluxo de cartão, a grade do seletor de Parcelas ocupa largura total (grid-cols-1)
+    const installmentsGrid = installmentsTrigger.closest('.grid');
+    expect(installmentsGrid).toHaveClass('grid-cols-1');
+    expect(installmentsGrid).not.toHaveClass('sm:grid-cols-2');
+
+    await user.click(installmentsTrigger);
+    expect(
+      await screen.findByRole('option', { name: /^À vista \(1x\)\s+R\$\s*100,00$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^2x\s+R\$\s*50,00$/ })).toBeInTheDocument();
+    const option3x = screen.getByRole('option', { name: /^3x\s+R\$\s*33,33$/ });
+    expect(screen.getByRole('option', { name: /^4x\s+R\$\s*25,00$/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^5x\s+R\$\s*20,00$/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^10x\s+R\$\s*10,00$/ })).toBeInTheDocument();
+
+    await user.click(option3x);
+
+    // Trigger fechado exibe 3x e secondaryLabel R$ 33,33
+    expect(installmentsTrigger).toHaveTextContent(/3x/);
+    expect(installmentsTrigger).toHaveTextContent(/R\$\s*33,33/);
+
+    // Verifica prévia de diferença de centavos na 1ª parcela (BR-008) preservada no banner
+    const previewBanner = within(dialog).getByRole('status');
+    expect(within(previewBanner).getByText(/1ª parcela:/i)).toBeInTheDocument();
+    expect(within(previewBanner).getByText(/R\$\s*33,34/)).toBeInTheDocument();
+    expect(within(previewBanner).getByText(/demais 2x de/i)).toBeInTheDocument();
+    expect(within(previewBanner).getByText(/R\$\s*33,33/)).toBeInTheDocument();
 
     // + Observação começa recolhido
     expect(within(dialog).getByRole('button', { name: '+ Observação' })).toBeInTheDocument();
@@ -757,6 +780,87 @@ describe('Fluxo Único de Lançamento (+) no Cartão — Parcelamento BR-008 e E
       creditCardId: CARD_UV_ID,
       installmentTotal: 1,
     });
+  });
+
+  it('mantém rótulos neutros sem R$ 0,00 no seletor de Parcelas quando o valor está zerado', async () => {
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <TransactionSheet
+        open
+        onOpenChange={vi.fn()}
+        initialKind="expense"
+        initialPaymentMethod="card"
+        initialCardId={CARD_UV_ID}
+        accounts={ACCOUNTS_FIXTURE}
+        cards={CARDS_FIXTURE}
+        categories={[]}
+        commercialEnabled={false}
+      />,
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    const installmentsTrigger = within(dialog).getByRole('combobox', { name: /Parcelas/i });
+    expect(installmentsTrigger).toHaveTextContent('À vista (1x)');
+    expect(installmentsTrigger).not.toHaveTextContent(/R\$/);
+
+    await user.click(installmentsTrigger);
+
+    expect(await screen.findByRole('option', { name: 'À vista (1x)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '2x' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '3x' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '12x' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '24x' })).toBeInTheDocument();
+
+    const options = screen.getAllByRole('option');
+    for (const option of options) {
+      expect(option).not.toHaveTextContent(/R\$/);
+    }
+  });
+
+  it('lida sem erro com o caso de borda R$ 0,05 exibindo valores apenas de 1x a 5x', async () => {
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <TransactionSheet
+        open
+        onOpenChange={vi.fn()}
+        initialKind="expense"
+        initialPaymentMethod="card"
+        initialCardId={CARD_UV_ID}
+        accounts={ACCOUNTS_FIXTURE}
+        cards={CARDS_FIXTURE}
+        categories={[]}
+        commercialEnabled={false}
+      />,
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    const moneyInput = within(dialog).getByLabelText(/Valor/i);
+    // Digita R$ 0,05 (5 centavos)
+    fireEvent.keyDown(moneyInput, { key: '5' });
+
+    const installmentsTrigger = within(dialog).getByRole('combobox', { name: /Parcelas/i });
+    expect(installmentsTrigger).toHaveTextContent(/À vista \(1x\)/);
+    expect(installmentsTrigger).toHaveTextContent(/R\$\s*0,05/);
+
+    await user.click(installmentsTrigger);
+
+    // 1x a 5x exibem secondaryLabel (amountCents >= count)
+    expect(
+      await screen.findByRole('option', { name: /^À vista \(1x\)\s+R\$\s*0,05$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^2x\s+R\$\s*0,02$/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^3x\s+R\$\s*0,01$/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^4x\s+R\$\s*0,01$/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^5x\s+R\$\s*0,01$/ })).toBeInTheDocument();
+
+    // 6x a 24x omitem secondaryLabel (amountCents < count)
+    for (const label of ['6x', '8x', '10x', '12x', '18x', '24x']) {
+      const option = screen.getByRole('option', { name: label });
+      expect(option).toBeInTheDocument();
+      expect(option).not.toHaveTextContent(/R\$/);
+    }
   });
 });
 
