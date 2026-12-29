@@ -5,6 +5,7 @@ import type {
   TransactionsSummaryDto,
 } from '../../../src/domain/contracts/transactions';
 import type { AccountSummaryDto } from '../../../src/domain/contracts/wallet';
+import { addDaysToIsoDate, getTodayInSaoPaulo } from '../../../src/domain/date';
 import { calculateMonthlySummary } from '../../../src/domain/ledger';
 import {
   mockAuthenticatedSession,
@@ -217,6 +218,10 @@ function createInitialCategories(): CategoryDto[] {
 
 function createInitialTransactions(currentMonth: string): TransactionDto[] {
   const prevMonth = shiftYearMonth(currentMonth, -1);
+  const todayIso = getTodayInSaoPaulo();
+  const overdueDueDate = addDaysToIsoDate(todayIso, -5);
+  const pendingDueDate = addDaysToIsoDate(todayIso, 1);
+  const reservedDueDate = addDaysToIsoDate(todayIso, 2);
   return [
     {
       id: SLICE1_IDS.txPaidSalary,
@@ -277,7 +282,7 @@ function createInitialTransactions(currentMonth: string): TransactionDto[] {
       amountCents: 185_000,
       description: 'Aluguel Apartamento',
       notes: null,
-      dueDate: `${currentMonth}-01`,
+      dueDate: overdueDueDate,
       paidDate: null,
       paidAt: null,
       effectiveDate: `${currentMonth}-01`,
@@ -302,7 +307,7 @@ function createInitialTransactions(currentMonth: string): TransactionDto[] {
       amountCents: 24_890,
       description: 'Energia Elétrica Enel',
       notes: null,
-      dueDate: `${currentMonth}-28`,
+      dueDate: pendingDueDate,
       paidDate: null,
       paidAt: null,
       effectiveDate: `${currentMonth}-28`,
@@ -327,7 +332,7 @@ function createInitialTransactions(currentMonth: string): TransactionDto[] {
       amountCents: 14_990,
       description: 'Internet Fibra Vivo',
       notes: null,
-      dueDate: `${currentMonth}-28`,
+      dueDate: reservedDueDate,
       paidDate: null,
       paidAt: null,
       effectiveDate: `${currentMonth}-28`,

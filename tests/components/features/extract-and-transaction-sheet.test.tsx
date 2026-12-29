@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '@domain/contracts/me';
+import { addDaysToIsoDate, getTodayInSaoPaulo } from '@domain/date';
 import { ExtractPage } from '@web/features/extract/extract-page';
 import { createQueryClient } from '@web/lib/query-client';
 import { ToastProvider } from '@web/lib/toast-context';
@@ -94,6 +95,12 @@ const CATEGORIES_FIXTURE = [
   },
 ];
 
+const TODAY_ISO = getTodayInSaoPaulo();
+const PAID_DATE_ISO = addDaysToIsoDate(TODAY_ISO, -1);
+const OVERDUE_DATE_ISO = addDaysToIsoDate(TODAY_ISO, -5);
+const RESERVED_DATE_ISO = addDaysToIsoDate(TODAY_ISO, 2);
+const INSTALLMENT_DATE_ISO = addDaysToIsoDate(TODAY_ISO, 1);
+
 const TRANSACTIONS_FIXTURE = [
   {
     id: TX_PAID_ID,
@@ -104,10 +111,10 @@ const TRANSACTIONS_FIXTURE = [
     amountCents: 34_280,
     description: 'Supermercado Pão de Açúcar',
     notes: null,
-    dueDate: '2026-12-27',
-    paidDate: '2026-12-27',
-    paidAt: '2026-12-27T15:00:00.000Z',
-    effectiveDate: '2026-12-27',
+    dueDate: PAID_DATE_ISO,
+    paidDate: PAID_DATE_ISO,
+    paidAt: `${PAID_DATE_ISO}T15:00:00.000Z`,
+    effectiveDate: PAID_DATE_ISO,
     accountId: OP_ACC_ID,
     categoryId: CAT_FOOD_ID,
     transferGroupId: null,
@@ -117,8 +124,8 @@ const TRANSACTIONS_FIXTURE = [
     reservedAmountCents: 0,
     coverageStatus: 'unreserved',
     version: 1,
-    createdAt: '2026-12-27T10:00:00.000Z',
-    updatedAt: '2026-12-27T10:00:00.000Z',
+    createdAt: `${PAID_DATE_ISO}T10:00:00.000Z`,
+    updatedAt: `${PAID_DATE_ISO}T10:00:00.000Z`,
   },
   {
     id: TX_PENDING_1_ID,
@@ -129,10 +136,10 @@ const TRANSACTIONS_FIXTURE = [
     amountCents: 185_000,
     description: 'Aluguel Apartamento',
     notes: null,
-    dueDate: '2026-12-20',
+    dueDate: OVERDUE_DATE_ISO,
     paidDate: null,
     paidAt: null,
-    effectiveDate: '2026-12-20',
+    effectiveDate: OVERDUE_DATE_ISO,
     accountId: OP_ACC_ID,
     categoryId: null,
     transferGroupId: null,
@@ -142,8 +149,8 @@ const TRANSACTIONS_FIXTURE = [
     reservedAmountCents: 0,
     coverageStatus: 'unreserved',
     version: 1,
-    createdAt: '2026-12-01T10:00:00.000Z',
-    updatedAt: '2026-12-01T10:00:00.000Z',
+    createdAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
+    updatedAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
   },
   {
     id: TX_PENDING_2_ID,
@@ -154,10 +161,10 @@ const TRANSACTIONS_FIXTURE = [
     amountCents: 24_890,
     description: 'Energia Elétrica Enel',
     notes: null,
-    dueDate: '2026-12-30',
+    dueDate: RESERVED_DATE_ISO,
     paidDate: null,
     paidAt: null,
-    effectiveDate: '2026-12-30',
+    effectiveDate: RESERVED_DATE_ISO,
     accountId: OP_ACC_ID,
     categoryId: null,
     transferGroupId: null,
@@ -167,8 +174,8 @@ const TRANSACTIONS_FIXTURE = [
     reservedAmountCents: 24_890,
     coverageStatus: 'reserved',
     version: 1,
-    createdAt: '2026-12-01T10:00:00.000Z',
-    updatedAt: '2026-12-01T10:00:00.000Z',
+    createdAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
+    updatedAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
   },
   {
     id: TX_INSTALLMENT_ID,
@@ -179,10 +186,10 @@ const TRANSACTIONS_FIXTURE = [
     amountCents: 15_000,
     description: 'Tênis Corrida',
     notes: null,
-    dueDate: '2026-12-28',
+    dueDate: INSTALLMENT_DATE_ISO,
     paidDate: null,
     paidAt: null,
-    effectiveDate: '2026-12-28',
+    effectiveDate: INSTALLMENT_DATE_ISO,
     accountId: OP_ACC_ID,
     categoryId: null,
     transferGroupId: null,
@@ -192,8 +199,8 @@ const TRANSACTIONS_FIXTURE = [
     reservedAmountCents: 0,
     coverageStatus: 'unreserved',
     version: 1,
-    createdAt: '2026-12-01T10:00:00.000Z',
-    updatedAt: '2026-12-01T10:00:00.000Z',
+    createdAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
+    updatedAt: `${OVERDUE_DATE_ISO}T10:00:00.000Z`,
   },
 ];
 
