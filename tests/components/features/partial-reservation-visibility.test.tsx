@@ -614,6 +614,38 @@ describe('ExtractPage e WalletPage — reserva parcial (CR-009)', () => {
           updatedAt: '2026-12-01T10:00:00.000Z',
         },
       ],
+      reservations: [
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+          billsPocketAccountId: ACC_BILLS_ID,
+          targetType: 'transaction' as const,
+          transactionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+          invoiceId: null,
+          description: 'IPTU Anual',
+          dueDate: '2026-12-30',
+          targetAmountCents: 1_234_567,
+          reservedAmountCents: 400_000,
+          totalReservedCents: 400_000,
+          uncoveredCents: 834_567,
+          coverageStatus: 'partially_reserved' as const,
+          version: 1,
+        },
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+          billsPocketAccountId: ACC_BILLS_ID,
+          targetType: 'transaction' as const,
+          transactionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+          invoiceId: null,
+          description: 'Água',
+          dueDate: '2026-12-29',
+          targetAmountCents: 25_000,
+          reservedAmountCents: 25_000,
+          totalReservedCents: 25_000,
+          uncoveredCents: 0,
+          coverageStatus: 'reserved' as const,
+          version: 1,
+        },
+      ],
     };
 
     const bills: TransactionDto[] = [

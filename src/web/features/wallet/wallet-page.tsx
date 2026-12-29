@@ -9,6 +9,7 @@ import {
   CardContent,
   CardDivider,
   ChevronRightIcon,
+  CreditCardIcon,
   ListRow,
   PlusIcon,
   ProgressBar,
@@ -48,6 +49,22 @@ import {
 const PatrimonyEvolutionChart = lazy(
   () => import('@web/features/wallet/patrimony-evolution-chart'),
 );
+
+interface BillsPocketReservationItem {
+  key: string;
+  reservationId: string | null;
+  reservationVersion: number | null;
+  targetType: 'transaction' | 'invoice';
+  transactionId: string | null;
+  invoiceId: string | null;
+  description: string;
+  dueDate: string;
+  targetAmountCents: number;
+  reservedAmountCents: number;
+  totalReservedCents: number;
+  uncoveredCents: number;
+  coverageStatus: 'unreserved' | 'partially_reserved' | 'reserved';
+}
 
 export interface WalletPageProps {
   onNavigate: (path: string) => void;
@@ -108,12 +125,56 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
     [allAccounts],
   );
 
-  const reservedPendingBills = useMemo(() => {
+  const walletReservations = useMemo<BillsPocketReservationItem[]>(() => {
+    if (!billsPocket) {
+      return [];
+    }
+
+    if (data?.reservations !== undefined) {
+      return data.reservations
+        .filter((item) => item.billsPocketAccountId === billsPocket.id)
+        .map((item) => ({
+          key: item.id,
+          reservationId: item.id,
+          reservationVersion: item.version,
+          targetType: item.targetType,
+          transactionId: item.transactionId,
+          invoiceId: item.invoiceId,
+          description: item.description,
+          dueDate: item.dueDate,
+          targetAmountCents: item.targetAmountCents,
+          reservedAmountCents: item.reservedAmountCents,
+          totalReservedCents: item.totalReservedCents,
+          uncoveredCents: item.uncoveredCents,
+          coverageStatus: item.coverageStatus,
+        }));
+    }
+
+    // Fallback defensivo exclusivo quando o payload legado/mock omite `reservations`
     const pages = pendingTxQuery.data?.pages ?? [];
     return pages
       .flatMap((page) => page.transactions)
-      .filter((tx) => tx.reservedAmountCents > 0);
-  }, [pendingTxQuery.data]);
+      .filter((tx) => tx.reservedAmountCents > 0)
+      .map((tx) => {
+        const uncoveredCents = Math.max(0, tx.amountCents - tx.reservedAmountCents);
+        const isPartial = tx.amountCents > 0 && tx.reservedAmountCents < tx.amountCents;
+        return {
+          key: tx.id,
+          reservationId: null,
+          reservationVersion: null,
+          targetType: 'transaction' as const,
+          transactionId: tx.id,
+          invoiceId: null,
+          description: tx.description,
+          dueDate: tx.dueDate,
+          targetAmountCents: tx.amountCents,
+          reservedAmountCents: tx.reservedAmountCents,
+          totalReservedCents: tx.reservedAmountCents,
+          uncoveredCents,
+          coverageStatus: isPartial ? ('partially_reserved' as const) : ('reserved' as const),
+        };
+      });
+  }, [billsPocket, data?.reservations, pendingTxQuery.data]);
 
   const uncoveredPendingBills = useMemo(() => {
     const pages = pendingTxQuery.data?.pages ?? [];
@@ -188,19 +249,24 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
     setAccountFormOpen(true);
   }
 
+  function openReservationSheet(item: BillsPocketReservationItem) {
+    setReserveTarget({
+      transactionId: item.transactionId ?? undefined,
+      invoiceId: item.invoiceId ?? undefined,
+      description: item.description,
+      amountCents: item.targetAmountCents,
+      currentReservedCents: item.reservedAmountCents,
+      reservationId: item.reservationId,
+      reservationVersion: item.reservationVersion,
+    });
+    setReserveSheetOpen(true);
+  }
+
   function scrollToReservations() {
     reservationsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const firstBill = reservedPendingBills[0];
-    if (firstBill) {
-      setReserveTarget({
-        transactionId: firstBill.id,
-        description: firstBill.description,
-        amountCents: firstBill.amountCents,
-        currentReservedCents: firstBill.reservedAmountCents,
-        reservationId: null,
-        reservationVersion: null,
-      });
-      setReserveSheetOpen(true);
+    const firstReservation = walletReservations[0];
+    if (firstReservation) {
+      openReservationSheet(firstReservation);
     }
   }
 
@@ -613,26 +679,35 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                     Pendências reservadas
                   </div>
 
-                  {reservedPendingBills.length === 0 ? (
+                  {walletReservations.length === 0 ? (
                     <div className="px-4 py-4 text-xs text-text-secondary">
                       Nenhuma pendência reservada no momento.
                     </div>
                   ) : (
                     <div>
-                      {reservedPendingBills.map((bill) => {
+                      {walletReservations.map((item) => {
                         const isPartial =
-                          bill.amountCents > 0 && bill.reservedAmountCents < bill.amountCents;
+                          item.coverageStatus === 'partially_reserved' ||
+                          (item.coverageStatus !== 'reserved' && item.uncoveredCents > 0);
                         const metrics = getPartialReservationMetrics({
-                          totalCents: bill.amountCents,
-                          reservedCents: bill.reservedAmountCents,
+                          totalCents: item.targetAmountCents,
+                          reservedCents: item.totalReservedCents,
+                          uncoveredCents: item.uncoveredCents,
                           coverageStatus: isPartial ? 'partially_reserved' : 'reserved',
                         });
                         return (
                           <ListRow
-                            key={bill.id}
+                            key={item.key}
                             title={
                               <span className="flex flex-wrap items-center gap-1.5">
-                                <span>{bill.description}</span>
+                                {item.targetType === 'invoice' ? (
+                                  <CreditCardIcon
+                                    size={14}
+                                    aria-hidden="true"
+                                    className="shrink-0 text-text-secondary"
+                                  />
+                                ) : null}
+                                <span>{item.description}</span>
                                 <Badge variant={isPartial ? 'warning' : 'info'}>
                                   {isPartial ? `${metrics.percent}% reservada` : 'Reservada'}
                                 </Badge>
@@ -640,16 +715,16 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             }
                             metadata={
                               <>
-                                <span>{formatIsoDateShort(bill.dueDate)}</span>
+                                <span>{formatIsoDateShort(item.dueDate)}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="money-value">
-                                  {formatCentsToBRL(metrics.reservedCents)} de{' '}
-                                  {formatCentsToBRL(bill.amountCents)}
+                                <span className="money-value whitespace-nowrap">
+                                  {formatCentsToBRL(item.reservedAmountCents)} de{' '}
+                                  {formatCentsToBRL(item.targetAmountCents)}
                                 </span>
-                                {isPartial ? (
+                                {isPartial && metrics.uncoveredCents > 0 ? (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span className="money-value font-semibold text-semantic-warning">
+                                    <span className="money-value whitespace-nowrap font-semibold text-semantic-warning">
                                       Falta {formatCentsToBRL(metrics.uncoveredCents)}
                                     </span>
                                   </>
@@ -659,18 +734,8 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             trailingSlot={
                               <ChevronRightIcon size={16} className="text-text-muted" />
                             }
-                            onClick={() => {
-                              setReserveTarget({
-                                transactionId: bill.id,
-                                description: bill.description,
-                                amountCents: bill.amountCents,
-                                currentReservedCents: bill.reservedAmountCents,
-                                reservationId: null,
-                                reservationVersion: null,
-                              });
-                              setReserveSheetOpen(true);
-                            }}
-                            actionLabel={`Ajustar reserva de ${bill.description}`}
+                            onClick={() => openReservationSheet(item)}
+                            actionLabel={`Ajustar reserva de ${item.description}`}
                           />
                         );
                       })}
