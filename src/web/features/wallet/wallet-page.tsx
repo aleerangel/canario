@@ -437,7 +437,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-4 lg:gap-6 items-start">
-          {/* COLUNA ESQUERDA: PATRIMÔNIO + CONTAS OPERACIONAIS + CAIXINHA DE CONTAS */}
+          {/* COLUNA ESQUERDA: PATRIMÔNIO + RENDIMENTOS DA CARTEIRA + CONTAS OPERACIONAIS + CAIXINHA DE CONTAS */}
           <div className="space-y-4 min-w-0">
             {/* Patrimônio Consolidado */}
             <Card variant="hero-liquidity" aria-label="Patrimônio consolidado">
@@ -522,6 +522,21 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                 </Suspense>
               </CardContent>
             </Card>
+
+            {/* Rendimentos da carteira */}
+            <WalletYieldsCard
+              yields={data?.yields}
+              cdi={
+                data?.cdi ?? {
+                  annualRateBps: cdiAnnualBps,
+                  referenceDate: '',
+                  isFallback: false,
+                }
+              }
+              accounts={allAccounts}
+              onSelectAccount={openAccountActions}
+              onCreateAccount={openNewAccount}
+            />
 
             {/* Contas Operacionais */}
             <Card aria-label="Contas operacionais">
@@ -749,24 +764,13 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
             ) : null}
           </div>
 
-          {/* COLUNA DIREITA: RENDIMENTOS DA CARTEIRA + RESERVA DE EMERGÊNCIA + CAIXINHAS DE META (CDI) */}
+          {/* COLUNA DIREITA: RESERVA DE EMERGÊNCIA + CAIXINHAS DE META (CDI) */}
           <div className="space-y-4 min-w-0">
-            <WalletYieldsCard
-              yields={data?.yields}
-              cdi={
-                data?.cdi ?? {
-                  annualRateBps: cdiAnnualBps,
-                  referenceDate: '',
-                  isFallback: false,
-                }
-              }
-              accounts={allAccounts}
-              onSelectAccount={openAccountActions}
-              onCreateAccount={openNewAccount}
-            />
-
-            <Card aria-label="Reserva de emergência e caixinhas de meta">
-              <div className="flex items-center justify-between gap-2 px-4 py-3.5">
+            <section
+              aria-label="Reserva de emergência e caixinhas de meta"
+              className="space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
                 <h2 className="text-sm font-bold text-text-primary">
                   Reserva &amp; Metas
                 </h2>
@@ -774,19 +778,20 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                   CDI {formatBpsPercent(cdiAnnualBps, 2)} a.a.
                 </Badge>
               </div>
-              <CardDivider />
 
               {pockets.length === 0 ? (
-                <div className="p-6 text-center space-y-3">
-                  <p className="text-xs text-text-secondary">
-                    Crie uma Reserva de Emergência ou Caixinha de Meta para acompanhar rendimento e projeção líquida.
-                  </p>
-                  <Button type="button" variant="secondary" size="sm" onClick={openNewAccount}>
-                    Criar caixinha
-                  </Button>
-                </div>
+                <Card>
+                  <div className="p-6 text-center space-y-3">
+                    <p className="text-xs text-text-secondary">
+                      Crie uma Reserva de Emergência ou Caixinha de Meta para acompanhar rendimento e projeção líquida.
+                    </p>
+                    <Button type="button" variant="secondary" size="sm" onClick={openNewAccount}>
+                      Criar caixinha
+                    </Button>
+                  </div>
+                </Card>
               ) : (
-                <div className="divide-y divide-border-hairline">
+                <div className="space-y-3">
                   {pockets.map((pocket) => {
                     const isEmergency = pocket.role === 'emergency_reserve';
                     const projection = pocket.cdiProjection;
@@ -805,11 +810,11 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                         : null;
 
                     return (
-                      <div key={pocket.id} className="p-4 sm:p-5 space-y-3">
+                      <Card key={pocket.id} className="p-4 sm:p-5 space-y-3">
                         <button
                           type="button"
                           onClick={() => openAccountActions(pocket)}
-                          className="pressable w-full text-left flex items-start justify-between gap-3 cursor-pointer rounded-btn-row"
+                          className="pressable w-full min-h-11 text-left flex items-start justify-between gap-3 cursor-pointer rounded-btn-row"
                         >
                           <div className="flex items-start gap-3 min-w-0">
                             {isEmergency ? (
@@ -855,7 +860,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <strong className="money-value text-sm sm:text-base font-bold text-text-primary">
+                            <strong className="money-value whitespace-nowrap text-sm sm:text-base font-bold text-text-primary">
                               {formatCentsToBRL(pocket.currentBalanceCents)}
                             </strong>
                             <ChevronRightIcon size={16} className="text-text-muted" />
@@ -872,12 +877,12 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                           />
                         ) : null}
 
-                        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border-hairline">
+                        <div className="grid grid-cols-2 gap-3 rounded-control bg-surface-subtle p-3">
                           <div>
                             <span className="block text-xs text-text-muted">
                               Projeção líquida (12m)
                             </span>
-                            <strong className="money-value block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
+                            <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
                               {projection
                                 ? `+${formatCentsToBRL(projection.projected12MonthsYieldCents)}`
                                 : '—'}
@@ -888,7 +893,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             <span className="block text-xs text-text-muted">
                               Rendimento acumulado
                             </span>
-                            <strong className="money-value block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
+                            <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
                               +{formatCentsToBRL(pocket.totalYieldCents)}
                             </strong>
                           </div>
@@ -897,7 +902,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             <span className="block text-xs text-text-muted">
                               Média real de aportes
                             </span>
-                            <strong className="money-value block text-xs sm:text-sm font-bold text-text-primary mt-0.5">
+                            <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-text-primary mt-0.5">
                               {formatCentsToBRL(pocket.averageMonthlyContributionCents)}/mês
                             </strong>
                           </div>
@@ -906,7 +911,7 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             <span className="block text-xs text-text-muted">
                               {isEmergency ? 'Custo mensal base' : 'Aporte necessário'}
                             </span>
-                            <strong className="money-value block text-xs sm:text-sm font-bold text-text-primary mt-0.5">
+                            <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-text-primary mt-0.5">
                               {isEmergency
                                 ? emergencyCoverage?.averageMonthlyCostCents
                                   ? `${formatCentsToBRL(emergencyCoverage.averageMonthlyCostCents)}/mês`
@@ -918,12 +923,12 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                             </strong>
                           </div>
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
                 </div>
               )}
-            </Card>
+            </section>
           </div>
         </div>
       )}
