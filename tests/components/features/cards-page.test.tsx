@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CreditCardSummaryDto, InvoiceDetailResponseDto } from '@domain/contracts/cards';
 import type { TodayPendingCardDto } from '@domain/contracts/dashboard';
 import type { AccountSummaryDto } from '@domain/contracts/wallet';
+import { CardFormSheet } from '@web/features/cards/card-sheets';
 import { CardWalletStack, type CardWalletStackItem } from '@web/features/cards/card-wallet-stack';
 import { CardsPage } from '@web/features/cards/cards-page';
 import { TodayPendingCard } from '@web/features/dashboard/today-pending-card';
@@ -816,5 +817,72 @@ describe('TodayPendingCard — Integração de Fatura no Card do Dia (/painel)',
       paidDate: '2026-11-05',
       expectedVersion: 2,
     });
+  });
+});
+
+describe('CardFormSheet — Validação de fechamento e vencimento 1..31 (CR-006)', () => {
+  it('aceita closingDay = 29 e dueDay = 31, rejeita 32 e 0, e passa axe-core', async () => {
+    const user = userEvent.setup();
+    const createdPayloads: Array<Record<string, unknown>> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(typeof input === 'string' ? input : input.toString());
+        if (url.pathname === '/api/v1/cards' && init?.method === 'POST') {
+          createdPayloads.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>);
+          return jsonResponse({ card: CARDS_FIXTURE[0] }, 201);
+        }
+        return jsonResponse({}, 200);
+      }),
+    );
+
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+      <CardFormSheet
+        open
+        onOpenChange={onOpenChange}
+        accounts={ACCOUNTS_FIXTURE}
+      />,
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    await expectNoA11yViolations(dialog);
+
+    const nameInput = within(dialog).getByLabelText(/Nome do cartão/i);
+    const closingInput = within(dialog).getByLabelText(/Dia de fechamento/i);
+    const dueInput = within(dialog).getByLabelText(/Dia de vencimento/i);
+    const saveBtn = within(dialog).getByRole('button', { name: 'Salvar' });
+
+    await user.type(nameInput, 'Cartão Secundário');
+
+    // Rejeita 32 e 0
+    await user.clear(closingInput);
+    await user.type(closingInput, '32');
+    await user.clear(dueInput);
+    await user.type(dueInput, '0');
+    await user.click(saveBtn);
+
+    const errors = await within(dialog).findAllByText('Informe um dia entre 1 e 31.');
+    expect(errors).toHaveLength(2);
+    expect(createdPayloads).toHaveLength(0);
+
+    // Aceita 29 e 31
+    await user.clear(closingInput);
+    await user.type(closingInput, '29');
+    await user.clear(dueInput);
+    await user.type(dueInput, '31');
+    await user.click(saveBtn);
+
+    await waitFor(() => {
+      expect(createdPayloads).toHaveLength(1);
+    });
+    expect(createdPayloads[0]).toMatchObject({
+      name: 'Cartão Secundário',
+      closingDay: 29,
+      dueDay: 31,
+      defaultAccountId: OP_ACC_ID,
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
