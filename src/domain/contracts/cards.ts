@@ -23,8 +23,8 @@ export const invoicePaymentTypeSchema = z.enum(INVOICE_PAYMENT_TYPES);
 const cardDaySchema = z
   .number()
   .int('Dia deve ser um numero inteiro.')
-  .min(1, 'Dia deve ser entre 1 e 28.')
-  .max(28, 'Dia deve ser entre 1 e 28.');
+  .min(1, 'Dia deve ser entre 1 e 31.')
+  .max(31, 'Dia deve ser entre 1 e 31.');
 
 export const createCreditCardSchema = z
   .object({

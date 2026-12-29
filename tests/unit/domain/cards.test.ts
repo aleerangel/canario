@@ -27,8 +27,82 @@ describe('domain/cards — BR-008 e BR-013 (Cartoes, Faturas, Parcelamento e Wal
     });
 
     expect(() => buildInvoiceCycleDates('2026-13', 5, 15)).toThrow();
-    expect(() => buildInvoiceCycleDates('2026-05', 29, 15)).toThrow();
+    expect(() => buildInvoiceCycleDates('2026-05', 32, 15)).toThrow();
     expect(() => buildInvoiceCycleDates('2026-05', 5, 0)).toThrow();
+  });
+
+  it('aplica clamp seguro para closingDay/dueDay 29..31 em fevereiro (bissexto e nao bissexto) e meses de 30 dias', () => {
+    // Cartao com closingDay=29, dueDay=4 (CR-006):
+    // Competencia 2026-03 -> fechamento em fev/2026 (nao bissexto, 28 dias) => 2026-02-28
+    expect(buildInvoiceCycleDates('2026-03', 29, 4)).toEqual({
+      billingMonth: '2026-03',
+      closingDate: '2026-02-28',
+      dueDate: '2026-03-04',
+    });
+
+    // Competencia 2024-03 e 2028-03 -> fechamento em fev bissexto (29 dias) => 2024-02-29 / 2028-02-29
+    expect(buildInvoiceCycleDates('2024-03', 29, 4)).toEqual({
+      billingMonth: '2024-03',
+      closingDate: '2024-02-29',
+      dueDate: '2024-03-04',
+    });
+    expect(buildInvoiceCycleDates('2028-03', 29, 4)).toEqual({
+      billingMonth: '2028-03',
+      closingDate: '2028-02-29',
+      dueDate: '2028-03-04',
+    });
+
+    // Competencia 2027-02 -> fechamento em jan/2027 (31 dias), vencimento em fev/2027 (nao bissexto, 28 dias)
+    expect(buildInvoiceCycleDates('2027-02', 31, 30)).toEqual({
+      billingMonth: '2027-02',
+      closingDate: '2027-01-31',
+      dueDate: '2027-02-28',
+    });
+
+    // Competencia 2026-12 -> fechamento em nov/2026 (30 dias) => 2026-11-29
+    expect(buildInvoiceCycleDates('2026-12', 29, 4)).toEqual({
+      billingMonth: '2026-12',
+      closingDate: '2026-11-29',
+      dueDate: '2026-12-04',
+    });
+
+    // Cartao com closingDay=31, dueDay=31 em meses curtos (fev nao bissexto, fev bissexto, abril 30 dias)
+    expect(buildInvoiceCycleDates('2026-02', 31, 31)).toEqual({
+      billingMonth: '2026-02',
+      closingDate: '2026-01-31',
+      dueDate: '2026-02-28',
+    });
+    expect(buildInvoiceCycleDates('2028-02', 31, 31)).toEqual({
+      billingMonth: '2028-02',
+      closingDate: '2028-01-31',
+      dueDate: '2028-02-29',
+    });
+    expect(buildInvoiceCycleDates('2026-05', 31, 10)).toEqual({
+      billingMonth: '2026-05',
+      closingDate: '2026-04-30',
+      dueDate: '2026-05-10',
+    });
+
+    // Compra em 27/02/2026 com closingDay=31 (fechamento efetivo = 28/02) -> entra na fatura que fecha em 28/02 (vence 2026-03-04)
+    expect(resolveInvoiceCycleForPurchaseDate('2026-02-27', 31, 4)).toEqual({
+      billingMonth: '2026-03',
+      closingDate: '2026-02-28',
+      dueDate: '2026-03-04',
+    });
+
+    // Compra em 28/02/2026 com closingDay=31 (no dia efetivo de fechamento) -> entra no proximo ciclo (fecha 2026-03-31, vence 2026-04-04)
+    expect(resolveInvoiceCycleForPurchaseDate('2026-02-28', 31, 4)).toEqual({
+      billingMonth: '2026-04',
+      closingDate: '2026-03-31',
+      dueDate: '2026-04-04',
+    });
+
+    // Parcelamento atravessando fevereiro nao bissexto e abril (30 dias) com closingDay=31, dueDay=30
+    expect(resolveInstallmentInvoiceCycles('2026-01-15', 31, 30, 3)).toEqual([
+      { billingMonth: '2026-02', closingDate: '2026-01-31', dueDate: '2026-02-28' },
+      { billingMonth: '2026-03', closingDate: '2026-02-28', dueDate: '2026-03-30' },
+      { billingMonth: '2026-04', closingDate: '2026-03-31', dueDate: '2026-04-30' },
+    ]);
   });
 
   it('determina competencia da fatura conforme closingDay e dueDay (melhor dia de compra)', () => {
