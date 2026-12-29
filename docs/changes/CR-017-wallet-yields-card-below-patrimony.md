@@ -1,7 +1,7 @@
 ---
 doc_id: CR-017
 title: Ajustes de hierarquia visual em /carteira (Rendimentos abaixo de Patrimônio e separação clara entre caixinhas)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -58,14 +58,24 @@ last_updated: 2026-12-29
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] Em `/carteira`, tanto em Mobile (`390×844`) quanto em Desktop (`1920×1080`), o card **`Rendimentos da carteira`** aparece **imediatamente abaixo do card `Patrimônio total`** (e acima de `Contas operacionais` na coluna esquerda do Desktop).
-- [ ] Em **`Reserva & Metas`**, cada caixinha ativa é exibida em seu próprio `<Card>` separado por espaçamento visível (`space-y-3`) abaixo do cabeçalho de seção (`Reserva & Metas` + badge `CDI`), com os KPIs agrupados em `bg-surface-subtle rounded-control` e **zero cards aninhados (`DS-COMP-004`)**.
-- [ ] `UX-002` (`UX-SCR-003`) atualizado e validado com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
-- [ ] Testes de regressão (componente + E2E em `390×844` e `1920×1080`) validando a ordem `Patrimônio total` → `Rendimentos da carteira` e a renderização individual por caixinha.
-- [ ] 4 portões do CI (`GOV-CI-001`) verdes sem violações `axe-core`.
+- [x] Em `/carteira`, tanto em Mobile (`390×844`) quanto em Desktop (`1920×1080`), o card **`Rendimentos da carteira`** aparece **imediatamente abaixo do card `Patrimônio total`** (e acima de `Contas operacionais` na coluna esquerda do Desktop).
+- [x] Em **`Reserva & Metas`**, cada caixinha ativa é exibida em seu próprio `<Card>` separado por espaçamento visível (`space-y-3`) abaixo do cabeçalho de seção (`Reserva & Metas` + badge `CDI`), com os KPIs agrupados em `bg-surface-subtle rounded-control` e **zero cards aninhados (`DS-COMP-004`)**.
+- [x] `UX-002` (`UX-SCR-003`) atualizado e validado com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
+- [x] Testes de regressão (componente + E2E em `390×844` e `1920×1080`) validando a ordem `Patrimônio total` → `Rendimentos da carteira` e a renderização individual por caixinha.
+- [x] 4 portões do CI (`GOV-CI-001`) verdes sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Status final:** `verified` (branch `fix/cr-017-wallet-yields-card-below-patrimony`, pronta para PR em `main`).
+- **Commits da entrega:**
+  - `780bb9f` — `docs(ux): registrar CR-017 e alinhar hierarquia de /carteira em UX-002` (`AGT-GOV-001` / `doc-guardian` + `validate-docs.py --strict-approved` e `--impact UX-002`).
+  - `3bcfe88` — `fix(carteira): reposiciona Rendimentos abaixo de Patrimônio e separa caixinhas em cards individuais (CR-017)` (`AGT-FE-001`).
+  - `d7d66b4` — `test(e2e): auditar hierarquia de Rendimentos e cards individuais de caixinhas em /carteira (CR-017)` (`AGT-QA-001`).
+- **Parecer `AGT-QA-001`:** **Aprovado** (0 defeitos críticos, 0 sérios, 0 ressalvas).
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  1. **Documentação:** `python3 scripts/validate-docs.py --strict-approved` verde (`29 documentos canônicos e 62 arquivos Markdown validados`).
+  2. **Estático + Unit + Componentes:** `typecheck` (0 erros), `lint` (0 erros/avisos), `test:unit` (19 arquivos / 95 testes), `test:components` (24 arquivos / 140 testes, incluindo regressão CR-017 em `wallet-page.test.tsx`).
+  3. **Integração PostgreSQL 16 + Build:** `test:integration` (14 arquivos / 62 testes em `postgres:16-alpine`), `build` (Worker + Client compilados com sucesso).
+  4. **E2E + Acessibilidade (`axe-core` WCAG 2.1 AA):** `npm run test:e2e` em `iphone-390` (`390×844`) e `desktop-1920` (`1920×1080`) com **173 passed, 1 skipped, 0 failed** (incluindo `tests/e2e/cr017-wallet-yields-hierarchy-and-pockets.spec.ts` com 0 violações `axe-core`).
