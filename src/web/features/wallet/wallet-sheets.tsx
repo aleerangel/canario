@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AccountSummaryDto } from '@domain/contracts/wallet';
+import type { AccountSummaryDto, YieldDestinationInput } from '@domain/contracts/wallet';
 import { getTodayInSaoPaulo } from '@domain/date';
-import { isYieldSupportedRole, type AccountRole } from '@domain/ledger';
+import {
+  isGoalTargetSupportedRole,
+  isYieldSupportedRole,
+  type AccountRole,
+} from '@domain/ledger';
 import {
   Button,
   Dialog,
@@ -461,29 +465,153 @@ export function ReconcileSheet({
 // 3. Folha Lançar Rendimento (CDI — bloqueio inline YIELD_BALANCE_BELOW_CURRENT)
 // ============================================================================
 
+export interface YieldUncoveredBillOption {
+  id: string;
+  description: string;
+  dueDate: string;
+  amountCents: number;
+  reservedAmountCents: number;
+  uncoveredCents: number;
+}
+
+export interface YieldUncoveredInvoiceOption {
+  id: string;
+  cardName: string;
+  billingMonth: string;
+  dueDate: string;
+  remainingCents: number;
+  reservedCents: number;
+  uncoveredCents: number;
+}
+
+type YieldDestinationType = YieldDestinationInput['type'];
+
+interface ReservationTargetOption {
+  key: string;
+  kind: 'transaction' | 'invoice';
+  id: string;
+  shortName: string;
+  label: string;
+  dueDate: string;
+  uncoveredCents: number;
+}
+
+const YIELD_DESTINATION_OPTIONS: Array<{ value: YieldDestinationType; label: string }> = [
+  { value: 'keep_in_pocket', label: 'Manter na caixinha' },
+  { value: 'transfer', label: 'Enviar para outra conta' },
+  { value: 'apply_reservation', label: 'Aplicar em reserva' },
+];
+
 export interface YieldSheetProps {
   account: AccountSummaryDto | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  accounts?: readonly AccountSummaryDto[];
+  uncoveredPendingBills?: readonly YieldUncoveredBillOption[];
+  uncoveredInvoices?: readonly YieldUncoveredInvoiceOption[];
+  isLoadingTargets?: boolean;
 }
 
-export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
+export function YieldSheet({
+  account,
+  open,
+  onOpenChange,
+  accounts = [],
+  uncoveredPendingBills = [],
+  uncoveredInvoices = [],
+  isLoadingTargets = false,
+}: YieldSheetProps) {
   const { showToast } = useToast();
   const yieldMutation = useRecordYieldMutation();
   const submitGuard = useSubmissionGuard();
 
   const [mode, setMode] = useState<'yield_amount' | 'bank_balance'>('yield_amount');
   const [valueCents, setValueCents] = useState(0);
+  const [destinationType, setDestinationType] = useState<YieldDestinationType>('keep_in_pocket');
+  const [destinationAccountId, setDestinationAccountId] = useState('');
+  const [reservationTargetKey, setReservationTargetKey] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isBillsPocket = account?.role === 'bills_pocket';
+
+  const transferDestinationAccounts = useMemo(() => {
+    if (!account) {
+      return [];
+    }
+    return accounts.filter((item) => item.archivedAt === null && item.id !== account.id);
+  }, [accounts, account]);
+
+  const reservationTargets = useMemo<ReservationTargetOption[]>(() => {
+    const billTargets: ReservationTargetOption[] = uncoveredPendingBills
+      .filter((bill) => bill.uncoveredCents > 0)
+      .map((bill) => ({
+        key: `tx:${bill.id}`,
+        kind: 'transaction',
+        id: bill.id,
+        shortName: bill.description,
+        label: `${bill.description} · ${formatIsoDateShort(bill.dueDate)} · Falta ${formatCentsToBRL(bill.uncoveredCents)}`,
+        dueDate: bill.dueDate,
+        uncoveredCents: bill.uncoveredCents,
+      }));
+
+    const invoiceTargets: ReservationTargetOption[] = uncoveredInvoices
+      .filter((inv) => inv.uncoveredCents > 0)
+      .map((inv) => ({
+        key: `inv:${inv.id}`,
+        kind: 'invoice',
+        id: inv.id,
+        shortName: `Fatura ${inv.cardName}`,
+        label: `Fatura ${inv.cardName} · ${formatIsoDateShort(inv.dueDate)} · Falta ${formatCentsToBRL(inv.uncoveredCents)}`,
+        dueDate: inv.dueDate,
+        uncoveredCents: inv.uncoveredCents,
+      }));
+
+    return [...billTargets, ...invoiceTargets].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [uncoveredPendingBills, uncoveredInvoices]);
 
   useEffect(() => {
     submitGuard.resetIdempotencyKey();
     if (open && account) {
       setMode('yield_amount');
       setValueCents(0);
+      setDestinationType('keep_in_pocket');
       setErrorMessage(null);
+      const defaultTransferAcc =
+        transferDestinationAccounts.find((item) => item.role === 'operational') ??
+        transferDestinationAccounts[0] ??
+        null;
+      setDestinationAccountId(defaultTransferAcc?.id ?? '');
+      setReservationTargetKey(reservationTargets[0]?.key ?? '');
     }
-  }, [open, account, submitGuard]);
+  }, [open, account?.id, submitGuard]);
+
+  useEffect(() => {
+    if (!open || !isBillsPocket) {
+      return;
+    }
+    if (
+      destinationAccountId === '' ||
+      !transferDestinationAccounts.some((item) => item.id === destinationAccountId)
+    ) {
+      const fallback =
+        transferDestinationAccounts.find((item) => item.role === 'operational') ??
+        transferDestinationAccounts[0] ??
+        null;
+      setDestinationAccountId(fallback?.id ?? '');
+    }
+  }, [open, isBillsPocket, transferDestinationAccounts, destinationAccountId]);
+
+  useEffect(() => {
+    if (!open || !isBillsPocket) {
+      return;
+    }
+    if (
+      reservationTargetKey === '' ||
+      !reservationTargets.some((item) => item.key === reservationTargetKey)
+    ) {
+      setReservationTargetKey(reservationTargets[0]?.key ?? '');
+    }
+  }, [open, isBillsPocket, reservationTargets, reservationTargetKey]);
 
   if (!account) {
     return null;
@@ -493,6 +621,25 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
     mode === 'bank_balance' ? valueCents - account.currentBalanceCents : valueCents;
   const isBelowCurrent =
     mode === 'bank_balance' && valueCents > 0 && valueCents < account.currentBalanceCents;
+
+  const selectedDestAccount =
+    transferDestinationAccounts.find((item) => item.id === destinationAccountId) ?? null;
+  const selectedReservationTarget =
+    reservationTargets.find((item) => item.key === reservationTargetKey) ?? null;
+
+  const isMissingTransferDestination =
+    isBillsPocket && destinationType === 'transfer' && !selectedDestAccount;
+  const isMissingReservationTarget =
+    isBillsPocket && destinationType === 'apply_reservation' && !selectedReservationTarget;
+
+  const appliedPreviewCents =
+    selectedReservationTarget && calculatedYieldCents > 0
+      ? Math.min(calculatedYieldCents, selectedReservationTarget.uncoveredCents)
+      : 0;
+  const remainderPreviewCents =
+    selectedReservationTarget && calculatedYieldCents > 0
+      ? Math.max(0, calculatedYieldCents - appliedPreviewCents)
+      : 0;
 
   const liveError =
     errorMessage ??
@@ -517,20 +664,72 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
       return;
     }
 
+    if (mode === 'bank_balance' && valueCents === account.currentBalanceCents) {
+      setErrorMessage(
+        'O saldo informado é igual ao saldo atual da caixinha. Nenhum rendimento a registrar.',
+      );
+      return;
+    }
+
+    let destinationPayload: YieldDestinationInput | undefined;
+    if (isBillsPocket) {
+      if (destinationType === 'keep_in_pocket') {
+        destinationPayload = { type: 'keep_in_pocket' };
+      } else if (destinationType === 'transfer') {
+        if (!selectedDestAccount) {
+          setErrorMessage('Selecione uma conta de destino ativa.');
+          return;
+        }
+        destinationPayload = {
+          type: 'transfer',
+          destinationAccountId: selectedDestAccount.id,
+        };
+      } else {
+        if (!selectedReservationTarget) {
+          setErrorMessage('Nenhuma despesa pendente ou fatura descoberta disponível para reservar.');
+          return;
+        }
+        destinationPayload =
+          selectedReservationTarget.kind === 'transaction'
+            ? { type: 'apply_reservation', transactionId: selectedReservationTarget.id }
+            : { type: 'apply_reservation', invoiceId: selectedReservationTarget.id };
+      }
+    }
+
     setErrorMessage(null);
     await submitGuard.runExclusive(async (idempotencyKey) => {
       try {
-        await yieldMutation.mutateAsync({
+        const result = await yieldMutation.mutateAsync({
           id: account.id,
           input: {
             mode,
             valueCents,
             date: getTodayInSaoPaulo(),
+            ...(destinationPayload ? { destination: destinationPayload } : {}),
           },
           idempotencyKey,
         });
+        const confirmedYieldCents = result.yieldCents ?? Math.max(0, calculatedYieldCents);
+        let toastMessage = `Rendimento de +${formatCentsToBRL(confirmedYieldCents)} registrado em ${account.name}.`;
+
+        if (isBillsPocket && destinationType === 'transfer' && selectedDestAccount) {
+          toastMessage = `Rendimento de +${formatCentsToBRL(confirmedYieldCents)} registrado e transferido para ${selectedDestAccount.name}.`;
+        } else if (
+          isBillsPocket &&
+          destinationType === 'apply_reservation' &&
+          selectedReservationTarget
+        ) {
+          const appliedCents = result.reservation?.appliedCents ?? appliedPreviewCents;
+          const remainderCents =
+            result.reservation?.unallocatedRemainderCents ?? remainderPreviewCents;
+          toastMessage =
+            remainderCents > 0
+              ? `Rendimento de +${formatCentsToBRL(confirmedYieldCents)} registrado: ${formatCentsToBRL(appliedCents)} reservados em ${selectedReservationTarget.shortName} e ${formatCentsToBRL(remainderCents)} livres na caixinha.`
+              : `Rendimento de +${formatCentsToBRL(confirmedYieldCents)} aplicado na reserva de ${selectedReservationTarget.shortName}.`;
+        }
+
         showToast({
-          message: `Rendimento de +${formatCentsToBRL(Math.max(0, calculatedYieldCents))} registrado em ${account.name}.`,
+          message: toastMessage,
           variant: 'positive',
         });
         onOpenChange(false);
@@ -585,13 +784,120 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
         />
 
         {mode === 'bank_balance' && calculatedYieldCents >= 0 ? (
-          <div className="flex items-center justify-between rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 mb-4">
+          <div className="flex items-center justify-between gap-2 rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 mb-3.5">
             <span className="text-xs font-medium text-text-secondary">
               Rendimento calculado
             </span>
-            <strong className="money-value text-sm font-bold text-semantic-positive">
+            <strong className="money-value whitespace-nowrap text-sm font-bold text-semantic-positive">
               +{formatCentsToBRL(calculatedYieldCents)}
             </strong>
+          </div>
+        ) : null}
+
+        {isBillsPocket ? (
+          <div className="space-y-3 mb-4">
+            <Select
+              label="Destino do rendimento"
+              value={destinationType}
+              onValueChange={(next) => {
+                setDestinationType(next as YieldDestinationType);
+                setErrorMessage(null);
+              }}
+              options={YIELD_DESTINATION_OPTIONS}
+              disabled={yieldMutation.isPending}
+            />
+
+            {destinationType === 'transfer' ? (
+              transferDestinationAccounts.length > 0 ? (
+                <Select
+                  label="Conta de destino"
+                  value={destinationAccountId}
+                  onValueChange={(next) => {
+                    setDestinationAccountId(next);
+                    setErrorMessage(null);
+                  }}
+                  options={transferDestinationAccounts.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  disabled={yieldMutation.isPending}
+                />
+              ) : (
+                <div
+                  role="status"
+                  className="rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 text-xs text-text-secondary"
+                >
+                  Nenhuma outra conta ativa disponível para transferência.
+                </div>
+              )
+            ) : null}
+
+            {destinationType === 'apply_reservation' ? (
+              isLoadingTargets && reservationTargets.length === 0 ? (
+                <div
+                  role="status"
+                  className="rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 text-xs text-text-secondary"
+                >
+                  Carregando pendências e faturas…
+                </div>
+              ) : reservationTargets.length > 0 ? (
+                <Select
+                  label="Despesa ou fatura"
+                  value={reservationTargetKey}
+                  onValueChange={(next) => {
+                    setReservationTargetKey(next);
+                    setErrorMessage(null);
+                  }}
+                  options={reservationTargets.map((item) => ({
+                    value: item.key,
+                    label: item.label,
+                  }))}
+                  disabled={yieldMutation.isPending}
+                />
+              ) : (
+                <div
+                  role="status"
+                  className="rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 text-xs text-text-secondary"
+                >
+                  Nenhuma despesa pendente ou fatura descoberta disponível para reservar.
+                </div>
+              )
+            ) : null}
+
+            {calculatedYieldCents > 0 && destinationType === 'transfer' && selectedDestAccount ? (
+              <div className="rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 text-xs text-text-secondary leading-relaxed">
+                Rendimento de{' '}
+                <strong className="money-value whitespace-nowrap font-bold text-semantic-positive">
+                  +{formatCentsToBRL(calculatedYieldCents)}
+                </strong>{' '}
+                registrado na Caixinha e transferido para{' '}
+                <strong className="font-semibold text-text-primary">
+                  {selectedDestAccount.name}
+                </strong>
+                .
+              </div>
+            ) : null}
+
+            {calculatedYieldCents > 0 &&
+            destinationType === 'apply_reservation' &&
+            selectedReservationTarget ? (
+              <div className="rounded-control bg-surface-subtle border border-border-hairline px-3.5 py-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">Reservado</span>
+                  <strong className="money-value whitespace-nowrap font-bold text-semantic-info">
+                    {formatCentsToBRL(appliedPreviewCents)}
+                  </strong>
+                </div>
+                {remainderPreviewCents > 0 ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-text-secondary">Excedente livre na caixinha</span>
+                    <strong className="money-value whitespace-nowrap font-bold text-semantic-positive">
+                      {formatCentsToBRL(remainderPreviewCents)}
+                    </strong>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -609,7 +915,9 @@ export function YieldSheet({ account, open, onOpenChange }: YieldSheetProps) {
             type="button"
             variant="primary"
             className="flex-1"
-            disabled={isBelowCurrent}
+            disabled={
+              isBelowCurrent || isMissingTransferDestination || isMissingReservationTarget
+            }
             submitting={yieldMutation.isPending}
             submittingLabel="Registrando…"
             onClick={handleConfirm}
@@ -900,7 +1208,9 @@ export function AccountFormSheet({
       setCdiPercentText(
         editingAccount.cdiPercentBps !== null
           ? String(editingAccount.cdiPercentBps / 100)
-          : '100',
+          : editingAccount.role === 'bills_pocket'
+            ? ''
+            : '100',
       );
       setTargetAmountCents(editingAccount.targetAmountCents ?? 0);
       setTargetDate(editingAccount.targetDate ?? '');
@@ -919,7 +1229,8 @@ export function AccountFormSheet({
   }, [open, editingAccount]);
 
   const isSubmitting = createAccount.isPending || updateAccount.isPending;
-  const showCdiFields = role === 'goal_pocket' || role === 'emergency_reserve';
+  const showCdiFields = isYieldSupportedRole(role);
+  const isBillsPocketRole = role === 'bills_pocket';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -932,11 +1243,16 @@ export function AccountFormSheet({
       return;
     }
 
-    const parsedCdi = Number.parseFloat(cdiPercentText.replace(',', '.'));
-    const cdiPercentBps =
-      showCdiFields && Number.isFinite(parsedCdi) && parsedCdi >= 0
-        ? Math.round(parsedCdi * 100)
-        : null;
+    const trimmedCdi = cdiPercentText.trim();
+    let cdiPercentBps: number | null = null;
+    if (showCdiFields && trimmedCdi.length > 0) {
+      const parsedCdi = Number.parseFloat(trimmedCdi.replace(',', '.'));
+      if (!Number.isFinite(parsedCdi) || parsedCdi < 0) {
+        setErrorMessage('Informe um percentual do CDI válido (maior ou igual a 0).');
+        return;
+      }
+      cdiPercentBps = Math.round(parsedCdi * 100);
+    }
     const parsedTargetMonths = Number.parseInt(targetMonthsText, 10);
     const targetMonths =
       role === 'emergency_reserve' &&
@@ -1029,14 +1345,25 @@ export function AccountFormSheet({
             <Select
               label="Tipo"
               value={role}
-              onValueChange={(value) => setRole(value as AccountRole)}
+              onValueChange={(value) => {
+                const nextRole = value as AccountRole;
+                setRole(nextRole);
+                if (nextRole === 'bills_pocket') {
+                  setCdiPercentText('');
+                } else if (isGoalTargetSupportedRole(nextRole)) {
+                  setCdiPercentText((prev) => (prev.trim() === '' ? '100' : prev));
+                }
+              }}
               options={ROLE_OPTIONS}
               disabled={isSubmitting || isEditing}
             />
 
             {showCdiFields ? (
               <TextInput
-                label="% do CDI"
+                label={isBillsPocketRole ? '% do CDI (opcional)' : '% do CDI'}
+                placeholder={
+                  isBillsPocketRole ? 'Ex.: 100 (deixe vazio se não render)' : undefined
+                }
                 value={cdiPercentText}
                 onChange={(event) => setCdiPercentText(event.target.value)}
                 inputMode="decimal"

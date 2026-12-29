@@ -21,6 +21,7 @@ import {
   WalletIcon,
   formatCentsToBRL,
 } from '@web/components/ui';
+import { useCardsQuery } from '@web/features/cards/use-cards';
 import { useTransactionsInfiniteQuery } from '@web/features/extract/use-transactions';
 import { ScreenStateView } from '@web/features/shared/screen-state-view';
 import {
@@ -76,6 +77,10 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
   const [reserveSheetOpen, setReserveSheetOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<ReservationTarget | null>(null);
 
+  const cardsQuery = useCardsQuery({
+    enabled: yieldSheetOpen && selectedAccount?.role === 'bills_pocket',
+  });
+
   const data = walletQuery.data;
 
   const allAccounts = useMemo(
@@ -109,6 +114,47 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
       .flatMap((page) => page.transactions)
       .filter((tx) => tx.reservedAmountCents > 0);
   }, [pendingTxQuery.data]);
+
+  const uncoveredPendingBills = useMemo(() => {
+    const pages = pendingTxQuery.data?.pages ?? [];
+    return pages
+      .flatMap((page) => page.transactions)
+      .filter(
+        (tx) =>
+          tx.kind === 'expense' &&
+          tx.status === 'pending' &&
+          tx.amountCents - tx.reservedAmountCents > 0,
+      )
+      .map((tx) => ({
+        id: tx.id,
+        description: tx.description,
+        dueDate: tx.dueDate,
+        amountCents: tx.amountCents,
+        reservedAmountCents: tx.reservedAmountCents,
+        uncoveredCents: Math.max(0, tx.amountCents - tx.reservedAmountCents),
+      }));
+  }, [pendingTxQuery.data]);
+
+  const uncoveredInvoices = useMemo(() => {
+    const cards = cardsQuery.data?.cards ?? [];
+    return cards
+      .filter(
+        (card) =>
+          card.archivedAt === null &&
+          card.currentInvoice.id !== null &&
+          card.currentInvoice.remainingCents > 0 &&
+          card.currentInvoice.uncoveredCents > 0,
+      )
+      .map((card) => ({
+        id: card.currentInvoice.id as string,
+        cardName: card.name,
+        billingMonth: card.currentInvoice.billingMonth,
+        dueDate: card.currentInvoice.dueDate,
+        remainingCents: card.currentInvoice.remainingCents,
+        reservedCents: card.currentInvoice.reservedCents,
+        uncoveredCents: card.currentInvoice.uncoveredCents,
+      }));
+  }, [cardsQuery.data]);
 
   const operationalTotalCents = useMemo(
     () =>
@@ -455,15 +501,17 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
               <Card aria-label="Caixinha de Contas">
                 <CardContent className="p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <h2 className="text-sm font-bold text-text-primary">
                         {billsPocket.name}
                       </h2>
-                      <p className="text-xs text-text-secondary mt-0.5">
-                        Dinheiro separado para contas futuras
-                      </p>
+                      {billsPocket.cdiPercentBps !== null ? (
+                        <Badge variant="neutral">
+                          {formatCdiPercent(billsPocket.cdiPercentBps)}
+                        </Badge>
+                      ) : null}
                     </div>
-                    <strong className="money-value text-base font-bold text-text-primary shrink-0">
+                    <strong className="money-value whitespace-nowrap text-base font-bold text-text-primary shrink-0">
                       {formatCentsToBRL(billsPocket.currentBalanceCents)}
                     </strong>
                   </div>
@@ -471,13 +519,13 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                   <div className="grid grid-cols-2 gap-2.5 mt-3.5">
                     <div className="rounded-control bg-surface-subtle px-3 py-2.5">
                       <span className="block text-xs text-text-muted">Reservado</span>
-                      <strong className="money-value block text-sm font-bold text-semantic-info mt-0.5">
+                      <strong className="money-value whitespace-nowrap block text-sm font-bold text-semantic-info mt-0.5">
                         {formatCentsToBRL(billsPocket.reservedTotalCents)}
                       </strong>
                     </div>
                     <div className="rounded-control bg-surface-subtle px-3 py-2.5">
                       <span className="block text-xs text-text-muted">Livre para sacar</span>
-                      <strong className="money-value block text-sm font-bold text-semantic-positive mt-0.5">
+                      <strong className="money-value whitespace-nowrap block text-sm font-bold text-semantic-positive mt-0.5">
                         {formatCentsToBRL(Math.max(0, billsPocket.freeBalanceCents))}
                       </strong>
                     </div>
@@ -492,7 +540,43 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                     className="mt-3"
                   />
 
+                  {billsPocket.cdiProjection !== null || billsPocket.totalYieldCents > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 pt-3 mt-3 border-t border-border-hairline">
+                      {billsPocket.totalYieldCents > 0 ? (
+                        <div>
+                          <span className="block text-xs text-text-muted">
+                            Rendimento acumulado
+                          </span>
+                          <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
+                            +{formatCentsToBRL(billsPocket.totalYieldCents)}
+                          </strong>
+                        </div>
+                      ) : null}
+                      {billsPocket.cdiProjection !== null ? (
+                        <div>
+                          <span className="block text-xs text-text-muted">
+                            Projeção líquida (12m)
+                          </span>
+                          <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
+                            +{formatCentsToBRL(billsPocket.cdiProjection.projected12MonthsYieldCents)}
+                          </strong>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <div className="flex flex-wrap gap-2 mt-3.5">
+                    <Button
+                      type="button"
+                      variant="row-action"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedAccount(billsPocket);
+                        setYieldSheetOpen(true);
+                      }}
+                    >
+                      Lançar rendimento
+                    </Button>
                     <Button
                       type="button"
                       variant="row-action"
@@ -790,6 +874,13 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
         account={selectedAccount}
         open={yieldSheetOpen}
         onOpenChange={setYieldSheetOpen}
+        accounts={allAccounts}
+        uncoveredPendingBills={uncoveredPendingBills}
+        uncoveredInvoices={uncoveredInvoices}
+        isLoadingTargets={
+          selectedAccount?.role === 'bills_pocket' &&
+          (pendingTxQuery.isPending || cardsQuery.isPending)
+        }
       />
 
       <TransferSheet
