@@ -21,6 +21,7 @@ import {
   TrashIcon,
   formatCentsToBRL,
   type SegmentedControlOption,
+  type SelectOption,
 } from '@web/components/ui';
 import {
   useCreateTransactionMutation,
@@ -72,19 +73,7 @@ const PAYMENT_METHOD_OPTIONS: readonly SegmentedControlOption<TransactionPayment
   { value: 'card', label: 'Cartão' },
 ];
 
-const INSTALLMENT_OPTIONS = [
-  { value: '1', label: 'À vista (1x)' },
-  { value: '2', label: '2x' },
-  { value: '3', label: '3x' },
-  { value: '4', label: '4x' },
-  { value: '5', label: '5x' },
-  { value: '6', label: '6x' },
-  { value: '8', label: '8x' },
-  { value: '10', label: '10x' },
-  { value: '12', label: '12x' },
-  { value: '18', label: '18x' },
-  { value: '24', label: '24x' },
-];
+const INSTALLMENT_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24] as const;
 
 const NONE_CATEGORY_VALUE = '__none__';
 
@@ -285,6 +274,30 @@ export function TransactionSheet({
     (kind === 'expense' || kind === 'refund') &&
     activeCards.length > 0;
   const isCardFlow = isCardEditing || (canChooseCard && paymentMethod === 'card');
+
+  const installmentOptions = useMemo<SelectOption[]>(
+    () =>
+      INSTALLMENT_COUNTS.map((count) => {
+        const label = count === 1 ? 'À vista (1x)' : `${count}x`;
+        let secondaryLabel: string | undefined;
+
+        if (amountCents > 0 && amountCents >= count) {
+          if (count === 1) {
+            secondaryLabel = formatCentsToBRL(amountCents);
+          } else {
+            const parts = splitInstallmentsCents(amountCents, count);
+            secondaryLabel = formatCentsToBRL(parts[1] ?? parts[0] ?? 0);
+          }
+        }
+
+        return {
+          value: String(count),
+          label,
+          secondaryLabel,
+        };
+      }),
+    [amountCents],
+  );
 
   const parsedInstallments = Number.parseInt(installmentTotal, 10) || 1;
   const installmentPreview = useMemo(() => {
@@ -766,7 +779,11 @@ export function TransactionSheet({
 
             {kind !== 'transfer' && !isEditing ? (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className={
+                    isCardFlow ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+                  }
+                >
                   {!isCardFlow ? (
                     <Select
                       label="Status"
@@ -791,7 +808,8 @@ export function TransactionSheet({
                       label="Parcelas"
                       value={installmentTotal}
                       onValueChange={setInstallmentTotal}
-                      options={INSTALLMENT_OPTIONS}
+                      options={installmentOptions}
+                      tabularNums
                       disabled={isSubmitting}
                     />
                   ) : null}
