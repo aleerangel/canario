@@ -1,7 +1,7 @@
 ---
 doc_id: CR-010
 title: Rendimento opcional (% CDI) e escolha atômica de destino do rendimento em Caixinhas de Contas (bills_pocket)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -290,25 +290,42 @@ Por ser uma **evolução de domínio e contrato (`change_level: 2`)**, os seguin
 - [x] `PRD-002` (`BR-003`, `BR-004`, `BR-009`), `PRD-003` (`REQ-006`, `REQ-007`), `DB-001` (`DB-TX-001`), `CTR-001` e `UX-002` atualizados e aprovados antes do código, com `python3 scripts/validate-docs.py --strict-approved` verde e parecer favorável do `doc-guardian` (`AGT-GOV-001`).
 
 ### 6.2 Domínio e Backend (Testes Unitários e Integração Postgres)
-- [ ] Criar e editar `bills_pocket` aceita `cdiPercentBps` opcional (`null` por padrão, configurável para `>= 0` e limpável de volta para `null`), calculando `cdiProjection` (IR `22,5%`) quando preenchido e mantendo `targetAmountCents`/`targetDate`/`targetMonths` bloqueados em `null`.
-- [ ] `POST /api/v1/accounts/:id/yield` em `bills_pocket` funciona nos modos `yield_amount` e `bank_balance`, preservando o bloqueio `422 YIELD_BALANCE_BELOW_CURRENT` (`stateMutated: false`) quando `bank_balance < saldo_atual` e `422 VALIDATION_ERROR` quando `bank_balance === saldo_atual`.
-- [ ] Destino `keep_in_pocket` (ou omitido) registra `kind = 'yield'` e incrementa integralmente `currentBalanceCents` e `freeBalanceCents` da `bills_pocket`.
-- [ ] Destino `transfer` registra `kind = 'yield'` na `bills_pocket` + transferência atômica `BR-003` (2 pernas com `transfer_group_id`) na mesma transação SQL, funcionando inclusive quando a `bills_pocket` estava 100% reservada (`freeBalanceCents === 0`), preservando `Σ(reservas) <= saldo_atual` e bloqueando destino igual à origem ou arquivado (`stateMutated: false`).
-- [ ] Destino `apply_reservation` (para despesa pendente e para fatura em aberto):
+- [x] Criar e editar `bills_pocket` aceita `cdiPercentBps` opcional (`null` por padrão, configurável para `>= 0` e limpável de volta para `null`), calculando `cdiProjection` (IR `22,5%`) quando preenchido e mantendo `targetAmountCents`/`targetDate`/`targetMonths` bloqueados em `null`.
+- [x] `POST /api/v1/accounts/:id/yield` em `bills_pocket` funciona nos modos `yield_amount` e `bank_balance`, preservando o bloqueio `422 YIELD_BALANCE_BELOW_CURRENT` (`stateMutated: false`) quando `bank_balance < saldo_atual` e `422 VALIDATION_ERROR` quando `bank_balance === saldo_atual`.
+- [x] Destino `keep_in_pocket` (ou omitido) registra `kind = 'yield'` e incrementa integralmente `currentBalanceCents` e `freeBalanceCents` da `bills_pocket`.
+- [x] Destino `transfer` registra `kind = 'yield'` na `bills_pocket` + transferência atômica `BR-003` (2 pernas com `transfer_group_id`) na mesma transação SQL, funcionando inclusive quando a `bills_pocket` estava 100% reservada (`freeBalanceCents === 0`), preservando `Σ(reservas) <= saldo_atual` e bloqueando destino igual à origem ou arquivado (`stateMutated: false`).
+- [x] Destino `apply_reservation` (para despesa pendente e para fatura em aberto):
   - Cria nova `ExpenseReservation` ou incrementa reserva parcial existente atomicamente;
   - Quando `yieldCents > uncoveredCents`, aplica exatamente `uncoveredCents` (levando o alvo a `reserved` / 100%) e mantém o excedente (`yieldCents - uncoveredCents`) no `freeBalanceCents` da `bills_pocket`;
   - Quando o alvo já está 100% reservado ou quitado, rejeita com `422 VALIDATION_ERROR` (`stateMutated: false`) sem gravar rendimento nem alterar reservas.
-- [ ] Enviar `destination.type !== 'keep_in_pocket'` para `goal_pocket` ou `emergency_reserve` retorna `422 VALIDATION_ERROR` (`stateMutated: false`).
-- [ ] Reenvio com a mesma `Idempotency-Key` em qualquer um dos 3 destinos devolve exatamente a mesma resposta sem duplicar `yield`, `transfer` ou incremento de reserva.
+- [x] Enviar `destination.type !== 'keep_in_pocket'` para `goal_pocket` ou `emergency_reserve` retorna `422 VALIDATION_ERROR` (`stateMutated: false`).
+- [x] Reenvio com a mesma `Idempotency-Key` em qualquer um dos 3 destinos devolve exatamente a mesma resposta sem duplicar `yield`, `transfer` ou incremento de reserva.
 
 ### 6.3 Frontend, UX/UI, Acessibilidade e CI
-- [ ] Em `390×844` (Mobile) e `1920×1080` (Desktop), `AccountFormSheet` permite configurar `% do CDI (opcional)` em `bills_pocket` sem exibir campos de meta; card da `bills_pocket` exibe `% CDI` e métricas de rendimento apenas quando aplicável.
-- [ ] `YieldSheet` em `bills_pocket` permite alternar `Valor rendido` / `Saldo no banco` (com trava inline `YIELD_BALANCE_BELOW_CURRENT`) e escolher entre os 3 destinos, exibindo divisão de excedente em `apply_reservation` e estado vazio claro (botão `Registrar` desabilitado) quando não houver pendência/fatura descoberta.
-- [ ] `YieldSheet` em `goal_pocket` e `emergency_reserve` mantém comportamento intacto sem seletor de destino.
-- [ ] Testes unitários, de componente, de integração Postgres e E2E Playwright (`390×844` e `1920×1080`) cobrindo os 3 destinos + casos de borda verdes, com 4 portões do CI (`GOV-CI-001`) verdes e zero violações `axe-core` WCAG 2.1 AA.
+- [x] Em `390×844` (Mobile) e `1920×1080` (Desktop), `AccountFormSheet` permite configurar `% do CDI (opcional)` em `bills_pocket` sem exibir campos de meta; card da `bills_pocket` exibe `% CDI` e métricas de rendimento apenas quando aplicável.
+- [x] `YieldSheet` em `bills_pocket` permite alternar `Valor rendido` / `Saldo no banco` (com trava inline `YIELD_BALANCE_BELOW_CURRENT`) e escolher entre os 3 destinos, exibindo divisão de excedente em `apply_reservation` e estado vazio claro (botão `Registrar` desabilitado) quando não houver pendência/fatura descoberta.
+- [x] `YieldSheet` em `goal_pocket` e `emergency_reserve` mantém comportamento intacto sem seletor de destino.
+- [x] Testes unitários, de componente, de integração Postgres e E2E Playwright (`390×844` e `1920×1080`) cobrindo os 3 destinos + casos de borda verdes, com 4 portões do CI (`GOV-CI-001`) verdes e zero violações `axe-core` WCAG 2.1 AA.
 
 ---
 
 ## 7. Verificação e Fechamento
 
-*(Preenchido após aprovação humana, atualização das specs normativas, execução pela Onda 3 e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `feat/cr-010-bills-pocket-cdi-yield-and-destination`
+- **Commits da entrega (sem migração Drizzle, sem alteração em `src/web/components/ui/**`):**
+  1. `8fcfb48` — `docs(cr): registra CR-010 aprovado e atualiza specs normativas para rendimento e destino em bills_pocket`
+  2. `4a39f71` (`AGT-BE-001`) — `feat(wallet): implementa rendimento CDI opcional e destino atomico em bills_pocket (CR-010)`
+  3. `e70b095` (`AGT-FE-001`) — `feat(wallet): suporta CDI opcional e destino atômico de rendimento na Caixinha de Contas (CR-010)`
+  4. `ae3310c` (`AGT-FE-001`, ciclo de correção 1/2) — `fix(wallet): usa espaço não-quebrável entre R$ e dígitos nos rótulos de YieldSheet (QA-CR010-001)`
+  5. `c559896` (`AGT-QA-001`) — `test(e2e): adiciona cobertura Playwright e WCAG 2.1 AA para rendimento e destino em bills_pocket (CR-010)`
+- **Validação dos 4 Portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved`: **PASS** (29 documentos canônicos, 55 `.md`)
+  - `npm run typecheck`: **PASS** (0 erros)
+  - `npm run lint`: **PASS** (0 erros / 0 warnings)
+  - `npm run test:unit`: **PASS** (19 arquivos, 89/89 testes)
+  - `npm run test:components`: **PASS** (23 arquivos, 116/116 testes)
+  - `npm run test:integration` (PostgreSQL 16): **PASS** (11 arquivos, 49/49 testes — 6/6 novos cenários em `cr010-bills-pocket-yield-and-destination.test.ts`)
+  - `npm run build`: **PASS** (SSR Worker + Client SPA)
+  - `npm run test:e2e` (Playwright `iphone-390` + `desktop-1920`): **PASS** (143 passed, 1 skipped pré-existente, 0 failed; 0 violações `axe-core` WCAG 2.1 AA)
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (após correção verificada do defeito mobile `QA-CR010-001`).
+- **Status final:** `verified` (2026-12-29), pronta para `git push` manual e abertura de PR para `main`.
