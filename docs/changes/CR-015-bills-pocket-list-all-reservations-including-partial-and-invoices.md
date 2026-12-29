@@ -1,7 +1,7 @@
 ---
 doc_id: CR-015
 title: Listar todas as reservas ativas na Caixinha de Contas (incluindo parciais e faturas)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -116,19 +116,35 @@ last_updated: 2026-12-29
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Integração Postgres (`tests/integration/`):**
+- [x] **Integração Postgres (`tests/integration/`):**
   - `GET /api/v1/wallet` executa com **zero escritas** e retorna em `reservations[]` todas as reservas ativas da `bills_pocket`: despesa 100% reservada, despesa parcialmente reservada, fatura de cartão 100% reservada e fatura parcialmente reservada (incluindo fatura parcialmente paga com `targetAmountCents = remainingCents`), com `id`, `version`, `targetType`, `transactionId`/`invoiceId`, `reservedAmountCents`, `uncoveredCents` e `coverageStatus`.
   - Invariante matemática verificada em teste: **`Σ(r.reservedAmountCents para r em reservations da bills_pocket) === billsPocket.reservedTotalCents`** (inclusive com > 50 transações pendentes no banco).
-- [ ] **Componentes (`/carteira` — `tests/components/features/`):**
+- [x] **Componentes (`/carteira` — `tests/components/features/`):**
   - A seção `PENDÊNCIAS RESERVADAS` exibe despesas e faturas (parciais e totais) cuja soma bate exatamente com o valor `Reservado` do cabeçalho da Caixinha de Contas.
   - Itens parcialmente reservados (despesa ou fatura) exibem `{pct}% reservada` (badge `warning`), `R$ X de R$ Y` e `Falta R$ Z`; itens 100% reservados exibem `Reservada` (badge `info`) sem texto `Falta`.
   - Clicar em uma despesa ou fatura reservada abre `ReservationSheet` no modo **`Ajustar reserva`** com botão **`Desreservar`** visível, disparando `PATCH /api/v1/reservations/:id` ao reduzir valor e `DELETE /api/v1/reservations/:id` ao desreservar.
-- [ ] **E2E e A11y (`tests/e2e/`):**
+- [x] **E2E e A11y (`tests/e2e/`):**
   - Fluxo validado em `390×844` (Mobile) e `1920×1080` (Desktop) verificando paridade entre `Reservado` e a soma das pendências/faturas listadas, além de redução e desreserva direta a partir da lista sem erros `axe-core` WCAG 2.1 AA.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes.**
+- [x] **4 portões do CI (`GOV-CI-001`) verdes.**
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de fechamento:** `2026-12-29`
+- **Branch:** `fix/cr-015-bills-pocket-list-all-reservations`
+- **Parecer do `AGT-QA-001`:** **Aprovado** (0 defeitos bloqueantes, 0 ressalvas)
+- **Commits da entrega:**
+  - `e52f6c9` — `docs(cr-015): registrar CR-015 aprovado para listagem completa de reservas na Caixinha de Contas`
+  - `e07236d` — `fix(wallet): retornar todas as reservas ativas (despesas e faturas) em GET /api/v1/wallet (CR-015)` (`AGT-BE-001`)
+  - `0e9aea9` — `fix(wallet): listar todas as reservas ativas na Caixinha de Contas e restaurar ajuste/desreserva (CR-015)` (`AGT-FE-001`)
+  - `6d8369f` — `test(e2e): validar listagem completa de reservas e ajuste/desreserva na Caixinha de Contas (CR-015)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved` — **PASS** (29 docs canônicos / 60 arquivos Markdown)
+  - `npm run typecheck` — **PASS** (0 erros)
+  - `npm run lint` — **PASS** (0 erros)
+  - `npm run test:unit` — **PASS** (19 arquivos, 92/92 testes)
+  - `npm run test:components` — **PASS** (24 arquivos, 135/135 testes)
+  - `npm run test:integration` (PostgreSQL 16 via Podman) — **PASS** (13 arquivos, 61/61 testes, incluindo 3 cenários de `tests/integration/cr015-wallet-reservations-listing.test.ts` com prova `SET TRANSACTION READ ONLY` e `> 50` transações pendentes)
+  - `npm run build` — **PASS** (SSR + Client bundle)
+  - `npm run test:e2e` — **PASS** (163 passed, 1 skipped em `iphone-390` `390×844` e `desktop-1920` `1920×1080`, incluindo `tests/e2e/cr015-bills-pocket-list-all-reservations.spec.ts` com 0 violações `axe-core` WCAG 2.1 AA)
