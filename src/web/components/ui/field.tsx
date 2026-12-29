@@ -177,7 +177,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
             aria-describedby={describedBy || undefined}
             className={cn(
               'w-full min-w-0 max-w-full flex-1 bg-transparent border-0 outline-none focus-visible:outline-none',
-              'text-sm font-medium text-text-primary placeholder:text-text-muted',
+              'text-base lg:text-sm font-medium text-text-primary placeholder:text-text-muted',
               type === 'date' && 'tabular-nums',
               'disabled:cursor-not-allowed',
               className,
@@ -265,7 +265,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           aria-describedby={describedBy || undefined}
           className={cn(
             'block w-full min-w-0 max-w-full min-h-24 px-3 py-2.5 rounded-control bg-surface-subtle border transition-colors',
-            'text-sm font-medium text-text-primary placeholder:text-text-muted resize-y',
+            'text-base lg:text-sm font-medium text-text-primary placeholder:text-text-muted resize-y',
             error
               ? 'border-semantic-danger focus:border-semantic-danger'
               : 'border-border-strong focus:border-accent-interactive focus:ring-2 focus:ring-accent-interactive-soft',

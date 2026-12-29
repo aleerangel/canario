@@ -74,16 +74,18 @@ describe('Field / TextInput / Textarea (DS-COMP-002)', () => {
 
     const descInput = screen.getByRole('textbox', { name: 'Descrição' });
     expect(descInput).toHaveAttribute('aria-invalid', 'true');
-    expect(descInput).toHaveClass('min-w-0');
+    expect(descInput).toHaveClass('min-w-0', 'text-base', 'lg:text-sm');
+    expect(descInput).not.toHaveClass('text-sm');
     expect(descInput.parentElement).toHaveClass('min-h-11', 'min-w-0');
 
     const dateInput = screen.getByLabelText('Data de vencimento');
     expect(dateInput).toHaveAttribute('type', 'date');
-    expect(dateInput).toHaveClass('tabular-nums');
+    expect(dateInput).toHaveClass('tabular-nums', 'text-base', 'lg:text-sm');
 
     const textarea = screen.getByLabelText('Observação');
     expect(textarea).toHaveAttribute('aria-invalid', 'true');
-    expect(textarea).toHaveClass('min-w-0', 'min-h-24');
+    expect(textarea).toHaveClass('min-w-0', 'min-h-24', 'text-base', 'lg:text-sm');
+    expect(textarea).not.toHaveClass('text-sm');
 
     const alerts = screen.getAllByRole('alert');
     expect(alerts).toHaveLength(2);

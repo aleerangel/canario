@@ -44,7 +44,8 @@ describe('MoneyInput (DS-COMP-002)', () => {
     const input = screen.getByLabelText('Valor do lançamento');
     expect(input).toHaveValue('0,00');
     expect(input).toHaveAttribute('inputmode', 'numeric');
-    expect(input).toHaveClass('money-value');
+    expect(input).toHaveClass('money-value', 'text-2xl');
+    expect(input).not.toHaveClass('text-sm', 'text-base');
 
     await user.type(input, '1');
     expect(input).toHaveValue('0,01');

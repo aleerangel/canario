@@ -57,6 +57,36 @@ describe('Contrato de tokens.css (DS-001)', () => {
     expect(css).toMatch(/body\s*\{[^}]*font-size\s*:\s*0\.875rem/);
   });
 
+  it('mantém salvaguarda anti auto-zoom iOS (>= 16px em mobile < 1024px) estritamente dentro de @layer base (CR-005)', () => {
+    const layerBaseStart = css.indexOf('@layer base {');
+    expect(layerBaseStart).toBeGreaterThanOrEqual(0);
+
+    let depth = 0;
+    let layerBaseEnd = -1;
+    for (let i = layerBaseStart; i < css.length; i += 1) {
+      if (css[i] === '{') {
+        depth += 1;
+      } else if (css[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          layerBaseEnd = i;
+          break;
+        }
+      }
+    }
+
+    expect(layerBaseEnd).toBeGreaterThan(layerBaseStart);
+    const layerBaseBlock = css.slice(layerBaseStart, layerBaseEnd + 1);
+
+    expect(layerBaseBlock).toMatch(
+      /@media\s*\(max-width:\s*1023px\)\s*\{[\s\S]*?input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\),\s*textarea,\s*select\s*\{\s*font-size:\s*1rem;\s*\}\s*\}/,
+    );
+
+    const outsideLayerBase =
+      css.slice(0, layerBaseStart) + css.slice(layerBaseEnd + 1);
+    expect(outsideLayerBase).not.toContain('@media (max-width: 1023px)');
+  });
+
   it('garante zero cores hexadecimais avulsas e zero fonte < 12px nos componentes UI (DS-GOV-001)', () => {
     const uiDir = path.resolve(process.cwd(), 'src/web/components/ui');
     const files = fs
