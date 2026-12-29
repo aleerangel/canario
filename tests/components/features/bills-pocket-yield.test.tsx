@@ -593,7 +593,8 @@ describe('CR-010 — Rendimento opcional (% CDI) e destino atômico na Caixinha 
 
     const targetSelect = await within(dialog).findByRole('combobox', { name: 'Despesa ou fatura' });
     expect(targetSelect).toHaveTextContent(/Conta de Luz/i);
-    expect(targetSelect).toHaveTextContent(/Falta R\$\s*30,00/i);
+    expect(targetSelect.textContent).toContain('Falta\u00A0R$\u00A030,00');
+    expect(targetSelect.textContent).not.toContain('R$ 30,00');
 
     // Exibe divisão Reservado: R$ 30,00 e Excedente livre na caixinha: R$ 20,00
     expect(within(dialog).getByText('Reservado')).toBeInTheDocument();
@@ -626,7 +627,12 @@ describe('CR-010 — Rendimento opcional (% CDI) e destino atômico na Caixinha 
     await user.click(within(dialog).getByRole('combobox', { name: 'Despesa ou fatura' }));
     expect(screen.queryByRole('option', { name: /Cartão Sem Fatura/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Aluguel Coberto/i })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('option', { name: /Fatura Nubank Ultravioleta/i }));
+    const invoiceOption = await screen.findByRole('option', {
+      name: /Fatura Nubank Ultravioleta/i,
+    });
+    expect(invoiceOption.textContent).toContain('Falta\u00A0R$\u00A0500,00');
+    expect(invoiceOption.textContent).not.toContain('R$ 500,00');
+    await user.click(invoiceOption);
 
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
     await waitFor(() => {

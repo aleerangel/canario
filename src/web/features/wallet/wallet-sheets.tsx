@@ -496,6 +496,10 @@ interface ReservationTargetOption {
   uncoveredCents: number;
 }
 
+function formatCentsToBrlNoBreak(cents: number): string {
+  return formatCentsToBRL(cents).replace(/\s+/g, '\u00A0');
+}
+
 const YIELD_DESTINATION_OPTIONS: Array<{ value: YieldDestinationType; label: string }> = [
   { value: 'keep_in_pocket', label: 'Manter na caixinha' },
   { value: 'transfer', label: 'Enviar para outra conta' },
@@ -549,7 +553,7 @@ export function YieldSheet({
         kind: 'transaction',
         id: bill.id,
         shortName: bill.description,
-        label: `${bill.description} · ${formatIsoDateShort(bill.dueDate)} · Falta ${formatCentsToBRL(bill.uncoveredCents)}`,
+        label: `${bill.description} · ${formatIsoDateShort(bill.dueDate)} · Falta\u00A0${formatCentsToBrlNoBreak(bill.uncoveredCents)}`,
         dueDate: bill.dueDate,
         uncoveredCents: bill.uncoveredCents,
       }));
@@ -561,7 +565,7 @@ export function YieldSheet({
         kind: 'invoice',
         id: inv.id,
         shortName: `Fatura ${inv.cardName}`,
-        label: `Fatura ${inv.cardName} · ${formatIsoDateShort(inv.dueDate)} · Falta ${formatCentsToBRL(inv.uncoveredCents)}`,
+        label: `Fatura ${inv.cardName} · ${formatIsoDateShort(inv.dueDate)} · Falta\u00A0${formatCentsToBrlNoBreak(inv.uncoveredCents)}`,
         dueDate: inv.dueDate,
         uncoveredCents: inv.uncoveredCents,
       }));
@@ -750,7 +754,7 @@ export function YieldSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         title="Lançar rendimento"
-        description={`${account.name} · Saldo atual ${formatCentsToBRL(account.currentBalanceCents)}`}
+        description={`${account.name} · Saldo atual ${formatCentsToBrlNoBreak(account.currentBalanceCents)}`}
       >
         <SegmentedControl
           label="Modo de lançamento de rendimento"
