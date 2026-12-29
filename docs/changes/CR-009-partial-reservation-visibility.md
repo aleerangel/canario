@@ -1,7 +1,7 @@
 ---
 doc_id: CR-009
 title: Visibilidade de valores já reservados e faltantes em faturas e pendências parcialmente reservadas
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -113,17 +113,26 @@ Criar uma função auxiliar pura (ex.: em `src/web/lib/format.ts` ou utilitário
 ---
 
 ## 5. Critérios Objetivos de Aceitação
-- [ ] **Radar de Vencimentos (`/painel`):** Itens (faturas ou despesas) com `coverageStatus === 'partially_reserved'` exibem o badge `{pct}% reservada` (`warning`) e os valores exatos `Reservado R$ X` e `Falta R$ Y` sem truncamento em `390×844` e `1920×1080`.
-- [ ] **Card de Pendências (`/painel`):** Pendências de hoje/atrasadas parcialmente reservadas exibem claramente `Reservado R$ X` e `Falta R$ Y` sem truncamento.
-- [ ] ***Wallet* de Cartões (`/painel` e `/carteira/cartoes`):** Cartão ativo com fatura parcialmente reservada exibe badge `{pct}% reservada` (`warning`) + valores `Reservado R$ X` e `Falta reservar R$ Y` em `tabular-nums`, sem overflow horizontal nem truncamento.
-- [ ] **Resumo da Fatura (`/carteira/cartoes`):** Fatura parcialmente reservada exibe claramente `Reservado` (`R$ X`) e `Falta reservar` (`R$ Y`) além de `Restante a pagar`, `Total da fatura` e `Já pago`.
-- [ ] **Extrato (`/extrato`) e Caixinha de Contas (`/carteira`):** Pendências parcialmente reservadas exibem badge `warning` (`{pct}% reservada`) e os valores `Reservado R$ X` e `Falta R$ Y` sem truncamento.
-- [ ] **Integridade de contrato e precisão contábil:** `reservedCents + uncoveredCents === totalCents` (ou `remainingCents` em faturas) ao centavo, sem alteração em `src/server/**` ou `CTR-001`.
-- [ ] **Ausência de ruído em outros estados:** Itens `unreserved` (descobertos) e `reserved` (100% reservados) preservam a exibição limpa atual sem exibir `Falta R$ 0,00`.
-- [ ] **Testes de regressão:** Cobertura unitária/componente cobrindo `DashboardPage` (Radar + Wallet + TodayPendingCard), `CardsPage`, `CardWalletStack` e `ExtractPage` com valores altos (ex.: `R$ 12.345,67`) + verificação E2E em `390×844` e `1920×1080` sem overflow horizontal (`scrollWidth <= clientWidth`) e sem `text-overflow: ellipsis` em valores monetários.
-- [ ] **4 portões do CI (`GOV-CI-001`):** `validate-docs`, `typecheck` + `lint` + `build`, testes unitários/componentes/integração e E2E Playwright + `axe-core` WCAG 2.1 AA 100% verdes.
+- [x] **Radar de Vencimentos (`/painel`):** Itens (faturas ou despesas) com `coverageStatus === 'partially_reserved'` exibem o badge `{pct}% reservada` (`warning`) e os valores exatos `Reservado R$ X` e `Falta R$ Y` sem truncamento em `390×844` e `1920×1080`.
+- [x] **Card de Pendências (`/painel`):** Pendências de hoje/atrasadas parcialmente reservadas exibem claramente `Reservado R$ X` e `Falta R$ Y` sem truncamento.
+- [x] ***Wallet* de Cartões (`/painel` e `/carteira/cartoes`):** Cartão ativo com fatura parcialmente reservada exibe badge `{pct}% reservada` (`warning`) + valores `Reservado R$ X` e `Falta reservar R$ Y` em `tabular-nums`, sem overflow horizontal nem truncamento.
+- [x] **Resumo da Fatura (`/carteira/cartoes`):** Fatura parcialmente reservada exibe claramente `Reservado` (`R$ X`) e `Falta reservar` (`R$ Y`) além de `Restante a pagar`, `Total da fatura` e `Já pago`.
+- [x] **Extrato (`/extrato`) e Caixinha de Contas (`/carteira`):** Pendências parcialmente reservadas exibem badge `warning` (`{pct}% reservada`) e os valores `Reservado R$ X` e `Falta R$ Y` sem truncamento.
+- [x] **Integridade de contrato e precisão contábil:** `reservedCents + uncoveredCents === totalCents` (ou `remainingCents` em faturas) ao centavo, sem alteração em `src/server/**` ou `CTR-001`.
+- [x] **Ausência de ruído em outros estados:** Itens `unreserved` (descobertos) e `reserved` (100% reservados) preservam a exibição limpa atual sem exibir `Falta R$ 0,00`.
+- [x] **Testes de regressão:** Cobertura unitária/componente cobrindo `DashboardPage` (Radar + Wallet + TodayPendingCard), `CardsPage`, `CardWalletStack` e `ExtractPage` com valores altos (ex.: `R$ 12.345,67`) + verificação E2E em `390×844` e `1920×1080` sem overflow horizontal (`scrollWidth <= clientWidth`) e sem `text-overflow: ellipsis` em valores monetários.
+- [x] **4 portões do CI (`GOV-CI-001`):** `validate-docs`, `typecheck` + `lint` + `build`, testes unitários/componentes/integração e E2E Playwright + `axe-core` WCAG 2.1 AA 100% verdes.
 
 ---
 
 ## 6. Verificação e Fechamento
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `fix/cr-009-partial-reservation-visibility`
+- **Commits de implementação e auditoria:**
+  - `658d984` (`AGT-FE-001`): `feat(frontend): exibe valores reservados e faltantes em reservas parciais (CR-009)` — helper puro `getPartialReservationMetrics` em `src/web/lib/format.ts`, ajustes nas 5 superfícies (`dashboard-page.tsx`, `today-pending-card.tsx`, `card-wallet-stack.tsx`, `cards-page.tsx`, `extract-page.tsx`, `wallet-page.tsx`) e 9 testes de componente em `tests/components/features/partial-reservation-visibility.test.tsx`. Zero alterações em `src/server/**`, `src/domain/**`, `drizzle/**` ou `src/web/components/ui/**`.
+  - `0a26292` (`AGT-QA-001`): `test(e2e): audita visibilidade de reserva parcial da CR-009 em mobile e desktop` — 8 novos testes E2E em `tests/e2e/cr009-partial-reservation-visibility.spec.ts` (`iphone-390` `390×844` e `desktop-1920` `1920×1080`) + atualização de asserção em `tests/e2e/cards.spec.ts`.
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  1. **Documentação (`python3 scripts/validate-docs.py --strict-approved`):** VERDE.
+  2. **Qualidade estática e build (`typecheck`, `lint`, `build`):** VERDE (0 erros/warnings).
+  3. **Testes unitários, componentes e integração PostgreSQL 16:** VERDE — `test:unit` (19 arquivos, 87 testes), `test:components` (22 arquivos, 111 testes), `test:integration` (10 arquivos, 43 testes em `postgres:16-alpine`).
+  4. **E2E Playwright + `axe-core` WCAG 2.1 AA (`npm run test:e2e`):** VERDE — 131 passaram, 1 ignorado (pré-existente), 0 falhas, 0 overflow horizontal, 0 `text-overflow: ellipsis` em valores monetários e 0 violações críticas/sérias de acessibilidade.
+- **Parecer final (`AGT-QA-001`):** **Aprovado** (0 defeitos encontrados).
