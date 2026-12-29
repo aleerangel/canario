@@ -147,8 +147,9 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
     await limitInput.pressSequentially('800000'); // R$ 8.000,00
     await expect(limitInput).toHaveValue('8.000,00');
 
-    await createDialog.getByLabel(/Dia de fechamento/i).fill('10');
-    await createDialog.getByLabel(/Dia de vencimento/i).fill('18');
+    // CR-006: valida faixa expandida 1..31 (closingDay = 29 e dueDay = 31)
+    await createDialog.getByLabel(/Dia de fechamento/i).fill('29');
+    await createDialog.getByLabel(/Dia de vencimento/i).fill('31');
     await createDialog.getByRole('button', { name: 'Salvar' }).click();
 
     await expect(
@@ -161,6 +162,8 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
     expect(createCall).toBeDefined();
     expect(createCall?.idempotencyKey).toBeTruthy();
     expect(createCall?.body?.limitCents).toBe(800_000);
+    expect(createCall?.body?.closingDay).toBe(29);
+    expect(createCall?.body?.dueDay).toBe(31);
 
     // 2. Volta para Nubank Ultravioleta e edita closing_day e due_day
     const wallet = page.getByRole('region', { name: 'Wallet de cartões de crédito' });

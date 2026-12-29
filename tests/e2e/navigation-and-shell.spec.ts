@@ -225,13 +225,12 @@ test.describe('Navegação Canônica (UX-IA-001) e AppShell Responsivo (UX-IA-00
           return {
             fontSize: Number.parseFloat(style.fontSize),
             fontWeight: Number.parseInt(style.fontWeight, 10),
-            color: style.color,
           };
         });
         expect(computed.fontSize).toBe(12);
         expect(computed.fontWeight).toBe(active ? 800 : 700);
         // text-accent-interactive (#4C8DFF) vs text-text-secondary (#B2B7C4)
-        expect(computed.color).toBe(active ? 'rgb(76, 141, 255)' : 'rgb(178, 183, 196)');
+        await expect(tab).toHaveCSS('color', active ? 'rgb(76, 141, 255)' : 'rgb(178, 183, 196)');
       };
 
       await assertTabVisualState('Painel', true);
