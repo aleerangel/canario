@@ -104,4 +104,115 @@ describe('Contrato de tokens.css (DS-001)', () => {
       );
     }
   });
+
+  it('define todos os 10 temas dark-first de cartões da Wallet, swatches e superfícies auxiliares (DS-TOK-008)', () => {
+    const cardThemes = [
+      {
+        id: 'obsidian',
+        baseStart: '#1A1E27',
+        baseEnd: '#0E1015',
+        glowPrimary: 'rgba(148, 163, 184, 0.22)',
+        border: 'rgba(148, 163, 184, 0.30)',
+        swatch: '#94A3B8',
+      },
+      {
+        id: 'purple',
+        baseStart: '#191523',
+        baseEnd: '#0E0C14',
+        glowPrimary: 'rgba(168, 85, 247, 0.38)',
+        border: 'rgba(168, 85, 247, 0.42)',
+        swatch: '#A855F7',
+      },
+      {
+        id: 'orange',
+        baseStart: '#1E1714',
+        baseEnd: '#110D0B',
+        glowPrimary: 'rgba(249, 115, 22, 0.38)',
+        border: 'rgba(249, 115, 22, 0.44)',
+        swatch: '#F97316',
+      },
+      {
+        id: 'red',
+        baseStart: '#1F1418',
+        baseEnd: '#110B0D',
+        glowPrimary: 'rgba(244, 63, 94, 0.36)',
+        border: 'rgba(244, 63, 94, 0.42)',
+        swatch: '#F43F5E',
+      },
+      {
+        id: 'blue',
+        baseStart: '#131A26',
+        baseEnd: '#0B0E16',
+        glowPrimary: 'rgba(59, 130, 246, 0.38)',
+        border: 'rgba(59, 130, 246, 0.42)',
+        swatch: '#3B82F6',
+      },
+      {
+        id: 'navy',
+        baseStart: '#141827',
+        baseEnd: '#0B0D17',
+        glowPrimary: 'rgba(99, 102, 241, 0.34)',
+        border: 'rgba(99, 102, 241, 0.40)',
+        swatch: '#6366F1',
+      },
+      {
+        id: 'green',
+        baseStart: '#121D1A',
+        baseEnd: '#0A110F',
+        glowPrimary: 'rgba(16, 185, 129, 0.34)',
+        border: 'rgba(16, 185, 129, 0.40)',
+        swatch: '#10B981',
+      },
+      {
+        id: 'teal',
+        baseStart: '#121C1F',
+        baseEnd: '#0A1012',
+        glowPrimary: 'rgba(20, 184, 166, 0.34)',
+        border: 'rgba(20, 184, 166, 0.40)',
+        swatch: '#14B8A6',
+      },
+      {
+        id: 'gold',
+        baseStart: '#1D1A12',
+        baseEnd: '#100E0A',
+        glowPrimary: 'rgba(234, 179, 8, 0.28)',
+        border: 'rgba(234, 179, 8, 0.42)',
+        swatch: '#EAB308',
+      },
+      {
+        id: 'graphite',
+        baseStart: '#1D212B',
+        baseEnd: '#111319',
+        glowPrimary: 'rgba(203, 213, 225, 0.22)',
+        border: 'rgba(203, 213, 225, 0.36)',
+        swatch: '#CBD5E1',
+      },
+    ] as const;
+
+    for (const theme of cardThemes) {
+      expect(css).toContain(`--card-theme-${theme.id}-base-start: ${theme.baseStart};`);
+      expect(css).toContain(`--card-theme-${theme.id}-base-end: ${theme.baseEnd};`);
+      expect(css).toContain(`--card-theme-${theme.id}-glow-primary: ${theme.glowPrimary};`);
+      expect(css).toMatch(
+        new RegExp(`--card-theme-${theme.id}-glow-secondary:\\s*rgba\\([^)]+0\\.(?:1[6-9]|20?)\\);`),
+      );
+      expect(css).toContain(`--card-theme-${theme.id}-border: ${theme.border};`);
+      expect(css).toContain(`--card-theme-${theme.id}-swatch: ${theme.swatch};`);
+      expect(css).toContain(`[data-card-theme="${theme.id}"]`);
+      expect(css).toContain(`[data-card-theme-swatch="${theme.id}"]`);
+    }
+
+    // Regra base do cartão: gradiente 145deg + 2 glows radiais + specular + borda
+    expect(css).toMatch(
+      /\[data-card-theme\]\s*\{[\s\S]*?radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?linear-gradient\(145deg,[\s\S]*?border-color:\s*var\(--_card-border\);[\s\S]*?box-shadow:\s*var\(--shadow-specular\);[\s\S]*?\}/,
+    );
+    expect(css).toMatch(/\[data-card-theme-swatch\]\s*\{[\s\S]*?linear-gradient\(145deg,/);
+
+    // Superfície escura translúcida para <Badge> e pílula de alerta semântico sobre cartões
+    expect(css).toContain('--card-theme-badge-bg:');
+    expect(css).toContain('--card-theme-alert-pill-bg: rgba(9, 10, 13, 0.56);');
+    expect(css).toMatch(/\.card-theme-badge,\s*\[data-card-theme-badge\]\s*\{/);
+    expect(css).toMatch(/\.card-theme-alert-pill,\s*\[data-card-theme-alert-pill\]\s*\{/);
+    expect(css).toContain('[role="radio"]');
+  });
 });

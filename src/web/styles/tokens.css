@@ -109,6 +109,83 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
+
+  /* Paleta Curada de Cartões da Wallet — Obsidiana + Glow de Marca (DS-TOK-008) */
+  --card-theme-obsidian-base-start: #1A1E27;
+  --card-theme-obsidian-base-end: #0E1015;
+  --card-theme-obsidian-glow-primary: rgba(148, 163, 184, 0.22);
+  --card-theme-obsidian-glow-secondary: rgba(148, 163, 184, 0.16);
+  --card-theme-obsidian-border: rgba(148, 163, 184, 0.30);
+  --card-theme-obsidian-swatch: #94A3B8;
+
+  --card-theme-purple-base-start: #191523;
+  --card-theme-purple-base-end: #0E0C14;
+  --card-theme-purple-glow-primary: rgba(168, 85, 247, 0.38);
+  --card-theme-purple-glow-secondary: rgba(168, 85, 247, 0.18);
+  --card-theme-purple-border: rgba(168, 85, 247, 0.42);
+  --card-theme-purple-swatch: #A855F7;
+
+  --card-theme-orange-base-start: #1E1714;
+  --card-theme-orange-base-end: #110D0B;
+  --card-theme-orange-glow-primary: rgba(249, 115, 22, 0.38);
+  --card-theme-orange-glow-secondary: rgba(249, 115, 22, 0.18);
+  --card-theme-orange-border: rgba(249, 115, 22, 0.44);
+  --card-theme-orange-swatch: #F97316;
+
+  --card-theme-red-base-start: #1F1418;
+  --card-theme-red-base-end: #110B0D;
+  --card-theme-red-glow-primary: rgba(244, 63, 94, 0.36);
+  --card-theme-red-glow-secondary: rgba(244, 63, 94, 0.18);
+  --card-theme-red-border: rgba(244, 63, 94, 0.42);
+  --card-theme-red-swatch: #F43F5E;
+
+  --card-theme-blue-base-start: #131A26;
+  --card-theme-blue-base-end: #0B0E16;
+  --card-theme-blue-glow-primary: rgba(59, 130, 246, 0.38);
+  --card-theme-blue-glow-secondary: rgba(59, 130, 246, 0.18);
+  --card-theme-blue-border: rgba(59, 130, 246, 0.42);
+  --card-theme-blue-swatch: #3B82F6;
+
+  --card-theme-navy-base-start: #141827;
+  --card-theme-navy-base-end: #0B0D17;
+  --card-theme-navy-glow-primary: rgba(99, 102, 241, 0.34);
+  --card-theme-navy-glow-secondary: rgba(99, 102, 241, 0.18);
+  --card-theme-navy-border: rgba(99, 102, 241, 0.40);
+  --card-theme-navy-swatch: #6366F1;
+
+  --card-theme-green-base-start: #121D1A;
+  --card-theme-green-base-end: #0A110F;
+  --card-theme-green-glow-primary: rgba(16, 185, 129, 0.34);
+  --card-theme-green-glow-secondary: rgba(16, 185, 129, 0.18);
+  --card-theme-green-border: rgba(16, 185, 129, 0.40);
+  --card-theme-green-swatch: #10B981;
+
+  --card-theme-teal-base-start: #121C1F;
+  --card-theme-teal-base-end: #0A1012;
+  --card-theme-teal-glow-primary: rgba(20, 184, 166, 0.34);
+  --card-theme-teal-glow-secondary: rgba(20, 184, 166, 0.18);
+  --card-theme-teal-border: rgba(20, 184, 166, 0.40);
+  --card-theme-teal-swatch: #14B8A6;
+
+  --card-theme-gold-base-start: #1D1A12;
+  --card-theme-gold-base-end: #100E0A;
+  --card-theme-gold-glow-primary: rgba(234, 179, 8, 0.28);
+  --card-theme-gold-glow-secondary: rgba(234, 179, 8, 0.16);
+  --card-theme-gold-border: rgba(234, 179, 8, 0.42);
+  --card-theme-gold-swatch: #EAB308;
+
+  --card-theme-graphite-base-start: #1D212B;
+  --card-theme-graphite-base-end: #111319;
+  --card-theme-graphite-glow-primary: rgba(203, 213, 225, 0.22);
+  --card-theme-graphite-glow-secondary: rgba(203, 213, 225, 0.16);
+  --card-theme-graphite-border: rgba(203, 213, 225, 0.36);
+  --card-theme-graphite-swatch: #CBD5E1;
+
+  /* Superfícies auxiliares sobre cartões da Wallet (DS-TOK-008 / DS-A11Y-001) */
+  --card-theme-badge-bg: rgba(9, 10, 13, 0.62);
+  --card-theme-badge-border: rgba(255, 255, 255, 0.12);
+  --card-theme-alert-pill-bg: rgba(9, 10, 13, 0.56);
+  --card-theme-alert-pill-border: rgba(255, 255, 255, 0.10);
 }
 
 @layer base {
@@ -148,7 +225,7 @@
     }
   }
 
-  :where(button, a, input, select, textarea, [tabindex], [role="button"], [role="tab"], [role="checkbox"], [role="switch"]):focus-visible {
+  :where(button, a, input, select, textarea, [tabindex], [role="button"], [role="tab"], [role="checkbox"], [role="switch"], [role="radio"]):focus-visible {
     outline: 2px solid var(--color-accent-interactive);
     outline-offset: 2px;
   }
@@ -181,6 +258,203 @@
 .fab-brand-ring {
   background: var(--brand-mark-gradient);
   box-shadow: var(--shadow-fab-brand);
+}
+
+/* Temas visuais de cartões da Wallet — Obsidiana + Glow de Marca (DS-TOK-008 / DS-COMP-006) */
+[data-card-theme] {
+  --_card-base-start: var(--card-theme-obsidian-base-start);
+  --_card-base-end: var(--card-theme-obsidian-base-end);
+  --_card-glow-primary: var(--card-theme-obsidian-glow-primary);
+  --_card-glow-secondary: var(--card-theme-obsidian-glow-secondary);
+  --_card-border: var(--card-theme-obsidian-border);
+
+  background-color: var(--_card-base-end);
+  background-image:
+    radial-gradient(85% 95% at 96% 4%, var(--_card-glow-primary) 0%, transparent 66%),
+    radial-gradient(75% 85% at 6% 96%, var(--_card-glow-secondary) 0%, transparent 62%),
+    linear-gradient(145deg, var(--_card-base-start) 0%, var(--_card-base-end) 100%);
+  border-color: var(--_card-border);
+  box-shadow: var(--shadow-specular);
+}
+
+[data-card-theme="obsidian"] {
+  --_card-base-start: var(--card-theme-obsidian-base-start);
+  --_card-base-end: var(--card-theme-obsidian-base-end);
+  --_card-glow-primary: var(--card-theme-obsidian-glow-primary);
+  --_card-glow-secondary: var(--card-theme-obsidian-glow-secondary);
+  --_card-border: var(--card-theme-obsidian-border);
+}
+
+[data-card-theme="purple"] {
+  --_card-base-start: var(--card-theme-purple-base-start);
+  --_card-base-end: var(--card-theme-purple-base-end);
+  --_card-glow-primary: var(--card-theme-purple-glow-primary);
+  --_card-glow-secondary: var(--card-theme-purple-glow-secondary);
+  --_card-border: var(--card-theme-purple-border);
+}
+
+[data-card-theme="orange"] {
+  --_card-base-start: var(--card-theme-orange-base-start);
+  --_card-base-end: var(--card-theme-orange-base-end);
+  --_card-glow-primary: var(--card-theme-orange-glow-primary);
+  --_card-glow-secondary: var(--card-theme-orange-glow-secondary);
+  --_card-border: var(--card-theme-orange-border);
+}
+
+[data-card-theme="red"] {
+  --_card-base-start: var(--card-theme-red-base-start);
+  --_card-base-end: var(--card-theme-red-base-end);
+  --_card-glow-primary: var(--card-theme-red-glow-primary);
+  --_card-glow-secondary: var(--card-theme-red-glow-secondary);
+  --_card-border: var(--card-theme-red-border);
+}
+
+[data-card-theme="blue"] {
+  --_card-base-start: var(--card-theme-blue-base-start);
+  --_card-base-end: var(--card-theme-blue-base-end);
+  --_card-glow-primary: var(--card-theme-blue-glow-primary);
+  --_card-glow-secondary: var(--card-theme-blue-glow-secondary);
+  --_card-border: var(--card-theme-blue-border);
+}
+
+[data-card-theme="navy"] {
+  --_card-base-start: var(--card-theme-navy-base-start);
+  --_card-base-end: var(--card-theme-navy-base-end);
+  --_card-glow-primary: var(--card-theme-navy-glow-primary);
+  --_card-glow-secondary: var(--card-theme-navy-glow-secondary);
+  --_card-border: var(--card-theme-navy-border);
+}
+
+[data-card-theme="green"] {
+  --_card-base-start: var(--card-theme-green-base-start);
+  --_card-base-end: var(--card-theme-green-base-end);
+  --_card-glow-primary: var(--card-theme-green-glow-primary);
+  --_card-glow-secondary: var(--card-theme-green-glow-secondary);
+  --_card-border: var(--card-theme-green-border);
+}
+
+[data-card-theme="teal"] {
+  --_card-base-start: var(--card-theme-teal-base-start);
+  --_card-base-end: var(--card-theme-teal-base-end);
+  --_card-glow-primary: var(--card-theme-teal-glow-primary);
+  --_card-glow-secondary: var(--card-theme-teal-glow-secondary);
+  --_card-border: var(--card-theme-teal-border);
+}
+
+[data-card-theme="gold"] {
+  --_card-base-start: var(--card-theme-gold-base-start);
+  --_card-base-end: var(--card-theme-gold-base-end);
+  --_card-glow-primary: var(--card-theme-gold-glow-primary);
+  --_card-glow-secondary: var(--card-theme-gold-glow-secondary);
+  --_card-border: var(--card-theme-gold-border);
+}
+
+[data-card-theme="graphite"] {
+  --_card-base-start: var(--card-theme-graphite-base-start);
+  --_card-base-end: var(--card-theme-graphite-base-end);
+  --_card-glow-primary: var(--card-theme-graphite-glow-primary);
+  --_card-glow-secondary: var(--card-theme-graphite-glow-secondary);
+  --_card-border: var(--card-theme-graphite-border);
+}
+
+/* Swatches de seleção de tema no CardFormSheet (DS-TOK-008) */
+[data-card-theme-swatch] {
+  --_swatch-color: var(--card-theme-obsidian-swatch);
+  --_swatch-base-start: var(--card-theme-obsidian-base-start);
+  --_swatch-base-end: var(--card-theme-obsidian-base-end);
+  --_swatch-border: var(--card-theme-obsidian-border);
+
+  background-color: var(--_swatch-base-end);
+  background-image:
+    radial-gradient(95% 95% at 88% 12%, var(--_swatch-color) 0%, transparent 68%),
+    linear-gradient(145deg, var(--_swatch-base-start) 0%, var(--_swatch-base-end) 100%);
+  border-color: var(--_swatch-border);
+  box-shadow: var(--shadow-specular);
+}
+
+[data-card-theme-swatch="obsidian"] {
+  --_swatch-color: var(--card-theme-obsidian-swatch);
+  --_swatch-base-start: var(--card-theme-obsidian-base-start);
+  --_swatch-base-end: var(--card-theme-obsidian-base-end);
+  --_swatch-border: var(--card-theme-obsidian-border);
+}
+
+[data-card-theme-swatch="purple"] {
+  --_swatch-color: var(--card-theme-purple-swatch);
+  --_swatch-base-start: var(--card-theme-purple-base-start);
+  --_swatch-base-end: var(--card-theme-purple-base-end);
+  --_swatch-border: var(--card-theme-purple-border);
+}
+
+[data-card-theme-swatch="orange"] {
+  --_swatch-color: var(--card-theme-orange-swatch);
+  --_swatch-base-start: var(--card-theme-orange-base-start);
+  --_swatch-base-end: var(--card-theme-orange-base-end);
+  --_swatch-border: var(--card-theme-orange-border);
+}
+
+[data-card-theme-swatch="red"] {
+  --_swatch-color: var(--card-theme-red-swatch);
+  --_swatch-base-start: var(--card-theme-red-base-start);
+  --_swatch-base-end: var(--card-theme-red-base-end);
+  --_swatch-border: var(--card-theme-red-border);
+}
+
+[data-card-theme-swatch="blue"] {
+  --_swatch-color: var(--card-theme-blue-swatch);
+  --_swatch-base-start: var(--card-theme-blue-base-start);
+  --_swatch-base-end: var(--card-theme-blue-base-end);
+  --_swatch-border: var(--card-theme-blue-border);
+}
+
+[data-card-theme-swatch="navy"] {
+  --_swatch-color: var(--card-theme-navy-swatch);
+  --_swatch-base-start: var(--card-theme-navy-base-start);
+  --_swatch-base-end: var(--card-theme-navy-base-end);
+  --_swatch-border: var(--card-theme-navy-border);
+}
+
+[data-card-theme-swatch="green"] {
+  --_swatch-color: var(--card-theme-green-swatch);
+  --_swatch-base-start: var(--card-theme-green-base-start);
+  --_swatch-base-end: var(--card-theme-green-base-end);
+  --_swatch-border: var(--card-theme-green-border);
+}
+
+[data-card-theme-swatch="teal"] {
+  --_swatch-color: var(--card-theme-teal-swatch);
+  --_swatch-base-start: var(--card-theme-teal-base-start);
+  --_swatch-base-end: var(--card-theme-teal-base-end);
+  --_swatch-border: var(--card-theme-teal-border);
+}
+
+[data-card-theme-swatch="gold"] {
+  --_swatch-color: var(--card-theme-gold-swatch);
+  --_swatch-base-start: var(--card-theme-gold-base-start);
+  --_swatch-base-end: var(--card-theme-gold-base-end);
+  --_swatch-border: var(--card-theme-gold-border);
+}
+
+[data-card-theme-swatch="graphite"] {
+  --_swatch-color: var(--card-theme-graphite-swatch);
+  --_swatch-base-start: var(--card-theme-graphite-base-start);
+  --_swatch-base-end: var(--card-theme-graphite-base-end);
+  --_swatch-border: var(--card-theme-graphite-border);
+}
+
+/* Superfície escura translúcida dedicada para <Badge> sobre cartões (DS-TOK-008 / DS-COMP-006) */
+.card-theme-badge,
+[data-card-theme-badge] {
+  background-color: var(--card-theme-badge-bg);
+  border: 1px solid var(--card-theme-badge-border);
+}
+
+/* Pílula escura discreta para alertas semânticos sobre cartões (DS-TOK-008 / DS-A11Y-001) */
+.card-theme-alert-pill,
+[data-card-theme-alert-pill] {
+  background-color: var(--card-theme-alert-pill-bg);
+  border: 1px solid var(--card-theme-alert-pill-border);
+  border-radius: var(--radius-badge);
 }
 
 /* Safe Areas iOS PWA (DS-TOK-007 / NFR-PLAT-001) */
