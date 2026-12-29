@@ -28,6 +28,8 @@ const PENDING_INCOME_ID = '77777777-7777-4777-8777-777777777777';
 const RADAR_1_ID = '88888888-8888-4888-8888-888888888888';
 const RADAR_2_ID = '99999999-9999-4999-8999-999999999999';
 const RADAR_3_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const RADAR_INVOICE_1_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const RADAR_INVOICE_2_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const AUTH_USER: UserProfile = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -624,8 +626,198 @@ describe('Painel Principal (/painel — SLICE-2-FE)', () => {
     expect(batchPayloads[0]?.body).toEqual({
       action: 'settle',
       transactionIds: [RADAR_2_ID, RADAR_3_ID],
+      invoiceIds: [],
       paidDate: '2026-12-27',
     });
+  });
+
+  it('permite selecionar faturas de cartão no Radar (isoladas e combinadas), oculta rótulo duplicado com sr-only e alterna seleção ao clicar na linha (CR-014)', async () => {
+    const onNavigate = vi.fn();
+    const batchPayloads: Array<{ body: unknown; idempotencyKey: string | null }> = [];
+
+    const radarWithInvoicesFixture = createHealthyDashboardFixture({
+      radar: [
+        {
+          id: RADAR_2_ID,
+          itemType: 'transaction',
+          kind: 'expense',
+          scope: 'personal',
+          description: 'Seguro Auto',
+          amountCents: 40_000,
+          dueDate: '2027-01-03',
+          isOverdue: false,
+          accountId: OP_ACC_ID,
+          accountName: 'Itaú Conta',
+          categoryId: CAT_HOUSING_ID,
+          categoryName: 'Moradia',
+          coverageStatus: 'partially_reserved',
+          reservedCents: 20_000,
+          uncoveredCents: 20_000,
+          version: 1,
+        },
+        {
+          id: RADAR_INVOICE_1_ID,
+          itemType: 'invoice',
+          invoiceId: RADAR_INVOICE_1_ID,
+          kind: 'expense',
+          scope: 'personal',
+          description: 'Fatura Nubank (2027-01)',
+          amountCents: 125_000,
+          dueDate: '2027-01-05',
+          isOverdue: false,
+          accountId: null,
+          accountName: 'Nubank',
+          categoryId: null,
+          categoryName: null,
+          coverageStatus: 'unreserved',
+          reservedCents: 0,
+          uncoveredCents: 125_000,
+          version: 2,
+        },
+        {
+          id: RADAR_INVOICE_2_ID,
+          itemType: 'invoice',
+          invoiceId: RADAR_INVOICE_2_ID,
+          kind: 'expense',
+          scope: 'personal',
+          description: 'Fatura Nubank (2027-02)',
+          amountCents: 60_000,
+          dueDate: '2027-02-05',
+          isOverdue: false,
+          accountId: null,
+          accountName: 'Nubank',
+          categoryId: null,
+          categoryName: null,
+          coverageStatus: 'partially_reserved',
+          reservedCents: 15_000,
+          uncoveredCents: 45_000,
+          version: 1,
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/me')) return jsonResponse({ user: AUTH_USER });
+      if (url.includes('/api/v1/dashboard')) return jsonResponse(radarWithInvoicesFixture);
+      if (url.includes('/api/v1/accounts')) return jsonResponse({ accounts: ACCOUNTS_FIXTURE });
+      if (url.includes('/api/v1/categories')) return jsonResponse({ categories: CATEGORIES_FIXTURE });
+      if (url.includes('/api/v1/transactions/batch')) {
+        const headers = new Headers(init?.headers);
+        const body = init?.body ? (JSON.parse(String(init.body)) as {
+          action: 'reserve' | 'settle';
+          transactionIds?: string[];
+          invoiceIds?: string[];
+        }) : null;
+        batchPayloads.push({
+          body,
+          idempotencyKey: headers.get('Idempotency-Key'),
+        });
+        const processedCount =
+          (body?.transactionIds?.length ?? 0) + (body?.invoiceIds?.length ?? 0);
+        return jsonResponse(
+          {
+            action: body?.action ?? 'settle',
+            processedCount,
+            transactions: [],
+            invoices: [],
+          },
+          200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const { container } = renderDashboard(onNavigate);
+    expect(await screen.findByText('Fatura Nubank (2027-01)')).toBeInTheDocument();
+
+    const user = userEvent.setup();
+
+    // Fora do modo seleção, clicar na fatura continua navegando para /carteira/cartoes
+    await user.click(
+      screen.getByRole('button', { name: /Abrir fatura em Cartões: Fatura Nubank \(2027-01\)/i }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith('/carteira/cartoes');
+    onNavigate.mockClear();
+
+    // Ativa modo Selecionar no Radar
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }));
+
+    // Tanto despesa quanto faturas exibem checkbox acessível com label sr-only (sem duplicação visual)
+    const expenseCheckbox = screen.getByRole('checkbox', { name: 'Selecionar Seguro Auto' });
+    const invoice1Checkbox = screen.getByRole('checkbox', {
+      name: 'Selecionar Fatura Nubank (2027-01)',
+    });
+    const invoice2Checkbox = screen.getByRole('checkbox', {
+      name: 'Selecionar Fatura Nubank (2027-02)',
+    });
+
+    for (const checkbox of [expenseCheckbox, invoice1Checkbox, invoice2Checkbox]) {
+      const wrapper = checkbox.parentElement;
+      expect(wrapper).not.toBeNull();
+      expect(wrapper).toHaveClass('[&>label]:sr-only');
+      const label = wrapper?.querySelector('label');
+      expect(label).not.toBeNull();
+      expect(label).toHaveAttribute('for', checkbox.id);
+    }
+
+    // No modo seleção, clicar na linha da fatura alterna seleção em vez de navegar
+    const invoice1RowButton = screen.getByRole('button', {
+      name: /Alternar seleção: Fatura Nubank \(2027-01\)/i,
+    });
+    await user.click(invoice1RowButton);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(invoice1Checkbox).toHaveAttribute('aria-checked', 'true');
+
+    const batchRegion = screen.getByRole('region', { name: 'Ações em lote' });
+    expect(within(batchRegion).getByText('1 selecionada')).toBeInTheDocument();
+    expect(within(batchRegion).getByText('R$ 1.250,00')).toBeInTheDocument();
+
+    await expectNoA11yViolations(container);
+
+    // Reservar apenas fatura envia transactionIds: [] e invoiceIds: [RADAR_INVOICE_1_ID]
+    await user.click(within(batchRegion).getByRole('button', { name: 'Reservar' }));
+
+    await waitFor(() => {
+      expect(batchPayloads).toHaveLength(1);
+    });
+    expect(batchPayloads[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(batchPayloads[0]?.body).toEqual({
+      action: 'reserve',
+      transactionIds: [],
+      invoiceIds: [RADAR_INVOICE_1_ID],
+      billsPocketAccountId: BILLS_POCKET_ID,
+    });
+    expect(
+      await screen.findByText(/1 vencimento reservado na Caixinha de Contas · R\$ 1\.250,00/i),
+    ).toBeInTheDocument();
+
+    // Seleção é resetada ao concluir; reativa para testar lote misto (despesa + fatura) em Quitar lote
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar Seguro Auto' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Selecionar Fatura Nubank (2027-02)' }),
+    );
+
+    const mixedBatchRegion = screen.getByRole('region', { name: 'Ações em lote' });
+    expect(within(mixedBatchRegion).getByText('2 selecionadas')).toBeInTheDocument();
+    expect(within(mixedBatchRegion).getByText('R$ 1.000,00')).toBeInTheDocument();
+
+    await user.click(within(mixedBatchRegion).getByRole('button', { name: 'Quitar lote' }));
+
+    await waitFor(() => {
+      expect(batchPayloads).toHaveLength(2);
+    });
+    expect(batchPayloads[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(batchPayloads[1]?.body).toEqual({
+      action: 'settle',
+      transactionIds: [RADAR_2_ID],
+      invoiceIds: [RADAR_INVOICE_2_ID],
+      paidDate: '2026-12-27',
+    });
+    expect(
+      await screen.findByText(/2 vencimentos quitados em lote · R\$ 1\.000,00/i),
+    ).toBeInTheDocument();
   });
 
   it('cobre estados transversais de erro (nenhum saldo alterado + Tentar novamente) e vazio sem violações axe-core', async () => {
