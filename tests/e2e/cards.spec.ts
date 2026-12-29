@@ -227,9 +227,12 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
 
     await txDialog.getByLabel(/Descrição/i).fill('Fone Bluetooth');
 
-    // Seleciona 3x no Radix Select de Parcelas
-    await txDialog.getByLabel(/Parcelas/i).click();
-    await page.getByRole('option', { name: '3x' }).click();
+    // Seleciona 3x no Radix Select de Parcelas (CR-013: 2 colunas com valor da parcela)
+    const installmentsTrigger = txDialog.getByLabel(/Parcelas/i);
+    await installmentsTrigger.click();
+    await page.getByRole('option', { name: /^3x\s+R\$\s*33,33$/ }).click();
+    await expect(installmentsTrigger).toContainText('3x');
+    await expect(installmentsTrigger).toContainText('R$ 33,33');
 
     // Verifica prévia da diferença de centavos na 1ª parcela (BR-008)
     await expect(txDialog).toContainText('1ª parcela: R$ 33,34');
@@ -280,6 +283,190 @@ test.describe('Cartões e Faturas (/carteira/cartoes — SLICE-3-QA, MOD-004, RE
     await expect(summaryCard).toContainText('R$ 483,34');
     await expect(itemsCard).toContainText('Estorno Supermercado');
     await expect(itemsCard).toContainText('- R$ 50,00');
+  });
+
+  test('CR-013: seletor de Parcelas em 2 colunas (zerado, R$ 100,00, R$ 0,05, R$ 12.345,67, alinhamento, largura Desktop e axe-core aberto/fechado)', async ({
+    page,
+  }, testInfo) => {
+    await mockSlice3CardsApi(page);
+    await page.goto('/carteira/cartoes');
+
+    await page.getByRole('button', { name: 'Compra' }).click();
+    const txDialog = page.getByRole('dialog');
+    await expect(txDialog).toBeVisible();
+
+    const amountInput = txDialog.getByLabel(/Valor/i);
+    const installmentsTrigger = txDialog.getByLabel(/Parcelas/i);
+    await expect(installmentsTrigger).toBeVisible();
+
+    // 1. Estado zerado (R$ 0,00): rótulos neutros sem "R$ 0,00"
+    await expect(amountInput).toHaveValue('0,00');
+    await expect(installmentsTrigger).toContainText('À vista (1x)');
+    await expect(installmentsTrigger).not.toContainText('R$');
+
+    await installmentsTrigger.click();
+    const listbox = page.getByRole('listbox');
+    await expect(listbox).toBeVisible();
+
+    const zeroOptionTexts = await page.getByRole('option').allInnerTexts();
+    expect(zeroOptionTexts.length).toBe(11);
+    expect(zeroOptionTexts[0]).toContain('À vista (1x)');
+    expect(zeroOptionTexts.some((text) => text.includes('R$'))).toBe(false);
+
+    await page.keyboard.press('Escape');
+    await expect(listbox).toBeHidden();
+
+    // 2. Valor preenchido (R$ 100,00): opções em 2 colunas, alinhamento vertical e axe-core com dropdown aberto
+    await amountInput.click();
+    await amountInput.pressSequentially('10000'); // R$ 100,00
+    await expect(amountInput).toHaveValue('100,00');
+
+    // Trigger fechado já reflete 1x + R$ 100,00 com tabular-nums e alvo de toque >= 44px
+    await expect(installmentsTrigger).toContainText('À vista (1x)');
+    await expect(installmentsTrigger).toContainText('R$ 100,00');
+    const triggerFontVariant = await installmentsTrigger.evaluate(
+      (el) => window.getComputedStyle(el).fontVariantNumeric,
+    );
+    expect(triggerFontVariant).toContain('tabular-nums');
+    const triggerBox = await installmentsTrigger.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
+
+    await installmentsTrigger.click();
+    await expect(listbox).toBeVisible();
+
+    await expect(page.getByRole('option', { name: /^À vista \(1x\)\s+R\$\s*100,00$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^2x\s+R\$\s*50,00$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^3x\s+R\$\s*33,33$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^4x\s+R\$\s*25,00$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^5x\s+R\$\s*20,00$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^10x\s+R\$\s*10,00$/ })).toBeVisible();
+
+    // Nenhuma linha poluída com "(1ª R$"
+    const filledOptionTexts = await page.getByRole('option').allInnerTexts();
+    expect(filledOptionTexts.some((text) => text.includes('(1ª'))).toBe(false);
+
+    // Alvos de toque >= 44px nas opções visíveis
+    const visibleOptions = page.getByRole('option');
+    const optionCount = await visibleOptions.count();
+    for (let idx = 0; idx < Math.min(optionCount, 5); idx += 1) {
+      const optBox = await visibleOptions.nth(idx).boundingBox();
+      expect(optBox, `Opção índice ${idx} deve ter boundingBox`).not.toBeNull();
+      expect(optBox!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // Alinhamento vertical consistente da coluna direita de valores (slot fixo do CheckIcon)
+    const rightEdges = await listbox.locator('[role="option"] .money-value').evaluateAll((els) =>
+      els.slice(0, 5).map((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.x + rect.width;
+      }),
+    );
+    expect(rightEdges.length).toBeGreaterThanOrEqual(4);
+    const maxRightDiff = Math.max(...rightEdges) - Math.min(...rightEdges);
+    expect(
+      maxRightDiff,
+      `Coluna de valores desalinhada entre item selecionado e demais itens: ${JSON.stringify(rightEdges)}`,
+    ).toBeLessThanOrEqual(1);
+
+    // Auditoria visual e WCAG 2.1 AA com o seletor Parcelas ABERTO
+    await assertNoHorizontalOverflow(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertMinFontSize12px(page);
+    await assertNoInternalSpecCodes(page);
+    await assertStrictSlice3A11y(page, `CR-013 Parcelas aberto (${testInfo.project.name})`);
+
+    // Seleciona 3x e valida Trigger fechado + banner role="status" (BR-008) + axe-core FECHADO
+    await page.getByRole('option', { name: /^3x\s+R\$\s*33,33$/ }).click();
+    await expect(listbox).toBeHidden();
+
+    await expect(installmentsTrigger).toContainText('3x');
+    await expect(installmentsTrigger).toContainText('R$ 33,33');
+
+    const statusBanner = txDialog.getByRole('status');
+    await expect(statusBanner).toBeVisible();
+    await expect(statusBanner).toContainText('1ª parcela: R$ 33,34 · demais 2x de R$ 33,33');
+
+    await assertNoHorizontalOverflow(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertStrictSlice3A11y(page, `CR-013 Parcelas fechado (${testInfo.project.name})`);
+
+    // 3. Caso de borda R$ 0,05 (0 < amountCents < N): 1x–5x com valor, 6x–24x sem valor
+    await amountInput.click();
+    for (let i = 0; i < 6; i += 1) {
+      await amountInput.press('Backspace');
+    }
+    await amountInput.pressSequentially('5'); // R$ 0,05
+    await expect(amountInput).toHaveValue('0,05');
+
+    await installmentsTrigger.click();
+    await expect(listbox).toBeVisible();
+
+    await expect(page.getByRole('option', { name: /^À vista \(1x\)\s+R\$\s*0,05$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^2x\s+R\$\s*0,02$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^3x\s+R\$\s*0,01$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^4x\s+R\$\s*0,01$/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^5x\s+R\$\s*0,01$/ })).toBeVisible();
+
+    for (const label of ['6x', '8x', '10x', '12x', '18x', '24x']) {
+      const opt = page.getByRole('option', { name: label, exact: true });
+      await expect(opt).toBeVisible();
+      await expect(opt).not.toContainText('R$');
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(listbox).toBeHidden();
+
+    // 4. Valor alto (R$ 12.345,67) em 390×844 e 1920×1080: 0px overflow, zero ellipsis, alinhamento e largura total no Desktop
+    await amountInput.click();
+    await amountInput.press('Backspace');
+    await amountInput.pressSequentially('1234567'); // R$ 12.345,67
+    await expect(amountInput).toHaveValue('12.345,67');
+
+    // Largura total no fluxo de cartão no Desktop (mesma largura do campo Descrição)
+    if (testInfo.project.name === 'desktop-1920') {
+      const descBox = await txDialog.getByLabel(/Descrição/i).boundingBox();
+      const fullTriggerBox = await installmentsTrigger.boundingBox();
+      expect(descBox).not.toBeNull();
+      expect(fullTriggerBox).not.toBeNull();
+      expect(Math.abs(fullTriggerBox!.width - descBox!.width)).toBeLessThanOrEqual(2);
+      expect(fullTriggerBox!.width).toBeGreaterThanOrEqual(380);
+    }
+
+    await installmentsTrigger.click();
+    await expect(listbox).toBeVisible();
+
+    await expect(
+      page.getByRole('option', { name: /^À vista \(1x\)\s+R\$\s*12\.345,67$/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('option', { name: /^12x\s+R\$\s*1\.028,80$/ })).toBeVisible();
+
+    // Listbox contido dentro do viewport sem transbordo lateral
+    const viewport = page.viewportSize();
+    const listboxBox = await listbox.boundingBox();
+    expect(viewport).not.toBeNull();
+    expect(listboxBox).not.toBeNull();
+    expect(listboxBox!.x).toBeGreaterThanOrEqual(0);
+    expect(listboxBox!.x + listboxBox!.width).toBeLessThanOrEqual(viewport!.width);
+
+    // Alinhamento vertical preservado com valores altos
+    const highValueRightEdges = await listbox
+      .locator('[role="option"] .money-value')
+      .evaluateAll((els) =>
+        els.slice(0, 5).map((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.x + rect.width;
+        }),
+      );
+    expect(Math.max(...highValueRightEdges) - Math.min(...highValueRightEdges)).toBeLessThanOrEqual(
+      1,
+    );
+
+    await assertNoHorizontalOverflow(page);
+    await assertNoMonetaryEllipsis(page);
+
+    await page.keyboard.press('Escape');
+    await expect(listbox).toBeHidden();
   });
 
   test('reserva de fatura em Caixinha de Contas (BR-004) e quitação por itens, parcial genérico e integral sem duplicidade', async ({
