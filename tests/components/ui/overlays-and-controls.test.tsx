@@ -220,18 +220,23 @@ describe('Primitivos Radix UI, Feedback e Superfícies (DS-COMP-003 a 008)', () 
 
     const { container } = render(<SelectHarness />);
 
-    // Trigger fechado exibe label + secondaryLabel com tabular-nums e money-value
+    // Trigger fechado exibe label + secondaryLabel separados por espaço (SC 2.5.3) com tabular-nums e money-value
     const installmentsTrigger = screen.getByRole('combobox', { name: 'Parcelas' });
     expect(installmentsTrigger).toHaveClass('tabular-nums', 'h-auto', 'min-h-11');
-    expect(installmentsTrigger).toHaveTextContent('À vista (1x)');
-    expect(installmentsTrigger).toHaveTextContent('R$ 100,00');
+    expect(installmentsTrigger.textContent).toBe('À vista (1x) R$ 100,00');
     const triggerMoney = installmentsTrigger.querySelector('.money-value');
     expect(triggerMoney).toHaveTextContent('R$ 100,00');
 
-    // Abre o dropdown e valida opções em 2 colunas com secondaryLabel acessível
+    // Abre o dropdown e valida opções em 2 colunas com secondaryLabel acessível e separador lexical (SC 2.5.3)
     await user.click(installmentsTrigger);
 
+    const option2x = await screen.findByRole('option', { name: '2x R$ 50,00' });
+    expect(option2x.textContent).toBe('2x R$ 50,00');
+    expect(option2x).toHaveClass('min-h-11', 'tabular-nums');
+    expect(option2x.querySelector('.money-value')).toHaveTextContent('R$ 50,00');
+
     const option3x = await screen.findByRole('option', { name: '3x R$ 33,33' });
+    expect(option3x.textContent).toBe('3x R$ 33,33');
     expect(option3x).toHaveClass('min-h-11', 'tabular-nums');
     expect(option3x.querySelector('.money-value')).toHaveTextContent('R$ 33,33');
 
@@ -239,8 +244,7 @@ describe('Primitivos Radix UI, Feedback e Superfícies (DS-COMP-003 a 008)', () 
 
     // Seleciona 3x e valida atualização do Trigger fechado
     await user.click(option3x);
-    expect(installmentsTrigger).toHaveTextContent('3x');
-    expect(installmentsTrigger).toHaveTextContent('R$ 33,33');
+    expect(installmentsTrigger.textContent).toBe('3x R$ 33,33');
     expect(installmentsTrigger.querySelector('.money-value')).toHaveTextContent('R$ 33,33');
 
     // Retrocompatibilidade sem secondaryLabel e sem tabularNums

@@ -69,9 +69,12 @@ export function Select({
           <span className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
             <SelectPrimitive.Value placeholder={placeholder} />
             {selectedOption?.secondaryLabel ? (
-              <span className="money-value text-sm font-semibold text-text-secondary">
-                {selectedOption.secondaryLabel}
-              </span>
+              <>
+                {' '}
+                <span className="money-value text-sm font-semibold text-text-secondary">
+                  {selectedOption.secondaryLabel}
+                </span>
+              </>
             ) : null}
           </span>
           <SelectPrimitive.Icon asChild>
@@ -111,9 +114,12 @@ export function Select({
                   <span className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                     {option.secondaryLabel ? (
-                      <span className="money-value text-sm font-semibold text-text-secondary">
-                        {option.secondaryLabel}
-                      </span>
+                      <>
+                        {' '}
+                        <span className="money-value text-sm font-semibold text-text-secondary">
+                          {option.secondaryLabel}
+                        </span>
+                      </>
                     ) : null}
                   </span>
                   <span className="w-4 shrink-0 flex justify-end">
