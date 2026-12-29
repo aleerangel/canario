@@ -1,7 +1,7 @@
 ---
 doc_id: CR-006
 title: Migração histórica completa com saneamento ETL dos dados do legado (Alternativa A)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -210,14 +210,14 @@ Ordem topológica estrita dentro de uma **única transação ACID** (`BEGIN ... 
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Isolamento estrito:** apenas registros do `user_id` do titular são migrados; 0 registros dos outros 11 usuários entram no banco destino.
-- [ ] **Zero divergência de saldo (`BR-002`):** relatório automático confirma `diff = 0 centavos` nas 5 contas (`Patrimônio Total = R$ 2.586,28`).
-- [ ] **Saneamento contábil (`BR-003`):** 7 pares de transferências (`14` pernas) pareados com `transfer_group_id` (0 órfãs), 8 `balance_adjustment` e 32 `yield` fora de entradas/saídas operacionais; totais mensais batem com a tabela da Seção 1.3.
-- [ ] **Fuso horário `America/Sao_Paulo` (`BR-001`):** 100% das `paid_date` calculadas em `America/Sao_Paulo`, incluindo o lançamento de fronteira mensal `2026-11-01T00:01:14Z → 2026-10-31`.
-- [ ] **Cartões e faturas (`BR-008`):** `closing_day` e `due_day` aceitam `1..31` com clamp de fim de mês no banco, domínio e UI (preservando `closing_day = 29` no cartão secundário); 8 faturas criadas, 4 `invoice_payments` + 4 `cashTx` criados, 0 itens de cartão com `account_id IS NOT NULL`, faturas pagas com `remaining = 0` e limite utilizado exato (`R$ 2.155,78`).
-- [ ] **Idempotência comprovada (`NFR-MIG-002`):** executar o ETL 2× seguidas no Postgres local mantém contagem idêntica de linhas em todas as tabelas e 0 centavos de divergência.
-- [ ] **Testes e CI (`GOV-CI-001`):** teste unitário de clamp `closing_day/due_day` (`29..31` em fevereiro bissexto/não bissexto e meses de 30 dias), teste de integração automatizado do ETL (com fixture sintética cobrindo todos os casos de borda descobertos no backup, sem PII) + 4 portões do CI (`typecheck`, `lint`, `test`, `build`) verdes.
-- [ ] **Zero vazamento de dados pessoais no Git:** nenhum arquivo do backup nem PII commitado no repositório.
+- [x] **Isolamento estrito:** apenas registros do `user_id` do titular são migrados; 0 registros dos outros 11 usuários entram no banco destino.
+- [x] **Zero divergência de saldo (`BR-002`):** relatório automático confirma `diff = 0 centavos` nas 5 contas (`Patrimônio Total = R$ 2.586,28`).
+- [x] **Saneamento contábil (`BR-003`):** 7 pares de transferências (`14` pernas) pareados com `transfer_group_id` (0 órfãs), 8 `balance_adjustment` e 32 `yield` fora de entradas/saídas operacionais; totais mensais batem com a tabela da Seção 1.3.
+- [x] **Fuso horário `America/Sao_Paulo` (`BR-001`):** 100% das `paid_date` calculadas em `America/Sao_Paulo`, incluindo o lançamento de fronteira mensal `2026-11-01T00:01:14Z → 2026-10-31`.
+- [x] **Cartões e faturas (`BR-008`):** `closing_day` e `due_day` aceitam `1..31` com clamp de fim de mês no banco, domínio e UI (preservando `closing_day = 29` no cartão secundário); 8 faturas criadas, 4 `invoice_payments` + 4 `cashTx` criados, 0 itens de cartão com `account_id IS NOT NULL`, faturas pagas com `remaining = 0` e limite utilizado exato (`R$ 2.155,78`).
+- [x] **Idempotência comprovada (`NFR-MIG-002`):** executar o ETL 2× seguidas no Postgres local mantém contagem idêntica de linhas em todas as tabelas e 0 centavos de divergência.
+- [x] **Testes e CI (`GOV-CI-001`):** teste unitário de clamp `closing_day/due_day` (`29..31` em fevereiro bissexto/não bissexto e meses de 30 dias), teste de integração automatizado do ETL (com fixture sintética cobrindo todos os casos de borda descobertos no backup, sem PII) + 4 portões do CI (`typecheck`, `lint`, `test`, `build`) verdes.
+- [x] **Zero vazamento de dados pessoais no Git:** nenhum arquivo do backup nem PII commitado no repositório.
 
 ### Decisões Aprovadas pelo Decisor Humano (2026-12-28)
 
@@ -231,4 +231,28 @@ Ordem topológica estrita dentro de uma **única transação ACID** (`BEGIN ... 
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após aprovação humana, execução do dry-run/testes e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de verificação:** `2026-12-28`
+- **Branch:** `feat/cr-006-legacy-data-migration-etl`
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (cutover no Neon ainda não executado — apenas dry-run e validação em PostgreSQL 16 local efêmero).
+
+### 6.1 Commits da Entrega
+- `7fa28a4` — `docs(cr): registrar CR-006 aprovado para migração ETL do legado`
+- `10f0bf2` — `feat(cr-006): expandir closing_day/due_day para 1..31 e implementar pipeline ETL idempotente com reconciliacao` (`AGT-BE-001`)
+- `cac88f2` — `feat(cards): amplia fechamento e vencimento para dias 1 a 31 na UI (CR-006)` (`AGT-FE-001`)
+- `bfcc5c0` — `test(e2e): cobre fechamento 29/vencimento 31 em cartões (CR-006) e estabiliza asserção CSS da barra mobile` (`AGT-QA-001`)
+
+### 6.2 Portões do CI (`GOV-CI-001`)
+- `python3 scripts/validate-docs.py --strict-approved`: **PASS** (`29` documentos canônicos e `51` arquivos Markdown)
+- `npm run typecheck`: **PASS** (`tsc --noEmit`, 0 erros)
+- `npm run lint`: **PASS** (`eslint .`, 0 erros/warnings)
+- `npm run test:unit`: **PASS** (`19` arquivos, `86` testes, incluindo clamp `29..31` e `migration-transform.test.ts`)
+- `npm run test:components`: **PASS** (`21` arquivos, `100` testes, incluindo `CardFormSheet` `1..31` com `axe-core`)
+- `npm run test:integration`: **PASS** (`9` arquivos, `42` testes em Postgres 16 com `drizzle/0000..0006`, incluindo `legacy-migration.test.ts` com fixture sintética sem PII)
+- `npm run build`: **PASS** (Worker + Client bundles)
+- `npm run test:e2e`: **PASS** (`121 passed, 1 skipped, 0 failed` em `iphone-390` e `desktop-1920`, `axe-core` WCAG 2.1 AA + cadastro de cartão com `closingDay = 29` e `dueDay = 31`)
+
+### 6.3 Validação do ETL Real em PostgreSQL 16 Local Efêmero (Sem Cutover no Neon)
+- **Teste A (`--dry-run`):** relatório de reconciliação aprovado com `0` violações e `0` centavos de divergência nas 5 contas (`Patrimônio Total = R$ 2.586,28`); `ROLLBACK` confirmado via SQL (`0` linhas persistidas).
+- **Teste B (1ª execução com commit local):** isolamento estrito (`1` usuário migrado, `11` descartados), `5` contas com `diff = 0 centavos`, `2` cartões (`fe692b8b...` com `closing_day = 29` preservado; `365e4a86...` com limite usado `R$ 2.155,78`), `8` faturas, `4` `invoice_payments`, `4` `cashTx`, `0` itens de cartão com `account_id IS NOT NULL`, `180` transações totais, fronteira mensal `America/Sao_Paulo` (`92469cc8...` → `2026-10-31`) e totais mensais saneados idênticos à Seção 1.3.
+- **Teste C (2ª execução consecutiva — Idempotência `NFR-MIG-002`):** `0` linhas novas nas 15 tabelas verificadas via SQL e `0` centavos de divergência nas 5 contas.
+- **Auditoria de Privacidade:** varredura automatizada em `git diff main..HEAD` confirmou `0` vazamentos de e-mails, telefones, nomes de clientes ou arquivos de backup.
