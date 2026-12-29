@@ -1,7 +1,7 @@
 ---
 doc_id: CR-014
 title: Seleção e ações em lote para faturas de cartão no Radar de vencimentos
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -132,22 +132,39 @@ Atualizar a seção `2.2` de [`docs/architecture/03-contracts-and-interfaces.md`
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Spec atualizada:** `CTR-001` atualizado para incluir `invoiceIds?` e `invoices[]` em `POST /api/v1/transactions/batch`, validado por `python3 scripts/validate-docs.py --strict-approved` e revisado pelo `doc-guardian`.
-- [ ] **Contrato unitário (`tests/unit/`):** `batchTransactionsSchema` aceita somente `transactionIds`, somente `invoiceIds` e lotes mistos (`1..50` itens únicos no total), rejeita lote vazio (`0` itens), lote `> 50` itens e `action: 'reserve'` sem `billsPocketAccountId`.
-- [ ] **Integração Postgres ACID (`tests/integration/`):**
+- [x] **Spec atualizada:** `CTR-001` atualizado para incluir `invoiceIds?` e `invoices[]` em `POST /api/v1/transactions/batch`, validado por `python3 scripts/validate-docs.py --strict-approved` e revisado pelo `doc-guardian`.
+- [x] **Contrato unitário (`tests/unit/`):** `batchTransactionsSchema` aceita somente `transactionIds`, somente `invoiceIds` e lotes mistos (`1..50` itens únicos no total), rejeita lote vazio (`0` itens), lote `> 50` itens e `action: 'reserve'` sem `billsPocketAccountId`.
+- [x] **Integração Postgres ACID (`tests/integration/`):**
   - Reservar lote contendo apenas faturas e lote misto (despesas + faturas): cria/incrementa `expense_reservations` (`invoice_id`), cobre parcialmente reservada apenas pelo `uncoveredCents`, trata 100% reservada como *no-op* e bloqueia com `409 POCKET_INSUFFICIENT_FREE_BALANCE` (`stateMutated: false`) com rollback integral se faltar saldo livre na `bills_pocket`.
   - Quitar lote contendo fatura parcialmente paga, fatura parcialmente reservada e fatura 100% reservada (combinadas com despesa comum): usa conta operacional padrão quando `accountId` omitido (`BR-008`, nunca `emergency_reserve`/`goal_pocket`), registra `invoice_payments` (`full`) pelo `remainingCents`, preserva `paid_at` de itens já pagos, libera reservas automaticamente quando paga por outra conta (ou consome quando paga pela `bills_pocket`, `BR-004`), atualiza fatura para `paid` e faz rollback total em qualquer erro.
   - Reenvio com a mesma `Idempotency-Key` retorna exatamente a resposta original sem duplicar `invoice_payments`, transações ou reservas (`BR-012`).
-- [ ] **Frontend e UI (`tests/components/features/dashboard-page.test.tsx`):**
+- [x] **Frontend e UI (`tests/components/features/dashboard-page.test.tsx`):**
   - No modo `Selecionar` do Radar em `/painel`, tanto despesas quanto faturas exibem checkbox **sem texto visível repetido `Selecionar <Nome>`** (mantendo `<label>` `sr-only` acessível) e clicar na linha da fatura alterna seleção em vez de navegar para `/carteira/cartoes`.
   - Selecionar faturas (sozinhas ou com despesas) atualiza contagem e soma na `BatchActionBar` e envia `transactionIds`/`invoiceIds` corretos ao acionar `Reservar` ou `Quitar lote`.
-- [ ] **E2E e A11y (`tests/e2e/dashboard.spec.ts`):**
+- [x] **E2E e A11y (`tests/e2e/dashboard.spec.ts`):**
   - Fluxo completo em `390×844` (Mobile) e `1920×1080` (Desktop) selecionando fatura + despesa no Radar, reservando em lote e quitando em lote com atualização em tempo real do Radar, Wallet e Livre para Gastar.
   - Zero violações críticas/sérias no `axe-core` WCAG 2.1 AA (incluindo verificação de ausência de `label-content-name-mismatch` e alvos de toque `≥ 44×44px`).
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes.**
+- [x] **4 portões do CI (`GOV-CI-001`) verdes.**
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `feat/cr-014-radar-batch-select-credit-card-invoices`
+- **Commits da entrega:**
+  - `901eb32` — `docs(cr-014): registrar CR-014 aprovado e atualizar contrato CTR-001 para faturas em lote`
+  - `1e4bc85` — `feat(backend): suporta faturas de cartao em POST /api/v1/transactions/batch (CR-014)` (`AGT-BE-001`)
+  - `42bfe72` — `feat(painel): habilitar seleção e ações em lote para faturas no Radar (CR-014)` (`AGT-FE-001`)
+  - `ac42c93` — `test(e2e): auditar seleção e ações em lote de faturas no Radar (CR-014)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  1. **Portão 1 — Documentação:** `python3 scripts/validate-docs.py --strict-approved` → **PASS** (`29` documentos canônicos e `59` arquivos Markdown validados).
+  2. **Portão 2 — Tipagem e Lint:** `npm run typecheck` (`0` erros) e `npm run lint` (`0` erros/avisos) → **PASS**.
+  3. **Portão 3 — Unitários, Componentes e Integração Postgres 16:**
+     - `npm run test:unit` → **PASS** (`19` arquivos, `91` testes);
+     - `npm run test:components` → **PASS** (`24` arquivos, `132` testes);
+     - `npm run test:integration` (PostgreSQL 16 efêmero) → **PASS** (`12` arquivos, `58` testes, incluindo `7` novos cenários ACID em `tests/integration/cr014-batch-credit-card-invoices.test.ts`).
+  4. **Portão 4 — Build e E2E Playwright (`390×844` + `1920×1080`):**
+     - `npm run build` → **PASS**;
+     - `npm run test:e2e` → **PASS** (`159 passed`, `1 skipped` condicional pré-existente, `0 failed`).
+- **Parecer `AGT-QA-001`:** **Aprovado** — `0` violações críticas/sérias no `axe-core` WCAG 2.1 AA, `0` `label-content-name-mismatch`, rótulo do checkbox oculto com `sr-only` em paridade com `/extrato`, alvos de toque `≥ 44×44px` no mobile `390×844` e todos os critérios da Seção 5 verificados.
+- **Data de fechamento:** `2026-12-29` (`status: verified`).
