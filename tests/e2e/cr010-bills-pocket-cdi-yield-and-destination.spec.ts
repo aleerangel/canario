@@ -31,6 +31,8 @@ function buildUncoveredInvoiceCard(): CardsListResponse['cards'][number] {
     closingDay: 5,
     dueDay: 12,
     defaultAccountId: SLICE1_IDS.operationalAccount,
+    visualTheme: null,
+    resolvedVisualTheme: 'purple',
     archivedAt: null,
     openInvoicesCount: 1,
     version: 1,
