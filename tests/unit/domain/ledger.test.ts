@@ -9,7 +9,9 @@ import {
   calculatePatrimonyBreakdown,
   calculatePocketFreeBalanceCents,
   calculateRebalancedReservationCents,
+  isGoalTargetSupportedRole,
   isNeutralMovementKind,
+  isYieldSupportedRole,
   resolveDirectionForKind,
   splitInstallmentsCents,
 } from '../../../src/domain/ledger';
@@ -294,5 +296,17 @@ describe('domain/ledger (BR-002, BR-003, BR-004, BR-008, BR-013)', () => {
       costSource: 'override',
       coverageMonths: 3,
     });
+  });
+
+  it('distingue papeis que suportam rendimento CDI de papeis que suportam metas (CR-010)', () => {
+    expect(isYieldSupportedRole('operational')).toBe(false);
+    expect(isYieldSupportedRole('bills_pocket')).toBe(true);
+    expect(isYieldSupportedRole('goal_pocket')).toBe(true);
+    expect(isYieldSupportedRole('emergency_reserve')).toBe(true);
+
+    expect(isGoalTargetSupportedRole('operational')).toBe(false);
+    expect(isGoalTargetSupportedRole('bills_pocket')).toBe(false);
+    expect(isGoalTargetSupportedRole('goal_pocket')).toBe(true);
+    expect(isGoalTargetSupportedRole('emergency_reserve')).toBe(true);
   });
 });

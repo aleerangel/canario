@@ -13,7 +13,7 @@ depends_on:
   - PRD-004
   - DS-001
   - UX-001
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 ---
 
 # Especificação de Telas, Anatomia e Estados de Interação (`UX-002`)
@@ -62,7 +62,10 @@ Toda tela autenticada do Canário 1.0 implementa obrigatoriamente os 6 estados a
 - **Em `/carteira` (`REQ-005`, `REQ-006`, `REQ-007`, `REQ-015`):**
   - Card de **Patrimônio Consolidado** com variação mensal, decomposição por papel (`Operacional`, `Contas`, `Metas/Reserva`) e série histórica (`6m | 12m`);
   - **Contas Operacionais:** lista limpa sem botões por linha; clicar na conta abre folha com **`Bater saldo`** (exibe saldo no app, diferença exata e pendências abertas antes de confirmar `balance_adjustment`) e **`Transferir`**;
-  - **Caixinhas (`CDI` vigente no cabeçalho):** *Caixinha de Contas* (exibindo saldo total, `%` reservado, `Livre para sacar`, bloqueando saques acima do livre com atalho para desreservar `BR-004`, e lista limpa de pendências reservadas clicáveis para ajustar/desreservar), *Caixinhas de Meta* (anel de progresso, `% CDI`, projeção líquida, média real de aportes e aporte mensal necessário) e *Reserva de Emergência* (cobertura em meses). Clicar em qualquer caixinha abre sua folha de ações (**`Lançar rendimento`** alternando entre `Valor rendido` e `Saldo no banco` com bloqueio `BR-009`, **`Aportar`** e **`Resgatar`**).
+  - **Caixinhas (`CDI` vigente no cabeçalho):**
+    - ***Caixinha de Contas* (`bills_pocket`):** exibe saldo total, `%` reservado, `Livre para sacar`, badge de `% CDI` (somente quando configurado) e linha compacta de rendimento acumulado / projeção líquida (somente quando aplicável), sem subtítulo redundante (`DS-PRIN-001`), bloqueando saques acima do livre com atalho para desreservar (`BR-004`) e exibindo lista limpa de pendências reservadas clicáveis para ajustar/desreservar. No formulário de criação/edição da conta, expõe o campo **`% do CDI (opcional)`** (vazio por padrão, sem campos de meta).
+    - ***Caixinhas de Meta* (`goal_pocket`) e *Reserva de Emergência* (`emergency_reserve`):** exibem anel de progresso, `% CDI`, projeção líquida, média real de aportes, aporte mensal necessário e cobertura em meses (na Reserva).
+    - **Folha de ações e `Lançar rendimento`:** clicar em qualquer caixinha (inclusive `bills_pocket`, via atalho direto ou `Gerenciar`) abre a folha com **`Lançar rendimento`**, **`Aportar`** e **`Resgatar`**. A folha `Lançar rendimento` alterna entre `Valor rendido` e `Saldo no banco` (preservando o bloqueio inline `BR-009`). Exclusivamente em `bills_pocket`, exibe o seletor **`Destino do rendimento`** com 3 opções: (1) **`Manter na caixinha`** (padrão); (2) **`Enviar para outra conta`** (seletor de contas ativas exceto a própria caixinha, com resumo explícito ao combinar com `Saldo no banco` esclarecendo que o rendimento foi registrado e transferido); e (3) **`Aplicar em reserva`** (seletor unificado de despesas pendentes e faturas descobertas mostrando `Falta R$ X`, resumo transparente da divisão *Reservado / Excedente livre* quando o rendimento exceder o descoberto, e estado vazio explícito desabilitando `Registrar` quando não houver pendência ou fatura descoberta). Em `goal_pocket` e `emergency_reserve`, o fluxo permanece sem seletor de destino. Todos os valores monetários usam `tabular-nums` e `whitespace-nowrap` sem quebra entre `R$` e dígitos em `390px`.
 - **Em `/carteira/cartoes` (`REQ-008`):** *Wallet* empilhada com o cartão em destaque na posição mais inferior + seletor de competência (`YYYY-MM`), total da fatura, valor já pago e saldo restante, ações diretas (**`Quitar`**, **`Parcial`** genérico ou por item, **`Reservar`**, **`+ Estorno`**) e lista de itens da fatura.
 
 ### `UX-SCR-004` — Planejar (`/planejar`, `REQ-010`, `REQ-011`)

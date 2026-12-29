@@ -34,8 +34,10 @@ import {
   calculateEmergencyReserveCoverage,
   calculatePatrimonyBreakdown,
   calculatePocketFreeBalanceCents,
+  isGoalTargetSupportedRole,
   isYieldSupportedRole,
   type AccountRole,
+  type CoverageStatus,
   type EmergencyReserveCoverage,
   type PatrimonyBreakdown,
 } from '../../../domain/ledger';
@@ -108,6 +110,21 @@ export interface RecordYieldResponse {
   yieldCents: number;
   newBalanceCents: number;
   transaction: TransactionDto;
+  destinationType: 'keep_in_pocket' | 'transfer' | 'apply_reservation';
+  pocketFreeBalanceCents: number | null;
+  transfer: {
+    transferGroupId: string;
+    destinationAccountId: string;
+    outTransaction: TransactionDto;
+    inTransaction: TransactionDto;
+  } | null;
+  reservation: {
+    reservation: ReservationDto;
+    appliedCents: number;
+    unallocatedRemainderCents: number;
+    targetCoverageStatus: CoverageStatus;
+    targetReservedTotalCents: number;
+  } | null;
 }
 
 export interface CreateTransferResponse {
@@ -522,11 +539,15 @@ export async function createAccount(
           name: input.name,
           role: input.role,
           initialBalanceCents: input.initialBalanceCents,
-          cdiPercentBps: isYieldSupportedRole(input.role) ? (input.cdiPercentBps ?? 10_000) : null,
-          targetAmountCents: isYieldSupportedRole(input.role)
+          cdiPercentBps: isGoalTargetSupportedRole(input.role)
+            ? (input.cdiPercentBps ?? 10_000)
+            : input.role === 'bills_pocket'
+              ? (input.cdiPercentBps ?? null)
+              : null,
+          targetAmountCents: isGoalTargetSupportedRole(input.role)
             ? (input.targetAmountCents ?? null)
             : null,
-          targetDate: isYieldSupportedRole(input.role) ? (input.targetDate ?? null) : null,
+          targetDate: isGoalTargetSupportedRole(input.role) ? (input.targetDate ?? null) : null,
           targetMonths:
             input.role === 'emergency_reserve' ? (input.targetMonths ?? null) : null,
           version: 1,
@@ -622,10 +643,10 @@ export async function updateAccount(
       if (input.cdiPercentBps !== undefined && isYieldSupportedRole(existing.role)) {
         patch.cdiPercentBps = input.cdiPercentBps;
       }
-      if (input.targetAmountCents !== undefined && isYieldSupportedRole(existing.role)) {
+      if (input.targetAmountCents !== undefined && isGoalTargetSupportedRole(existing.role)) {
         patch.targetAmountCents = input.targetAmountCents;
       }
-      if (input.targetDate !== undefined && isYieldSupportedRole(existing.role)) {
+      if (input.targetDate !== undefined && isGoalTargetSupportedRole(existing.role)) {
         patch.targetDate = input.targetDate;
       }
       if (input.targetMonths !== undefined && existing.role === 'emergency_reserve') {
@@ -895,8 +916,9 @@ export async function recordAccountYield(
   now = new Date(),
 ): Promise<IdempotentResult<RecordYieldResponse>> {
   const effectiveDate = input.date ?? getTodayInSaoPaulo(now);
+  const destination = input.destination ?? { type: 'keep_in_pocket' as const };
 
-  return executeIdempotentTransaction(
+  return executeIdempotentTransaction<RecordYieldResponse>(
     db,
     {
       userId,
@@ -905,17 +927,82 @@ export async function recordAccountYield(
       now,
     },
     async (tx) => {
-      const account = await lockAccountForUpdate(tx, userId, accountId, 'accountId');
+      let account: AccountRow;
+      let destinationAccount: AccountRow | null = null;
+
+      if (destination.type === 'transfer') {
+        if (destination.destinationAccountId === accountId) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Conta de origem e destino devem ser diferentes. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                destinationAccountId: ['Conta de destino deve ser diferente da caixinha de origem.'],
+              },
+            },
+          });
+        }
+
+        const lockedAccounts = await lockAccountsForUpdate(tx, userId, [
+          accountId,
+          destination.destinationAccountId,
+        ]);
+        const sourceRow = lockedAccounts.get(accountId);
+        if (!sourceRow) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Conta nao encontrada ou sem permissao de acesso. Nenhum dado foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                accountId: ['Conta nao encontrada.'],
+              },
+            },
+          });
+        }
+        account = sourceRow;
+        destinationAccount = lockedAccounts.get(destination.destinationAccountId) ?? null;
+      } else {
+        account = await lockAccountForUpdate(tx, userId, accountId, 'accountId');
+      }
+
+      if (account.archivedAt) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message: 'Nao e possivel lancar rendimento em uma conta arquivada. Nenhum dado foi alterado.',
+          stateMutated: false,
+          details: {
+            fieldErrors: {
+              accountId: ['Conta arquivada.'],
+            },
+          },
+        });
+      }
 
       if (!isYieldSupportedRole(account.role)) {
         throw new AppError({
           code: 'VALIDATION_ERROR',
           message:
-            'Lancamento de rendimento e permitido apenas para Caixinha de Meta ou Reserva de Emergencia. Nenhum dado foi alterado.',
+            'Lancamento de rendimento e permitido apenas para Caixinha de Contas, Caixinha de Meta ou Reserva de Emergencia. Nenhum dado foi alterado.',
           stateMutated: false,
           details: {
             fieldErrors: {
               accountId: ['Esta conta nao suporta lancamento de rendimento CDI.'],
+            },
+          },
+        });
+      }
+
+      if (account.role !== 'bills_pocket' && destination.type !== 'keep_in_pocket') {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message:
+            'Escolha de destino do rendimento e exclusiva para Caixinha de Contas. Nenhum dado foi alterado.',
+          stateMutated: false,
+          details: {
+            fieldErrors: {
+              destination: ['Destino personalizado e permitido apenas para Caixinha de Contas.'],
             },
           },
         });
@@ -927,6 +1014,137 @@ export async function recordAccountYield(
         valueCents: input.valueCents,
         currentBalanceCents: previousBalanceCents,
       });
+
+      // Pre-validacoes do destino antes de gravar o yield para falhar cedo e limpo
+      let reservationTarget:
+        | {
+            kind: 'invoice';
+            invoiceId: string;
+            targetTotalCents: number;
+            currentReservedOnTarget: number;
+            uncoveredCents: number;
+          }
+        | {
+            kind: 'transaction';
+            transactionId: string;
+            targetTotalCents: number;
+            currentReservedOnTarget: number;
+            uncoveredCents: number;
+          }
+        | null = null;
+
+      if (destination.type === 'transfer') {
+        if (!destinationAccount || destinationAccount.archivedAt) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message: 'Conta de destino nao encontrada ou arquivada. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                destinationAccountId: ['Conta de destino invalida.'],
+              },
+            },
+          });
+        }
+      } else if (destination.type === 'apply_reservation') {
+        if (destination.invoiceId) {
+          const invoice = await lockInvoiceForUpdate(tx, userId, destination.invoiceId, 'invoiceId');
+          const financials = await computeInvoiceFinancialsInExecutor(
+            tx,
+            userId,
+            invoice,
+            getTodayInSaoPaulo(now),
+          );
+
+          if (financials.remainingCents <= 0) {
+            throw new AppError({
+              code: 'VALIDATION_ERROR',
+              message:
+                'A fatura selecionada ja esta quitada ou zerada. Nenhum saldo foi alterado.',
+              stateMutated: false,
+              details: {
+                fieldErrors: {
+                  invoiceId: ['Fatura ja esta quitada ou zerada.'],
+                },
+              },
+            });
+          }
+
+          const currentReservedOnTarget = await getInvoiceReservedTotalCents(tx, userId, invoice.id);
+          const uncoveredCents = Math.max(0, financials.remainingCents - currentReservedOnTarget);
+          if (uncoveredCents <= 0) {
+            throw new AppError({
+              code: 'VALIDATION_ERROR',
+              message: 'A fatura selecionada ja esta 100% reservada. Nenhum saldo foi alterado.',
+              stateMutated: false,
+              details: {
+                fieldErrors: {
+                  invoiceId: ['Fatura ja esta 100% reservada.'],
+                },
+              },
+            });
+          }
+
+          reservationTarget = {
+            kind: 'invoice',
+            invoiceId: invoice.id,
+            targetTotalCents: financials.remainingCents,
+            currentReservedOnTarget,
+            uncoveredCents,
+          };
+        } else {
+          const txRows = await tx
+            .select()
+            .from(transactions)
+            .where(
+              and(eq(transactions.id, destination.transactionId!), eq(transactions.userId, userId)),
+            )
+            .for('update')
+            .limit(1);
+
+          const targetTx = txRows[0];
+          if (!targetTx || targetTx.kind !== 'expense' || targetTx.status !== 'pending') {
+            throw new AppError({
+              code: 'VALIDATION_ERROR',
+              message:
+                'Somente despesas pendentes podem receber reserva em Caixinha de Contas. Nenhum saldo foi alterado.',
+              stateMutated: false,
+              details: {
+                fieldErrors: {
+                  transactionId: ['Lancamento alvo deve ser uma despesa pendente.'],
+                },
+              },
+            });
+          }
+
+          const currentReservedOnTarget = await getTransactionReservedTotalCents(
+            tx,
+            userId,
+            targetTx.id,
+          );
+          const uncoveredCents = Math.max(0, targetTx.amountCents - currentReservedOnTarget);
+          if (uncoveredCents <= 0) {
+            throw new AppError({
+              code: 'VALIDATION_ERROR',
+              message: 'A despesa selecionada ja esta 100% reservada. Nenhum saldo foi alterado.',
+              stateMutated: false,
+              details: {
+                fieldErrors: {
+                  transactionId: ['Despesa ja esta 100% reservada.'],
+                },
+              },
+            });
+          }
+
+          reservationTarget = {
+            kind: 'transaction',
+            transactionId: targetTx.id,
+            targetTotalCents: targetTx.amountCents,
+            currentReservedOnTarget,
+            uncoveredCents,
+          };
+        }
+      }
 
       const { paidAt, paidDate } = resolvePaidTimestamp(effectiveDate, now);
       const [inserted] = await tx
@@ -950,14 +1168,213 @@ export async function recordAccountYield(
         })
         .returning();
 
+      const yieldTransactionDto = toTransactionDto(inserted!, 0);
+
+      if (destination.type === 'keep_in_pocket') {
+        const newBalanceCents = previousBalanceCents + yieldCents;
+        const pocketFreeBalanceCents =
+          account.role === 'bills_pocket'
+            ? calculatePocketFreeBalanceCents(
+                newBalanceCents,
+                await getPocketTotalReservedCents(tx, userId, account.id),
+              )
+            : null;
+
+        return {
+          status: 201,
+          body: {
+            accountId: account.id,
+            previousBalanceCents,
+            yieldCents,
+            newBalanceCents,
+            transaction: yieldTransactionDto,
+            destinationType: 'keep_in_pocket',
+            pocketFreeBalanceCents,
+            transfer: null,
+            reservation: null,
+          },
+        };
+      }
+
+      if (destination.type === 'transfer') {
+        const { currentBalanceCents: postYieldBalanceCents, totalReservedCents } =
+          await assertPocketCanCoverDebit(
+            tx,
+            userId,
+            account,
+            yieldCents,
+            'transferir rendimento da caixinha',
+          );
+
+        const transferGroupId = crypto.randomUUID();
+        const transferDescription = `Transferencia de rendimento: ${account.name} → ${destinationAccount!.name}`;
+
+        const [outLeg, inLeg] = await tx
+          .insert(transactions)
+          .values([
+            {
+              userId,
+              kind: 'transfer',
+              direction: 'out',
+              scope: 'personal',
+              status: 'paid',
+              amountCents: yieldCents,
+              description: transferDescription,
+              notes: input.notes ?? null,
+              dueDate: paidDate,
+              paidDate,
+              paidAt,
+              accountId: account.id,
+              transferGroupId,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            },
+            {
+              userId,
+              kind: 'transfer',
+              direction: 'in',
+              scope: 'personal',
+              status: 'paid',
+              amountCents: yieldCents,
+              description: transferDescription,
+              notes: input.notes ?? null,
+              dueDate: paidDate,
+              paidDate,
+              paidAt,
+              accountId: destinationAccount!.id,
+              transferGroupId,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ])
+          .returning();
+
+        const newBalanceCents = postYieldBalanceCents - yieldCents;
+        const pocketFreeBalanceCents = calculatePocketFreeBalanceCents(
+          newBalanceCents,
+          totalReservedCents,
+        );
+
+        return {
+          status: 201,
+          body: {
+            accountId: account.id,
+            previousBalanceCents,
+            yieldCents,
+            newBalanceCents,
+            transaction: yieldTransactionDto,
+            destinationType: 'transfer',
+            pocketFreeBalanceCents,
+            transfer: {
+              transferGroupId,
+              destinationAccountId: destinationAccount!.id,
+              outTransaction: toTransactionDto(outLeg!, 0),
+              inTransaction: toTransactionDto(inLeg!, 0),
+            },
+            reservation: null,
+          },
+        };
+      }
+
+      // destination.type === 'apply_reservation'
+      const target = reservationTarget!;
+      const appliedCents = Math.min(yieldCents, target.uncoveredCents);
+      const unallocatedRemainderCents = yieldCents - appliedCents;
+      const postYieldBalanceCents = previousBalanceCents + yieldCents;
+      const totalReservedInPocket = await getPocketTotalReservedCents(tx, userId, account.id);
+
+      assertPocketFreeBalanceAvailable({
+        currentBalanceCents: postYieldBalanceCents,
+        totalReservedCents: totalReservedInPocket,
+        requestedCents: appliedCents,
+        actionLabel: 'aplicar rendimento em reserva',
+      });
+
+      const existingPairRows = await tx
+        .select()
+        .from(expenseReservations)
+        .where(
+          target.kind === 'invoice'
+            ? and(
+                eq(expenseReservations.userId, userId),
+                eq(expenseReservations.billsPocketAccountId, account.id),
+                eq(expenseReservations.invoiceId, target.invoiceId),
+              )
+            : and(
+                eq(expenseReservations.userId, userId),
+                eq(expenseReservations.billsPocketAccountId, account.id),
+                eq(expenseReservations.transactionId, target.transactionId),
+              ),
+        )
+        .for('update')
+        .limit(1);
+
+      const existingPair = existingPairRows[0];
+      let upsertedReservation: ExpenseReservationRow;
+
+      if (existingPair) {
+        const [updated] = await tx
+          .update(expenseReservations)
+          .set({
+            reservedAmountCents: existingPair.reservedAmountCents + appliedCents,
+            version: existingPair.version + 1,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(expenseReservations.id, existingPair.id),
+              eq(expenseReservations.userId, userId),
+            ),
+          )
+          .returning();
+        upsertedReservation = updated!;
+      } else {
+        const [created] = await tx
+          .insert(expenseReservations)
+          .values({
+            userId,
+            billsPocketAccountId: account.id,
+            transactionId: target.kind === 'transaction' ? target.transactionId : null,
+            invoiceId: target.kind === 'invoice' ? target.invoiceId : null,
+            reservedAmountCents: appliedCents,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        upsertedReservation = created!;
+      }
+
+      const targetReservedTotalCents = target.currentReservedOnTarget + appliedCents;
+      const targetCoverageStatus = calculateCoverageStatus(
+        target.targetTotalCents,
+        targetReservedTotalCents,
+      );
+      const pocketFreeBalanceCents = calculatePocketFreeBalanceCents(
+        postYieldBalanceCents,
+        totalReservedInPocket + appliedCents,
+      );
+
       return {
         status: 201,
         body: {
           accountId: account.id,
           previousBalanceCents,
           yieldCents,
-          newBalanceCents: previousBalanceCents + yieldCents,
-          transaction: toTransactionDto(inserted!, 0),
+          newBalanceCents: postYieldBalanceCents,
+          transaction: yieldTransactionDto,
+          destinationType: 'apply_reservation',
+          pocketFreeBalanceCents,
+          transfer: null,
+          reservation: {
+            reservation: toReservationDto(upsertedReservation),
+            appliedCents,
+            unallocatedRemainderCents,
+            targetCoverageStatus,
+            targetReservedTotalCents,
+          },
         },
       };
     },

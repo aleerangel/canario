@@ -9,7 +9,7 @@ depends_on:
   - GOV-003
   - PRD-001
   - PRD-002
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 ---
 
 # Requisitos Funcionais Verificáveis (`PRD-003`)
@@ -85,22 +85,26 @@ last_updated: 2026-12-26
   2. Transferências e ajustes de saldo nunca aparecem como receita, despesa ou faturamento comercial;
   3. No fluxo "Bater Saldo com o Banco", o usuário visualiza a diferença exata e eventuais pendências abertas antes de confirmar o ajuste.
 
-### `REQ-006` — Caixinha de Contas e Reserva Parcial/Total de Lançamentos Futuros
-- **Intenção:** Permitir separar dinheiro para contas futuras e faturas sem marcá-las como pagas, com gestão reversível e íntegra.
-- **Entradas/Saídas:** Seleção de `bills_pocket` + despesa pendente (ou fatura) + valor a reservar, reduzir ou desreservar → atualização do estado (`unreserved` | `partially_reserved` | `reserved`) e do saldo disponível para reservar (`BR-004`).
+### `REQ-006` — Caixinha de Contas, Reservas e Rendimento com Destino Atômico
+- **Intenção:** Permitir separar dinheiro para contas futuras e faturas sem marcá-las como pagas, com gestão reversível, rendimento opcional em `% do CDI` e escolha atômica do destino do rendimento.
+- **Entradas/Saídas:**
+  - Seleção de `bills_pocket` + despesa pendente (ou fatura) + valor a reservar, reduzir ou desreservar → atualização do estado (`unreserved` | `partially_reserved` | `reserved`) e do saldo disponível para reservar (`BR-004`);
+  - Configuração opcional de `% do CDI` na `bills_pocket` (sem campos de meta) e ação manual **"Lançar Rendimento"** (por valor rendido ou por saldo atual no banco) com escolha atômica de destino (`manter na caixinha` [padrão] | `transferir para outra conta/caixinha` | `aplicar em reserva` de despesa pendente ou fatura descoberta) (`BR-003`, `BR-004`, `BR-009`).
 - **Critérios de Aceitação:**
   1. O usuário consegue reservar (100% ou parcial), reduzir ou desfazer (desreservar) a cobertura mantendo `status = 'pending'`;
   2. O sistema bloqueia com mensagem clara qualquer saque/transferência da `bills_pocket` que ultrapasse o saldo não reservado, orientando a liberar reservas antes;
   3. Se o valor da fatura/despesa aumentar, volta automaticamente para `partially_reserved`; se diminuir abaixo do reservado, o excedente retorna ao disponível **na mesma caixinha**;
-  4. Quitar usando a `bills_pocket` consome a reserva e debita a caixinha atomicamente; quitar usando **outra conta** libera automaticamente a reserva na `bills_pocket` (`BR-004`).
+  4. Quitar usando a `bills_pocket` consome a reserva e debita a caixinha atomicamente; quitar usando **outra conta** libera automaticamente a reserva na `bills_pocket` (`BR-004`);
+  5. `bills_pocket` aceita `% do CDI` opcional (`null` por padrão, configurável `>= 0` e limpável), exibindo projeção líquida no fallback conservador de IR `22,5%` apenas quando configurado e sem expor campos de meta (`BR-009`);
+  6. A ação "Lançar Rendimento" em `bills_pocket` funciona nos modos *valor rendido* e *saldo no banco* (preservando o bloqueio `saldo_informado < saldo_atual_no_app`) e executa atomicamente o destino escolhido: (a) manter livre na caixinha; (b) transferir para outra conta ou caixinha ativa preservando `Σ(reservas) <= saldo_atual` (inclusive quando a caixinha estava 100% reservada); ou (c) aplicar em reserva de despesa pendente ou fatura descoberta (`min(rendimento, valor_descoberto)`), mantendo eventual excedente livre na própria caixinha e bloqueando sem mutação quando o alvo já estiver 100% reservado ou quitado (`BR-003`, `BR-004`, `BR-009`).
 
 ### `REQ-007` — Caixinhas de Meta e Reserva de Emergência (CDI Automático, Metas e Rendimentos)
 - **Intenção:** Gerir separadamente a **Caixinha de Reserva de Emergência** (`emergency_reserve`) e as **Caixinhas de Meta** (`goal_pocket`), acompanhando projeções líquidas e ritmo de aportes.
-- **Entradas/Saídas:** Papel explícito (`emergency_reserve` ou `goal_pocket`), `% do CDI`, meta optativa (`target_amount`, `target_date` ou meses de custo de vida) e ação manual de "Lançar Rendimento" (por valor rendido ou por saldo atual no banco).
+- **Entradas/Saídas:** Papel explícito (`emergency_reserve` ou `goal_pocket`), `% do CDI`, meta optativa (`target_amount`, `target_date` ou meses de custo de vida) e ação manual de "Lançar Rendimento" (por valor rendido ou por saldo atual no banco — mecanismo compartilhado opcionalmente com `bills_pocket` conforme `REQ-006`, mantendo metas e cobertura exclusivas de `goal_pocket`/`emergency_reserve`).
 - **Critérios de Aceitação:**
   1. Usa automaticamente a taxa CDI oficial vigente (com fallback em cache) e desconta IR regressivo conforme prazo restante até `target_date` (fallback `22,5%` sem prazo) (`BR-009`);
   2. Exibe projeção de rendimento líquido, **média real de aportes mensais** e, havendo meta + prazo, o **aporte mensal necessário** com juros compostos;
-  3. Lançar rendimento aceita "valor que rendeu" ou "saldo atual no banco" — bloqueando quando `saldo_informado < saldo_atual_no_app` e orientando a lançar resgate ou ajuste de saldo.
+  3. Lançar rendimento aceita "valor que rendeu" ou "saldo atual no banco" — bloqueando quando `saldo_informado < saldo_atual_no_app` e orientando a lançar resgate ou ajuste de saldo (em `goal_pocket` e `emergency_reserve`, sem seletor de destino alternativo).
 
 ---
 
@@ -170,7 +174,7 @@ last_updated: 2026-12-26
 - **Entradas/Saídas:** Contas e caixinhas ativas + histórico de saldos/aportes/rendimentos →
   - **Patrimônio Total Consolidado** decomposto por papel (`operational`, `bills_pocket`, `goal_pocket`, `emergency_reserve`) e **evolução patrimonial mês a mês** (6 ou 12 meses, `BR-013`);
   - **Cobertura da Reserva de Emergência:** saldo atual e meses do custo médio mensal cobertos (`BR-013`);
-  - **KPIs individuais por Caixinha:** saldo atual, rendimentos registrados, rendimento líquido projetado (próximo mês e 12 meses), média real de aportes mensais e, havendo meta optativa, progresso % + aporte mensal necessário até a data-alvo (`BR-009`).
+  - **KPIs individuais por Caixinha:** saldo atual, rendimentos registrados e rendimento líquido projetado (próximo mês e 12 meses — exibidos em `bills_pocket` apenas quando aplicável: rendimento acumulado `> 0` e/ou `% CDI` configurado) e, exclusivamente em `goal_pocket` e `emergency_reserve`, média real de aportes mensais e, havendo meta optativa, progresso % + aporte mensal necessário até a data-alvo (`BR-009`).
 - **Critérios de Aceitação:**
   1. A soma das decomposições por papel bate exatamente com o Patrimônio Total Consolidado;
   2. Os indicadores de projeção utilizam a taxa CDI oficial atualizada em base líquida (`BR-009`).

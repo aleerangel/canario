@@ -13,7 +13,7 @@ depends_on:
   - PRD-002
   - PRD-003
   - PRD-004
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 ---
 
 # Modelagem Canônica de Dados, Atomicidade e Desempenho (`DB-001`)
@@ -48,7 +48,7 @@ Este documento especifica o esquema relacional limpo do Canário 1.0 em **Neon P
 - **`idempotency_keys`**: `user_id (FK users)`, `key (TEXT)`, `operation_type (TEXT NOT NULL)`, `response_status (SMALLINT NOT NULL)`, `response_body (JSONB NOT NULL)`, `created_at (TIMESTAMPTZ NOT NULL)`, `PRIMARY KEY (user_id, key)`. *(Retenção de 30 dias limpa pelo cron).*
 
 ### 2.2 Contas, Caixinhas e Reservas (`MOD-003`)
-- **`accounts`**: `id (PK)`, `user_id`, `name`, `role (ENUM: 'operational' | 'bills_pocket' | 'goal_pocket' | 'emergency_reserve')`, `initial_balance_cents (BIGINT NOT NULL DEFAULT 0)`, `cdi_percent_bps (INTEGER)`, `target_amount_cents (BIGINT)`, `target_date (DATE)`, `target_months (SMALLINT)`, `archived_at (TIMESTAMPTZ)`, `version`, `created_at`, `updated_at`.
+- **`accounts`**: `id (PK)`, `user_id`, `name`, `role (ENUM: 'operational' | 'bills_pocket' | 'goal_pocket' | 'emergency_reserve')`, `initial_balance_cents (BIGINT NOT NULL DEFAULT 0)`, `cdi_percent_bps (INTEGER)`, `target_amount_cents (BIGINT)`, `target_date (DATE)`, `target_months (SMALLINT)`, `archived_at (TIMESTAMPTZ)`, `version`, `created_at`, `updated_at`. *(Sem novas tabelas ou colunas: `cdi_percent_bps` nullable suporta `bills_pocket` opcionalmente — padrão `NULL` — além de `goal_pocket` e `emergency_reserve`, enquanto `target_*` permanece exclusivo de `goal_pocket`/`emergency_reserve`).*
 - **`expense_reservations`**: `id (PK)`, `user_id`, `bills_pocket_account_id (FK accounts)`, `transaction_id (FK transactions ON DELETE CASCADE)`, `invoice_id (FK credit_card_invoices ON DELETE CASCADE)`, `reserved_amount_cents (BIGINT CHECK > 0)`, `version`, `created_at`, `updated_at`.
   - *Constraints:* `CHECK ((transaction_id IS NOT NULL) <> (invoice_id IS NOT NULL))`, `UNIQUE (bills_pocket_account_id, transaction_id)`, `UNIQUE (bills_pocket_account_id, invoice_id)`.
 
@@ -99,6 +99,7 @@ Todas as mutações compostas abaixo executam obrigatoriamente em **transação 
 6. **Criar, editar ou excluir venda (`BR-007`):** mantém consistência entre `sales`, `sale_items` e a transação de entrada à vista (ou bloqueia edição se `novo_total < paid_amount_cents`).
 7. **Registrar ou estornar amortização de fiado (`BR-006`, `BR-007`):** cria/exclui `sale_amortizations`, cria/exclui a transação `income` vinculada e recalcula `sales.paid_amount_cents` e `sales.status`.
 8. **Distribuição de entrada recorrente (`REQ-010`):** executa todas as transferências e reservas confirmadas da folha de sugestão em uma única transação.
+9. **Lançamento de rendimento com destino em `bills_pocket` (`BR-003`, `BR-004`, `BR-009`):** executa em transação SQL única com `idempotency_key` (`accounts.yield`) e `SELECT ... FOR UPDATE` em ordem determinística nas contas envolvidas (e no alvo `transactions` ou `credit_card_invoices` quando `apply_reservation`), validando todas as pré-condições antes de gravar: cria a transação `kind = 'yield'` (`direction = 'in'`) na `bills_pocket` e, conforme o destino escolhido, (a) mantém o valor livre na caixinha (`keep_in_pocket`), (b) cria o par atômico `kind = 'transfer'` (`transfer_group_id`) após validar `Σ(reservas) <= saldo_atual` sobre o saldo pós-rendimento (`transfer`), ou (c) executa upsert atômico em `expense_reservations` (via `uq_res_pocket_tx` / `uq_res_pocket_invoice`, somando `min(yield, uncovered)` e incrementando `version`) mantendo eventual excedente livre e preservando `Σ(reservas) <= saldo_atual` (`apply_reservation`). Qualquer falha provoca rollback integral sem gravar rendimento, transferência, reserva ou chave de idempotência.
 
 ---
 
