@@ -118,6 +118,7 @@ export async function getMonthlyWrapped(
       FROM transactions t
       WHERE t.user_id = ${params.userId}
         AND t.status = 'paid'
+        AND t.credit_card_id IS NULL
         AND t.paid_date >= ${startDate}::date
         AND t.paid_date <= ${endDate}::date
         AND t.kind IN ('income', 'expense', 'refund')
@@ -133,6 +134,7 @@ export async function getMonthlyWrapped(
       FROM transactions t
       WHERE t.user_id = ${params.userId}
         AND t.status = 'paid'
+        AND t.credit_card_id IS NULL
         AND t.paid_date >= ${prevStartDate}::date
         AND t.paid_date <= ${prevEndDate}::date
         AND t.kind IN ('income', 'expense', 'refund')

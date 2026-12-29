@@ -8,7 +8,12 @@ import {
   TRANSACTION_SCOPES,
   TRANSACTION_STATUSES,
 } from '../ledger';
-import { nonNegativeCentsSchema, positiveCentsSchema } from '../money';
+import {
+  MAX_SAFE_CENTS,
+  MIN_SAFE_CENTS,
+  nonNegativeCentsSchema,
+  positiveCentsSchema,
+} from '../money';
 import { expectedVersionSchema } from './wallet';
 
 export const transactionKindSchema = z.enum(TRANSACTION_KINDS);
@@ -262,3 +267,33 @@ export const transactionDtoSchema = z.object({
 });
 
 export type TransactionDto = z.infer<typeof transactionDtoSchema>;
+
+const signedCentsSchema = z
+  .number()
+  .int('Valor deve ser inteiro em centavos.')
+  .min(MIN_SAFE_CENTS, 'Valor abaixo do limite seguro.')
+  .max(MAX_SAFE_CENTS, 'Valor excede o limite seguro.');
+
+export const transactionsSummaryBucketSchema = z.object({
+  incomeCents: nonNegativeCentsSchema,
+  expenseCents: signedCentsSchema,
+  balanceCents: signedCentsSchema,
+});
+
+export type TransactionsSummaryBucketDto = z.infer<typeof transactionsSummaryBucketSchema>;
+
+export const transactionsSummarySchema = z.object({
+  consolidated: transactionsSummaryBucketSchema,
+  planned: transactionsSummaryBucketSchema,
+});
+
+export type TransactionsSummaryDto = z.infer<typeof transactionsSummarySchema>;
+
+export const listTransactionsResponseSchema = z.object({
+  transactions: z.array(transactionDtoSchema),
+  nextCursor: z.string().nullable(),
+  totalCount: z.number().int().min(0),
+  summary: transactionsSummarySchema,
+});
+
+export type ListTransactionsResponseDto = z.infer<typeof listTransactionsResponseSchema>;

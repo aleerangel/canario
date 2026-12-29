@@ -118,6 +118,89 @@ describe('domain/ledger (BR-002, BR-003, BR-004, BR-008, BR-013)', () => {
     });
   });
 
+  it('exclui itens de cartao de credito no modo caixa padrao de calculateMonthlySummary e suporta modo itemizado (CR-007, BR-008)', () => {
+    const cardId = '11111111-1111-4111-8111-111111111111';
+    const items = [
+      // Salario pago (sem creditCardId — compatibilidade com chamadores existentes)
+      {
+        kind: 'income' as const,
+        status: 'paid' as const,
+        amountCents: 400_000,
+        dueDate: '2026-12-05',
+        paidDate: '2026-12-05',
+      },
+      // Pagamento de fatura no caixa (creditCardId: null)
+      {
+        kind: 'expense' as const,
+        status: 'paid' as const,
+        amountCents: 120_000,
+        dueDate: '2026-12-10',
+        paidDate: '2026-12-10',
+        creditCardId: null,
+      },
+      // Itens individuais da fatura paga (NAO devem duplicar no modo caixa)
+      {
+        kind: 'expense' as const,
+        status: 'paid' as const,
+        amountCents: 140_000,
+        dueDate: '2026-12-10',
+        paidDate: '2026-12-10',
+        creditCardId: cardId,
+      },
+      {
+        kind: 'refund' as const,
+        status: 'paid' as const,
+        amountCents: 20_000,
+        dueDate: '2026-12-10',
+        paidDate: '2026-12-10',
+        creditCardId: cardId,
+      },
+      // Compra pendente em fatura aberta (NAO deve entrar na soma de itens no modo caixa)
+      {
+        kind: 'expense' as const,
+        status: 'pending' as const,
+        amountCents: 50_000,
+        dueDate: '2026-12-20',
+        paidDate: null,
+        creditCardId: cardId,
+      },
+    ];
+
+    const cashSummary = calculateMonthlySummary(items, '2026-12');
+    expect(cashSummary.consolidated).toEqual({
+      incomeCents: 400_000,
+      grossExpenseCents: 120_000,
+      refundCents: 0,
+      expenseCents: 120_000,
+      balanceCents: 280_000,
+      savingsRateBps: 7000,
+    });
+    expect(cashSummary.planned).toEqual({
+      incomeCents: 400_000,
+      expenseCents: 120_000,
+      balanceCents: 280_000,
+    });
+
+    // Modo itemizado (ex.: filtro por cartao ou categoria) inclui itens de cartao
+    const cardOnlyItems = items.filter((i) => i.creditCardId === cardId);
+    const itemizedSummary = calculateMonthlySummary(cardOnlyItems, '2026-12', {
+      excludeCreditCardItems: false,
+    });
+    expect(itemizedSummary.consolidated).toEqual({
+      incomeCents: 0,
+      grossExpenseCents: 140_000,
+      refundCents: 20_000,
+      expenseCents: 120_000,
+      balanceCents: -120_000,
+      savingsRateBps: null,
+    });
+    expect(itemizedSummary.planned).toEqual({
+      incomeCents: 0,
+      expenseCents: 170_000,
+      balanceCents: -170_000,
+    });
+  });
+
   it('valida invariantes de Caixinha de Contas, cobertura e reequilibrio de reserva (BR-004)', () => {
     expect(calculateCoverageStatus(10_000, 0)).toBe('unreserved');
     expect(calculateCoverageStatus(10_000, 4_000)).toBe('partially_reserved');
