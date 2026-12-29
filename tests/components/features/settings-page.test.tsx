@@ -109,9 +109,13 @@ describe('Tela /configuracoes — GET/PATCH /api/v1/me e toggle comercial (UX-SC
     expect(
       screen.getByRole('button', { name: 'Abrir módulo de Vendas e Fiados' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Nome de exibição comercial (opcional)'),
-    ).toHaveValue('Estúdio Rangel');
+    const displayNameInput = screen.getByLabelText('Nome de exibição');
+    const businessNameInput = screen.getByLabelText('Nome de exibição comercial (opcional)');
+    expect(businessNameInput).toHaveValue('Estúdio Rangel');
+    for (const input of [displayNameInput, businessNameInput]) {
+      expect(input).toHaveClass('text-base', 'lg:text-sm', 'min-w-0');
+      expect(input).not.toHaveClass('text-sm');
+    }
 
     // Card Web Push renderiza com a contagem real vinda de { vapidPublicKey, items } sem crash
     expect(
