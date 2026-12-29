@@ -38,7 +38,6 @@ import {
   expenseReservations,
   invoicePayments,
   transactions,
-  type AccountRow,
   type CreditCardRow,
   type ExpenseReservationRow,
   type InvoicePaymentRow,
@@ -54,6 +53,8 @@ import {
   lockCreditCardForUpdate,
   lockInvoiceForUpdate,
   recalculateAndSyncInvoiceState,
+  resolveDefaultPayingAccount,
+  settleInvoiceFullInTx,
 } from './invoice-helpers';
 
 export interface PayInvoiceResponse {
@@ -726,62 +727,6 @@ export async function getInvoiceDetail(
   };
 }
 
-async function resolveDefaultPayingAccount(
-  tx: DbTransaction,
-  userId: string,
-  card: CreditCardRow,
-): Promise<AccountRow> {
-  if (card.defaultAccountId) {
-    const preferredRows = await tx
-      .select()
-      .from(accounts)
-      .where(
-        and(
-          eq(accounts.id, card.defaultAccountId),
-          eq(accounts.userId, userId),
-          eq(accounts.role, 'operational'),
-          isNull(accounts.archivedAt),
-        ),
-      )
-      .limit(1);
-
-    if (preferredRows[0]) {
-      return preferredRows[0];
-    }
-  }
-
-  // BR-008: conta padrao sugerida ao quitar fatura sem informar conta e sempre operacional
-  const operationalRows = await tx
-    .select()
-    .from(accounts)
-    .where(
-      and(
-        eq(accounts.userId, userId),
-        eq(accounts.role, 'operational'),
-        isNull(accounts.archivedAt),
-      ),
-    )
-    .orderBy(asc(accounts.createdAt), asc(accounts.id))
-    .limit(1);
-
-  const fallback = operationalRows[0];
-  if (!fallback) {
-    throw new AppError({
-      code: 'VALIDATION_ERROR',
-      message:
-        'Nenhuma conta operacional ativa encontrada para quitar a fatura. Informe uma conta pagadora. Nenhum saldo foi alterado.',
-      stateMutated: false,
-      details: {
-        fieldErrors: {
-          accountId: ['Informe uma conta pagadora valida.'],
-        },
-      },
-    });
-  }
-
-  return fallback;
-}
-
 export async function payInvoice(
   db: Database,
   userId: string,
@@ -815,6 +760,46 @@ export async function payInvoice(
         });
       }
 
+      if (input.paymentType === 'full') {
+        const settled = await settleInvoiceFullInTx(tx, {
+          userId,
+          invoice,
+          overrideAccountId: input.accountId,
+          paidDate: input.paidDate,
+          notes: input.notes ?? null,
+          now,
+        });
+
+        const invoiceSummary: InvoiceSummaryDto & { id: string; version: number } = {
+          id: settled.invoice.id,
+          creditCardId: settled.invoice.creditCardId,
+          billingMonth: settled.invoice.billingMonth,
+          closingDate: settled.invoice.closingDate,
+          dueDate: settled.invoice.dueDate,
+          status: settled.financials.status as InvoiceStatus,
+          grossExpensesCents: settled.financials.grossExpensesCents,
+          refundsCents: settled.financials.refundsCents,
+          netTotalCents: settled.financials.netTotalCents,
+          paidTotalCents: settled.financials.paidTotalCents,
+          remainingCents: settled.financials.remainingCents,
+          reservedCents: settled.financials.reservedCents,
+          uncoveredCents: settled.financials.uncoveredCents,
+          coverageStatus: settled.financials.coverageStatus,
+          version: settled.invoice.version,
+        };
+
+        return {
+          status: 201,
+          body: {
+            payment: toInvoicePaymentDto(settled.paymentRow, settled.payingAccount.name),
+            transaction: toTransactionDto(settled.cashTx, 0),
+            invoice: invoiceSummary,
+            consumedReservationCents: settled.consumedReservationCents,
+            releasedReservationCents: settled.releasedReservationCents,
+          },
+        };
+      }
+
       const card = await lockCreditCardForUpdate(tx, userId, invoice.creditCardId, 'creditCardId');
       const currentFinancials = await computeInvoiceFinancialsInExecutor(
         tx,
@@ -839,21 +824,7 @@ export async function payInvoice(
       let paymentAmountCents = 0;
       let itemIdsToMarkPaid: string[] = [];
 
-      if (input.paymentType === 'full') {
-        paymentAmountCents = currentFinancials.remainingCents;
-        const pendingItems = await tx
-          .select({ id: transactions.id })
-          .from(transactions)
-          .where(
-            and(
-              eq(transactions.userId, userId),
-              eq(transactions.invoiceId, invoice.id),
-              eq(transactions.status, 'pending'),
-            ),
-          )
-          .for('update');
-        itemIdsToMarkPaid = pendingItems.map((i) => i.id);
-      } else if (input.paymentType === 'specific_items') {
+      if (input.paymentType === 'specific_items') {
         const uniqueItemIds = [...new Set(input.itemIds!)];
         const selectedRows = await tx
           .select()

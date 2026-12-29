@@ -1,10 +1,15 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
-import { resolveInstallmentInvoiceCycles } from '../../../domain/cards';
+import {
+  resolveInstallmentInvoiceCycles,
+  type InvoiceFinancials,
+} from '../../../domain/cards';
 import {
   decodeTransactionCursor,
   encodeTransactionCursor,
+  type BatchInvoiceResultDto,
   type BatchTransactionsInput,
+  type BatchTransactionsResponseDto,
   type CreateTransactionInput,
   type DeleteTransactionQuery,
   type ListTransactionsQuery,
@@ -23,6 +28,7 @@ import {
 import { AppError } from '../../../domain/errors';
 import {
   assertPocketFreeBalanceAvailable,
+  calculateCoverageStatus,
   calculatePocketFreeBalanceCents,
   calculateRebalancedReservationCents,
   resolveDirectionForKind,
@@ -36,9 +42,13 @@ import {
 } from '../../db/idempotency';
 import {
   categories,
+  creditCardInvoices,
+  creditCards,
   expenseReservations,
   recurrences,
   transactions,
+  type CreditCardInvoiceRow,
+  type CreditCardRow,
   type TransactionRow,
 } from '../../db/schema/index';
 import { buildAllocationSuggestionsForRecurrence } from '../planning/helpers';
@@ -52,10 +62,12 @@ import {
   toTransactionDto,
 } from '../wallet/pocket-helpers';
 import {
+  computeInvoiceFinancialsInExecutor,
   getOrCreateInvoiceForCycle,
   lockCreditCardForUpdate,
   lockInvoiceForUpdate,
   recalculateAndSyncInvoiceState,
+  settleInvoiceFullInTx,
 } from '../cards/invoice-helpers';
 
 export interface ListTransactionsResponse {
@@ -138,11 +150,7 @@ export interface SettleTransactionResponse {
   allocationSuggestions: AllocationSuggestionDto[];
 }
 
-export interface BatchTransactionsResponse {
-  action: 'settle' | 'reserve';
-  processedCount: number;
-  transactions: TransactionDto[];
-}
+export type BatchTransactionsResponse = BatchTransactionsResponseDto;
 
 export async function listTransactions(
   db: Database,
@@ -1247,15 +1255,25 @@ export async function batchTransactions(
       now,
     },
     async (tx) => {
-      const uniqueIds = [...new Set(input.transactionIds)];
-      const rows = await tx
-        .select()
-        .from(transactions)
-        .where(and(eq(transactions.userId, userId), inArray(transactions.id, uniqueIds)))
-        .orderBy(asc(transactions.id))
-        .for('update');
+      const uniqueTransactionIds = [...new Set(input.transactionIds ?? [])].sort();
+      const uniqueInvoiceIds = [...new Set(input.invoiceIds ?? [])].sort();
 
-      if (rows.length !== uniqueIds.length) {
+      const txRows =
+        uniqueTransactionIds.length > 0
+          ? await tx
+              .select()
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.userId, userId),
+                  inArray(transactions.id, uniqueTransactionIds),
+                ),
+              )
+              .orderBy(asc(transactions.id))
+              .for('update')
+          : [];
+
+      if (txRows.length !== uniqueTransactionIds.length) {
         throw new AppError({
           code: 'VALIDATION_ERROR',
           message:
@@ -1269,9 +1287,52 @@ export async function batchTransactions(
         });
       }
 
+      const invoiceRows =
+        uniqueInvoiceIds.length > 0
+          ? await tx
+              .select()
+              .from(creditCardInvoices)
+              .where(
+                and(
+                  eq(creditCardInvoices.userId, userId),
+                  inArray(creditCardInvoices.id, uniqueInvoiceIds),
+                ),
+              )
+              .orderBy(asc(creditCardInvoices.id))
+              .for('update')
+          : [];
+
+      if (invoiceRows.length !== uniqueInvoiceIds.length) {
+        throw new AppError({
+          code: 'VALIDATION_ERROR',
+          message:
+            'Uma ou mais faturas selecionadas nao foram encontradas. Nenhum registro foi alterado.',
+          stateMutated: false,
+          details: {
+            fieldErrors: {
+              invoiceIds: ['Uma ou mais faturas nao foram encontradas.'],
+            },
+          },
+        });
+      }
+
       if (input.action === 'settle') {
-        const settledDtos: TransactionDto[] = [];
-        for (const row of rows) {
+        const cardMap = new Map<string, CreditCardRow>();
+        if (invoiceRows.length > 0) {
+          const uniqueCardIds = [...new Set(invoiceRows.map((inv) => inv.creditCardId))].sort();
+          const cardRows = await tx
+            .select()
+            .from(creditCards)
+            .where(and(eq(creditCards.userId, userId), inArray(creditCards.id, uniqueCardIds)))
+            .orderBy(asc(creditCards.id))
+            .for('update');
+          for (const card of cardRows) {
+            cardMap.set(card.id, card);
+          }
+        }
+
+        const settledTxDtos: TransactionDto[] = [];
+        for (const row of txRows) {
           const settled = await settleSingleTransactionInTx(tx, {
             userId,
             existing: row,
@@ -1279,15 +1340,37 @@ export async function batchTransactions(
             paidDate: input.paidDate,
             now,
           });
-          settledDtos.push(settled.transaction);
+          settledTxDtos.push(settled.transaction);
+        }
+
+        const settledInvoiceDtos: BatchInvoiceResultDto[] = [];
+        for (const inv of invoiceRows) {
+          const settledInv = await settleInvoiceFullInTx(tx, {
+            userId,
+            invoice: inv,
+            card: cardMap.get(inv.creditCardId),
+            overrideAccountId: input.accountId,
+            paidDate: input.paidDate,
+            now,
+          });
+          settledInvoiceDtos.push({
+            id: settledInv.invoice.id,
+            status: settledInv.financials.status,
+            remainingCents: settledInv.financials.remainingCents,
+            reservedCents: settledInv.financials.reservedCents,
+            uncoveredCents: settledInv.financials.uncoveredCents,
+            coverageStatus: settledInv.financials.coverageStatus,
+            version: settledInv.invoice.version,
+          });
         }
 
         return {
           status: 200,
           body: {
             action: 'settle',
-            processedCount: settledDtos.length,
-            transactions: settledDtos,
+            processedCount: settledTxDtos.length + settledInvoiceDtos.length,
+            transactions: settledTxDtos,
+            invoices: settledInvoiceDtos,
           },
         };
       }
@@ -1314,14 +1397,14 @@ export async function batchTransactions(
       }
 
       let totalNeededCents = 0;
-      const plan: Array<{
+      const txPlan: Array<{
         row: TransactionRow;
         existingPocketRes: { id: string; reservedAmountCents: number; version: number } | null;
         addCents: number;
         finalReservedOnTx: number;
       }> = [];
 
-      for (const row of rows) {
+      for (const row of txRows) {
         if (row.kind !== 'expense' || row.status !== 'pending') {
           throw new AppError({
             code: 'VALIDATION_ERROR',
@@ -1341,7 +1424,7 @@ export async function batchTransactions(
         const currentReservedOnTx = await getTransactionReservedTotalCents(tx, userId, row.id);
         const uncoveredCents = Math.max(0, row.amountCents - currentReservedOnTx);
         if (uncoveredCents === 0) {
-          plan.push({
+          txPlan.push({
             row,
             existingPocketRes: null,
             addCents: 0,
@@ -1364,14 +1447,85 @@ export async function batchTransactions(
               eq(expenseReservations.transactionId, row.id),
             ),
           )
+          .for('update')
           .limit(1);
 
         totalNeededCents += uncoveredCents;
-        plan.push({
+        txPlan.push({
           row,
           existingPocketRes: existingPocketResRows[0] ?? null,
           addCents: uncoveredCents,
           finalReservedOnTx: currentReservedOnTx + uncoveredCents,
+        });
+      }
+
+      const todayIsoDate = getTodayInSaoPaulo(now);
+      const invoicePlan: Array<{
+        invoice: CreditCardInvoiceRow;
+        financials: InvoiceFinancials;
+        existingPocketRes: { id: string; reservedAmountCents: number; version: number } | null;
+        addCents: number;
+        finalReservedOnInvoice: number;
+      }> = [];
+
+      for (const inv of invoiceRows) {
+        const financials = await computeInvoiceFinancialsInExecutor(
+          tx,
+          userId,
+          inv,
+          todayIsoDate,
+        );
+
+        if (financials.remainingCents <= 0) {
+          throw new AppError({
+            code: 'VALIDATION_ERROR',
+            message:
+              'Uma ou mais faturas selecionadas ja estao quitadas ou zeradas. Nenhum saldo foi alterado.',
+            stateMutated: false,
+            details: {
+              fieldErrors: {
+                invoiceIds: ['Fatura ja esta quitada ou zerada.'],
+              },
+            },
+          });
+        }
+
+        const uncoveredCents = financials.uncoveredCents;
+        if (uncoveredCents === 0) {
+          invoicePlan.push({
+            invoice: inv,
+            financials,
+            existingPocketRes: null,
+            addCents: 0,
+            finalReservedOnInvoice: financials.reservedCents,
+          });
+          continue;
+        }
+
+        const existingPocketResRows = await tx
+          .select({
+            id: expenseReservations.id,
+            reservedAmountCents: expenseReservations.reservedAmountCents,
+            version: expenseReservations.version,
+          })
+          .from(expenseReservations)
+          .where(
+            and(
+              eq(expenseReservations.userId, userId),
+              eq(expenseReservations.billsPocketAccountId, pocket.id),
+              eq(expenseReservations.invoiceId, inv.id),
+            ),
+          )
+          .for('update')
+          .limit(1);
+
+        totalNeededCents += uncoveredCents;
+        invoicePlan.push({
+          invoice: inv,
+          financials,
+          existingPocketRes: existingPocketResRows[0] ?? null,
+          addCents: uncoveredCents,
+          finalReservedOnInvoice: financials.reservedCents + uncoveredCents,
         });
       }
 
@@ -1385,8 +1539,8 @@ export async function batchTransactions(
         actionLabel: 'reservar lancamentos em lote',
       });
 
-      const updatedDtos: TransactionDto[] = [];
-      for (const item of plan) {
+      const updatedTxDtos: TransactionDto[] = [];
+      for (const item of txPlan) {
         if (item.addCents > 0) {
           if (item.existingPocketRes) {
             await tx
@@ -1416,7 +1570,56 @@ export async function batchTransactions(
           }
         }
 
-        updatedDtos.push(toTransactionDto(item.row, item.finalReservedOnTx));
+        updatedTxDtos.push(toTransactionDto(item.row, item.finalReservedOnTx));
+      }
+
+      const updatedInvoiceDtos: BatchInvoiceResultDto[] = [];
+      for (const item of invoicePlan) {
+        if (item.addCents > 0) {
+          if (item.existingPocketRes) {
+            await tx
+              .update(expenseReservations)
+              .set({
+                reservedAmountCents: item.existingPocketRes.reservedAmountCents + item.addCents,
+                version: item.existingPocketRes.version + 1,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(expenseReservations.id, item.existingPocketRes.id),
+                  eq(expenseReservations.userId, userId),
+                ),
+              );
+          } else {
+            await tx.insert(expenseReservations).values({
+              userId,
+              billsPocketAccountId: pocket.id,
+              transactionId: null,
+              invoiceId: item.invoice.id,
+              reservedAmountCents: item.addCents,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+        }
+
+        const finalUncoveredCents = Math.max(
+          0,
+          item.financials.remainingCents - item.finalReservedOnInvoice,
+        );
+        updatedInvoiceDtos.push({
+          id: item.invoice.id,
+          status: item.financials.status,
+          remainingCents: item.financials.remainingCents,
+          reservedCents: item.finalReservedOnInvoice,
+          uncoveredCents: finalUncoveredCents,
+          coverageStatus: calculateCoverageStatus(
+            item.financials.remainingCents,
+            item.finalReservedOnInvoice,
+          ),
+          version: item.invoice.version,
+        });
       }
 
       // Garante invariante final apos o lote
@@ -1436,8 +1639,9 @@ export async function batchTransactions(
         status: 200,
         body: {
           action: 'reserve',
-          processedCount: updatedDtos.length,
-          transactions: updatedDtos,
+          processedCount: updatedTxDtos.length + updatedInvoiceDtos.length,
+          transactions: updatedTxDtos,
+          invoices: updatedInvoiceDtos,
         },
       };
     },

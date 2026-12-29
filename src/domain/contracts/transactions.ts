@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INVOICE_STATUSES } from '../cards';
 import { isoDateSchema, yearMonthSchema } from '../date';
 import { AppError } from '../errors';
 import {
@@ -217,23 +218,59 @@ export const batchTransactionsSchema = z
     action: z.enum(['settle', 'reserve']),
     transactionIds: z
       .array(z.string().uuid('ID de lancamento invalido.'))
-      .min(1, 'Selecione ao menos um lancamento.')
-      .max(50, 'Maximo de 50 lancamentos por lote.'),
+      .default([]),
+    invoiceIds: z
+      .array(z.string().uuid('ID de fatura invalido.'))
+      .default([]),
     accountId: z.string().uuid('Conta invalida.').optional(),
     billsPocketAccountId: z.string().uuid('Caixinha de Contas invalida.').optional(),
     paidDate: isoDateSchema.optional(),
   })
   .strict()
-  .refine(
-    (payload) =>
-      payload.action !== 'reserve' || payload.billsPocketAccountId !== undefined,
-    {
-      path: ['billsPocketAccountId'],
-      message: 'Informe a Caixinha de Contas para reservar em lote.',
-    },
-  );
+  .superRefine((payload, ctx) => {
+    const uniqueTxCount = new Set(payload.transactionIds).size;
+    const uniqueInvCount = new Set(payload.invoiceIds).size;
+    const totalUniqueCount = uniqueTxCount + uniqueInvCount;
 
-export type BatchTransactionsInput = z.infer<typeof batchTransactionsSchema>;
+    if (totalUniqueCount < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['transactionIds'],
+        message: 'Selecione ao menos um lancamento ou fatura.',
+      });
+    }
+
+    if (totalUniqueCount > 50) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['transactionIds'],
+        message: 'Maximo de 50 itens por lote.',
+      });
+    }
+
+    if (payload.action === 'reserve' && payload.billsPocketAccountId === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['billsPocketAccountId'],
+        message: 'Informe a Caixinha de Contas para reservar em lote.',
+      });
+    }
+  });
+
+export type BatchTransactionsInput = z.input<typeof batchTransactionsSchema>;
+export type ParsedBatchTransactionsInput = z.output<typeof batchTransactionsSchema>;
+
+export const batchInvoiceResultSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(INVOICE_STATUSES),
+  remainingCents: nonNegativeCentsSchema,
+  reservedCents: nonNegativeCentsSchema,
+  uncoveredCents: nonNegativeCentsSchema,
+  coverageStatus: coverageStatusSchema,
+  version: expectedVersionSchema,
+});
+
+export type BatchInvoiceResultDto = z.infer<typeof batchInvoiceResultSchema>;
 
 export const transactionDtoSchema = z.object({
   id: z.string().uuid(),
@@ -297,3 +334,12 @@ export const listTransactionsResponseSchema = z.object({
 });
 
 export type ListTransactionsResponseDto = z.infer<typeof listTransactionsResponseSchema>;
+
+export const batchTransactionsResponseSchema = z.object({
+  action: z.enum(['settle', 'reserve']),
+  processedCount: z.number().int().min(0),
+  transactions: z.array(transactionDtoSchema),
+  invoices: z.array(batchInvoiceResultSchema),
+});
+
+export type BatchTransactionsResponseDto = z.infer<typeof batchTransactionsResponseSchema>;
