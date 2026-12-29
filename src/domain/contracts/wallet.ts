@@ -276,6 +276,50 @@ export const walletEvolutionPointSchema = z.object({
 
 export type WalletEvolutionPointDto = z.infer<typeof walletEvolutionPointSchema>;
 
+export const walletRealizedYieldAccountSchema = z.object({
+  accountId: z.string().uuid(),
+  accountName: z.string().min(1).max(80),
+  accountRole: accountRoleSchema,
+  isArchived: z.boolean(),
+  monthCents: nonNegativeCentsSchema,
+  yearCents: nonNegativeCentsSchema,
+});
+
+export type WalletRealizedYieldAccountDto = z.infer<typeof walletRealizedYieldAccountSchema>;
+
+export const walletProjectedYieldAccountSchema = z.object({
+  accountId: z.string().uuid(),
+  accountName: z.string().min(1).max(80),
+  accountRole: accountRoleSchema,
+  currentBalanceCents: signedCentsSchema,
+  cdiPercentBps: basisPointsSchema,
+  irRateBps: basisPointsSchema,
+  netAnnualRateBps: basisPointsSchema,
+  projectedNextMonthYieldCents: nonNegativeCentsSchema,
+  projected12MonthsYieldCents: nonNegativeCentsSchema,
+});
+
+export type WalletProjectedYieldAccountDto = z.infer<typeof walletProjectedYieldAccountSchema>;
+
+export const walletYieldOverviewSchema = z.object({
+  referenceMonth: yearMonthSchema,
+  referenceYear: z.number().int().min(2000).max(2100),
+  realized: z.object({
+    monthCents: nonNegativeCentsSchema,
+    yearCents: nonNegativeCentsSchema,
+    byAccount: z.array(walletRealizedYieldAccountSchema),
+  }),
+  projected: z.object({
+    nextMonthCents: nonNegativeCentsSchema,
+    next12MonthsCents: nonNegativeCentsSchema,
+    eligibleAccountsCount: z.number().int().min(0),
+    eligibleBalanceCents: nonNegativeCentsSchema,
+    byAccount: z.array(walletProjectedYieldAccountSchema),
+  }),
+});
+
+export type WalletYieldOverviewDto = z.infer<typeof walletYieldOverviewSchema>;
+
 export const walletOverviewResponseSchema = z.object({
   patrimony: z.object({
     totalCents: signedCentsSchema,
@@ -300,6 +344,7 @@ export const walletOverviewResponseSchema = z.object({
   }),
   accounts: z.array(accountSummarySchema),
   reservations: z.array(walletReservationItemSchema),
+  yields: walletYieldOverviewSchema,
 });
 
 export type WalletOverviewResponseDto = z.infer<typeof walletOverviewResponseSchema>;

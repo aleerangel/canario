@@ -25,7 +25,7 @@ test.describe('Carteira & Patrimônio (/carteira — MOD-003, UX-SCR-003)', () =
     await expect(patrimonyCard).toBeVisible();
     await expect(patrimonyCard).toContainText('R$ 48.500,00');
     await expect(patrimonyCard).toContainText('Operacional');
-    await expect(patrimonyCard).toContainText('Caixinha Contas');
+    await expect(patrimonyCard).toContainText('Caixinha de Contas');
     await expect(patrimonyCard).toContainText('Reserva Emerg.');
     await expect(patrimonyCard).toContainText('Metas');
 

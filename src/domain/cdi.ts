@@ -1,5 +1,6 @@
-import { diffDaysIsoDate } from './date';
+import { diffDaysIsoDate, isValidYearMonth } from './date';
 import { AppError } from './errors';
+import { isYieldSupportedRole, type AccountRole } from './ledger';
 import {
   assertBasisPoints,
   assertNonNegativeCents,
@@ -156,4 +157,202 @@ export function resolveYieldAmountCents(input: ResolveYieldInput): number {
   }
 
   return diff;
+}
+
+export interface WalletRealizedYieldAccountInput {
+  accountId: string;
+  accountName: string;
+  accountRole: AccountRole;
+  isArchived: boolean;
+  monthCents: number;
+  yearCents: number;
+}
+
+export interface WalletProjectedSourceAccountInput {
+  accountId: string;
+  accountName: string;
+  accountRole: AccountRole;
+  isArchived?: boolean;
+  currentBalanceCents: number;
+  cdiProjection: CdiProjectionResult | null;
+}
+
+export interface WalletRealizedYieldAccount {
+  accountId: string;
+  accountName: string;
+  accountRole: AccountRole;
+  isArchived: boolean;
+  monthCents: number;
+  yearCents: number;
+}
+
+export interface WalletProjectedYieldAccount {
+  accountId: string;
+  accountName: string;
+  accountRole: AccountRole;
+  currentBalanceCents: number;
+  cdiPercentBps: number;
+  irRateBps: number;
+  netAnnualRateBps: number;
+  projectedNextMonthYieldCents: number;
+  projected12MonthsYieldCents: number;
+}
+
+export interface WalletYieldOverview {
+  referenceMonth: string;
+  referenceYear: number;
+  realized: {
+    monthCents: number;
+    yearCents: number;
+    byAccount: WalletRealizedYieldAccount[];
+  };
+  projected: {
+    nextMonthCents: number;
+    next12MonthsCents: number;
+    eligibleAccountsCount: number;
+    eligibleBalanceCents: number;
+    byAccount: WalletProjectedYieldAccount[];
+  };
+}
+
+export interface BuildWalletYieldOverviewInput {
+  referenceMonth: string;
+  referenceYear?: number;
+  realizedByAccount: readonly WalletRealizedYieldAccountInput[];
+  accounts: readonly WalletProjectedSourceAccountInput[];
+}
+
+export function buildWalletYieldOverview(
+  input: BuildWalletYieldOverviewInput,
+): WalletYieldOverview {
+  if (!isValidYearMonth(input.referenceMonth)) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Competencia mensal de referencia invalida para consolidacao de rendimentos.',
+      stateMutated: false,
+    });
+  }
+
+  const referenceYear = input.referenceYear ?? Number(input.referenceMonth.slice(0, 4));
+  if (!Number.isInteger(referenceYear) || referenceYear < 2000 || referenceYear > 2100) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      message: 'Ano de referencia invalido para consolidacao de rendimentos.',
+      stateMutated: false,
+    });
+  }
+
+  let realizedMonthCents = 0;
+  let realizedYearCents = 0;
+  const realizedAccounts: WalletRealizedYieldAccount[] = [];
+
+  for (const row of input.realizedByAccount) {
+    const monthCents = assertNonNegativeCents(row.monthCents, 'monthCents');
+    const yearCents = assertNonNegativeCents(row.yearCents, 'yearCents');
+    if (monthCents === 0 && yearCents === 0) {
+      continue;
+    }
+
+    realizedMonthCents += monthCents;
+    realizedYearCents += yearCents;
+    realizedAccounts.push({
+      accountId: row.accountId,
+      accountName: row.accountName,
+      accountRole: row.accountRole,
+      isArchived: Boolean(row.isArchived),
+      monthCents,
+      yearCents,
+    });
+  }
+
+  realizedAccounts.sort((a, b) => {
+    if (b.yearCents !== a.yearCents) {
+      return b.yearCents - a.yearCents;
+    }
+    if (b.monthCents !== a.monthCents) {
+      return b.monthCents - a.monthCents;
+    }
+    return a.accountName.localeCompare(b.accountName, 'pt-BR');
+  });
+
+  let projectedNextMonthCents = 0;
+  let projectedNext12MonthsCents = 0;
+  let eligibleBalanceCents = 0;
+  const projectedAccounts: WalletProjectedYieldAccount[] = [];
+
+  for (const account of input.accounts) {
+    if (
+      account.isArchived ||
+      !isYieldSupportedRole(account.accountRole) ||
+      account.cdiProjection === null
+    ) {
+      continue;
+    }
+
+    const currentBalanceCents = assertValidCents(
+      account.currentBalanceCents,
+      'currentBalanceCents',
+    );
+    if (currentBalanceCents <= 0) {
+      continue;
+    }
+
+    const cdiPercentBps = assertBasisPoints(account.cdiProjection.cdiPercentBps, 'cdiPercentBps');
+    const irRateBps = assertBasisPoints(account.cdiProjection.irRateBps, 'irRateBps');
+    const netAnnualRateBps = assertBasisPoints(
+      account.cdiProjection.netAnnualRateBps,
+      'netAnnualRateBps',
+    );
+    const projectedNextMonthYieldCents = assertNonNegativeCents(
+      account.cdiProjection.projectedNextMonthYieldCents,
+      'projectedNextMonthYieldCents',
+    );
+    const projected12MonthsYieldCents = assertNonNegativeCents(
+      account.cdiProjection.projected12MonthsYieldCents,
+      'projected12MonthsYieldCents',
+    );
+
+    projectedNextMonthCents += projectedNextMonthYieldCents;
+    projectedNext12MonthsCents += projected12MonthsYieldCents;
+    eligibleBalanceCents += Math.max(0, currentBalanceCents);
+
+    projectedAccounts.push({
+      accountId: account.accountId,
+      accountName: account.accountName,
+      accountRole: account.accountRole,
+      currentBalanceCents,
+      cdiPercentBps,
+      irRateBps,
+      netAnnualRateBps,
+      projectedNextMonthYieldCents,
+      projected12MonthsYieldCents,
+    });
+  }
+
+  projectedAccounts.sort((a, b) => {
+    if (b.projected12MonthsYieldCents !== a.projected12MonthsYieldCents) {
+      return b.projected12MonthsYieldCents - a.projected12MonthsYieldCents;
+    }
+    if (b.projectedNextMonthYieldCents !== a.projectedNextMonthYieldCents) {
+      return b.projectedNextMonthYieldCents - a.projectedNextMonthYieldCents;
+    }
+    return a.accountName.localeCompare(b.accountName, 'pt-BR');
+  });
+
+  return {
+    referenceMonth: input.referenceMonth,
+    referenceYear,
+    realized: {
+      monthCents: realizedMonthCents,
+      yearCents: realizedYearCents,
+      byAccount: realizedAccounts,
+    },
+    projected: {
+      nextMonthCents: projectedNextMonthCents,
+      next12MonthsCents: projectedNext12MonthsCents,
+      eligibleAccountsCount: projectedAccounts.length,
+      eligibleBalanceCents,
+      byAccount: projectedAccounts,
+    },
+  };
 }

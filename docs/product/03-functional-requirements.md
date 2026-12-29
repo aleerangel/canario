@@ -104,7 +104,8 @@ last_updated: 2026-12-29
 - **Critérios de Aceitação:**
   1. Usa automaticamente a taxa CDI oficial vigente (com fallback em cache) e desconta IR regressivo conforme prazo restante até `target_date` (fallback `22,5%` sem prazo) (`BR-009`);
   2. Exibe projeção de rendimento líquido, **média real de aportes mensais** e, havendo meta + prazo, o **aporte mensal necessário** com juros compostos;
-  3. Lançar rendimento aceita "valor que rendeu" ou "saldo atual no banco" — bloqueando quando `saldo_informado < saldo_atual_no_app` e orientando a lançar resgate ou ajuste de saldo (em `goal_pocket` e `emergency_reserve`, sem seletor de destino alternativo).
+  3. Lançar rendimento aceita "valor que rendeu" ou "saldo atual no banco" — bloqueando quando `saldo_informado < saldo_atual_no_app` e orientando a lançar resgate ou ajuste de saldo (em `goal_pocket` e `emergency_reserve`, sem seletor de destino alternativo);
+  4. Os rendimentos realizados (`kind = 'yield'`) e as projeções líquidas individuais por caixinha alimentam a visão consolidada de **Rendimentos da Carteira** em `REQ-015`.
 
 ---
 
@@ -174,10 +175,13 @@ last_updated: 2026-12-29
 - **Entradas/Saídas:** Contas e caixinhas ativas + histórico de saldos/aportes/rendimentos →
   - **Patrimônio Total Consolidado** decomposto por papel (`operational`, `bills_pocket`, `goal_pocket`, `emergency_reserve`) e **evolução patrimonial mês a mês** (6 ou 12 meses, `BR-013`);
   - **Cobertura da Reserva de Emergência:** saldo atual e meses do custo médio mensal cobertos (`BR-013`);
-  - **KPIs individuais por Caixinha:** saldo atual, rendimentos registrados e rendimento líquido projetado (próximo mês e 12 meses — exibidos em `bills_pocket` apenas quando aplicável: rendimento acumulado `> 0` e/ou `% CDI` configurado) e, exclusivamente em `goal_pocket` e `emergency_reserve`, média real de aportes mensais e, havendo meta optativa, progresso % + aporte mensal necessário até a data-alvo (`BR-009`).
+  - **KPIs individuais por Caixinha:** saldo atual, rendimentos registrados e rendimento líquido projetado (próximo mês e 12 meses — exibidos em `bills_pocket` apenas quando aplicável: rendimento acumulado `> 0` e/ou `% CDI` configurado) e, exclusivamente em `goal_pocket` e `emergency_reserve`, média real de aportes mensais e, havendo meta optativa, progresso % + aporte mensal necessário até a data-alvo (`BR-009`);
+  - **Rendimentos da Carteira (consolidado):** visão agregada contendo (a) **rendimento realizado** no mês corrente e no ano corrente (`America/Sao_Paulo`) com alternância de período (`Mês | Ano`) e decomposição por caixinha a partir de lançamentos `kind = 'yield'` (`status = 'paid'`), preservando caixinhas arquivadas no histórico realizado (`BR-003`, `BR-013`); e (b) **projeção líquida consolidada** (**próximo mês** e **12 meses**) e decomposta por caixinha ativa elegível (`goal_pocket`, `emergency_reserve` e `bills_pocket` com `% CDI` configurado), utilizando a taxa CDI vigente cacheada e a alíquota regressiva de IR individual de cada caixinha (`BR-009`, `BR-013`).
 - **Critérios de Aceitação:**
   1. A soma das decomposições por papel bate exatamente com o Patrimônio Total Consolidado;
-  2. Os indicadores de projeção utilizam a taxa CDI oficial atualizada em base líquida (`BR-009`).
+  2. Os indicadores de projeção utilizam a taxa CDI oficial atualizada em base líquida (`BR-009`);
+  3. Os totais consolidados de rendimento realizado (mês e ano) e de projeção líquida (mensal e 12 meses) fecham exatamente (ao centavo) com a soma das respectivas caixinhas exibidas na decomposição, sem inflar receitas operacionais nem o *Livre para Gastar* (`BR-003`, `BR-009`, `BR-013`);
+  4. Contas operacionais, arquivadas e caixinhas sem `% CDI` (ou com saldo `<= 0`) não entram na projeção consolidada; caixinhas arquivadas que receberam rendimento no período permanecem contabilizadas exclusivamente no histórico realizado.
 
 ---
 
