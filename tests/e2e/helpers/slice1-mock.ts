@@ -4,9 +4,14 @@ import type {
   TransactionDto,
   TransactionsSummaryDto,
 } from '../../../src/domain/contracts/transactions';
-import type { AccountSummaryDto } from '../../../src/domain/contracts/wallet';
+import type {
+  AccountSummaryDto,
+  YieldDestinationInput,
+} from '../../../src/domain/contracts/wallet';
+import { calculateCdiProjection } from '../../../src/domain/cdi';
 import { addDaysToIsoDate, getTodayInSaoPaulo } from '../../../src/domain/date';
-import { calculateMonthlySummary } from '../../../src/domain/ledger';
+import { calculateMonthlySummary, isYieldSupportedRole } from '../../../src/domain/ledger';
+import type { CardsListResponse } from '../../../src/web/lib/api-client';
 import {
   mockAuthenticatedSession,
   type MockUserProfile,
@@ -41,6 +46,9 @@ export interface Slice1MockOptions {
   pageSize?: number;
   transactionCreateDelayMs?: number;
   extraTransactions?: (currentMonth: string) => TransactionDto[];
+  replaceTransactions?: (currentMonth: string) => TransactionDto[];
+  billsPocketOverrides?: Partial<AccountSummaryDto>;
+  cards?: CardsListResponse['cards'];
   summaryOverride?: TransactionsSummaryDto;
 }
 
@@ -411,12 +419,47 @@ export async function mockSlice1Api(
   });
 
   const currentMonth = getCurrentYearMonthSaoPaulo();
-  let accounts = createInitialAccounts();
+  const annualCdiBps = 1415;
+  const referenceDate = '2026-12-27';
+
+  function computeProjection(acc: AccountSummaryDto): AccountSummaryDto['cdiProjection'] {
+    if (!isYieldSupportedRole(acc.role) || acc.cdiPercentBps === null) {
+      return null;
+    }
+    return calculateCdiProjection({
+      currentBalanceCents: acc.currentBalanceCents,
+      annualCdiBps,
+      cdiPercentBps: acc.cdiPercentBps,
+      targetAmountCents: acc.targetAmountCents,
+      targetDate: acc.targetDate,
+      todayIsoDate: referenceDate,
+    });
+  }
+
+  let accounts = createInitialAccounts().map((acc) => {
+    if (acc.id === SLICE1_IDS.billsPocket && options.billsPocketOverrides) {
+      const merged: AccountSummaryDto = { ...acc, ...options.billsPocketOverrides };
+      return {
+        ...merged,
+        cdiProjection:
+          options.billsPocketOverrides.cdiProjection !== undefined
+            ? options.billsPocketOverrides.cdiProjection
+            : computeProjection(merged),
+      };
+    }
+    return acc;
+  });
+  let cards: CardsListResponse['cards'] = (options.cards ?? []).map((card) => ({
+    ...card,
+    currentInvoice: { ...card.currentInvoice },
+  }));
   const categories = createInitialCategories();
-  let transactions = [
-    ...createInitialTransactions(currentMonth),
-    ...(options.extraTransactions ? options.extraTransactions(currentMonth) : []),
-  ];
+  let transactions = options.replaceTransactions
+    ? options.replaceTransactions(currentMonth)
+    : [
+        ...createInitialTransactions(currentMonth),
+        ...(options.extraTransactions ? options.extraTransactions(currentMonth) : []),
+      ];
   const mutations: RecordedMutationRequest[] = [];
   const walletRequests: string[] = [];
   const transactionsRequests: string[] = [];
@@ -578,12 +621,98 @@ export async function mockSlice1Api(
     });
   });
 
+  await page.route('**/api/v1/cards**', async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.pathname === '/api/v1/cards') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ cards }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.route('**/api/v1/accounts/*', async (route) => {
+    const url = new URL(route.request().url());
+    const segments = url.pathname.split('/');
+    if (route.request().method() !== 'PATCH' || segments.length !== 5) {
+      await route.fallback();
+      return;
+    }
+    const id = segments[4] ?? '';
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    mutations.push({
+      method: 'PATCH',
+      pathname: url.pathname,
+      body,
+      idempotencyKey: route.request().headers()['idempotency-key'] ?? null,
+    });
+
+    const existing = accounts.find((a) => a.id === id);
+    if (!existing) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: { code: 'NOT_FOUND', message: 'Conta não encontrada.', stateMutated: false },
+        }),
+      });
+      return;
+    }
+
+    const updatedBase: AccountSummaryDto = {
+      ...existing,
+      name: typeof body.name === 'string' ? body.name : existing.name,
+      cdiPercentBps:
+        'cdiPercentBps' in body
+          ? typeof body.cdiPercentBps === 'number'
+            ? body.cdiPercentBps
+            : null
+          : existing.cdiPercentBps,
+      targetAmountCents:
+        existing.role === 'goal_pocket' && 'targetAmountCents' in body
+          ? typeof body.targetAmountCents === 'number'
+            ? body.targetAmountCents
+            : null
+          : existing.targetAmountCents,
+      targetDate:
+        existing.role === 'goal_pocket' && 'targetDate' in body
+          ? typeof body.targetDate === 'string'
+            ? body.targetDate
+            : null
+          : existing.targetDate,
+      targetMonths:
+        existing.role === 'emergency_reserve' && 'targetMonths' in body
+          ? typeof body.targetMonths === 'number'
+            ? body.targetMonths
+            : null
+          : existing.targetMonths,
+      version: existing.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    const updated: AccountSummaryDto = {
+      ...updatedBase,
+      cdiProjection: computeProjection(updatedBase),
+    };
+    accounts = accounts.map((a) => (a.id === id ? updated : a));
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ account: updated }),
+    });
+  });
+
   await page.route('**/api/v1/accounts/*/yield', async (route) => {
     const url = new URL(route.request().url());
     const id = url.pathname.split('/')[4] ?? '';
     const body = route.request().postDataJSON() as {
       mode: 'yield_amount' | 'bank_balance';
       valueCents: number;
+      date?: string;
+      destination?: YieldDestinationInput;
     };
     const idempotencyKey = route.request().headers()['idempotency-key'] ?? null;
     mutations.push({
@@ -626,24 +755,268 @@ export async function mockSlice1Api(
       return;
     }
 
-    accounts = accounts.map((a) =>
-      a.id === id
-        ? {
+    if (delta === 0) {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message:
+              'O saldo informado é igual ao saldo atual da caixinha. Nenhum rendimento a registrar.',
+            stateMutated: false,
+          },
+        }),
+      });
+      return;
+    }
+
+    const destination = body.destination ?? { type: 'keep_in_pocket' as const };
+    const previousBalanceCents = account.currentBalanceCents;
+    const today = body.date ?? getTodayInSaoPaulo();
+    const nowIso = new Date().toISOString();
+    const yieldTx: TransactionDto = {
+      id: crypto.randomUUID(),
+      kind: 'yield',
+      direction: 'in',
+      scope: 'personal',
+      status: 'paid',
+      amountCents: delta,
+      description: `Rendimento — ${account.name}`,
+      notes: null,
+      dueDate: today,
+      paidDate: today,
+      paidAt: nowIso,
+      effectiveDate: today,
+      accountId: account.id,
+      categoryId: null,
+      transferGroupId: null,
+      installmentGroupId: null,
+      installmentNumber: null,
+      installmentTotal: null,
+      reservedAmountCents: 0,
+      coverageStatus: 'unreserved',
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (destination.type === 'transfer') {
+      const destAcc = accounts.find(
+        (a) => a.id === destination.destinationAccountId && a.archivedAt === null,
+      );
+      if (!destAcc || destAcc.id === account.id) {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Conta de destino inválida.',
+              stateMutated: false,
+            },
+          }),
+        });
+        return;
+      }
+
+      const transferGroupId = crypto.randomUUID();
+      accounts = accounts.map((a) => {
+        if (a.id === account.id) {
+          const updated: AccountSummaryDto = {
+            ...a,
+            totalYieldCents: a.totalYieldCents + delta,
+            version: a.version + 1,
+          };
+          return { ...updated, cdiProjection: computeProjection(updated) };
+        }
+        if (a.id === destAcc.id) {
+          const updated: AccountSummaryDto = {
             ...a,
             currentBalanceCents: a.currentBalanceCents + delta,
             freeBalanceCents: a.freeBalanceCents + delta,
-            totalYieldCents: a.totalYieldCents + delta,
             version: a.version + 1,
-          }
-        : a,
-    );
+          };
+          return { ...updated, cdiProjection: computeProjection(updated) };
+        }
+        return a;
+      });
 
+      const updatedPocket = accounts.find((a) => a.id === account.id)!;
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accountId: account.id,
+          previousBalanceCents,
+          yieldCents: delta,
+          newBalanceCents: previousBalanceCents,
+          transaction: yieldTx,
+          destinationType: 'transfer',
+          pocketFreeBalanceCents: updatedPocket.freeBalanceCents,
+          transfer: {
+            transferGroupId,
+            destinationAccountId: destAcc.id,
+            outTransaction: { ...yieldTx, id: crypto.randomUUID(), kind: 'transfer', direction: 'out', transferGroupId },
+            inTransaction: { ...yieldTx, id: crypto.randomUUID(), kind: 'transfer', direction: 'in', accountId: destAcc.id, transferGroupId },
+          },
+          reservation: null,
+        }),
+      });
+      return;
+    }
+
+    if (destination.type === 'apply_reservation') {
+      let appliedCents = 0;
+      let remainderCents = delta;
+      let targetCoverageStatus: 'unreserved' | 'partially_reserved' | 'reserved' = 'reserved';
+      let targetReservedTotalCents = 0;
+
+      if (destination.transactionId) {
+        const targetTx = transactions.find((t) => t.id === destination.transactionId);
+        const uncovered = targetTx ? Math.max(0, targetTx.amountCents - targetTx.reservedAmountCents) : 0;
+        if (!targetTx || uncovered <= 0) {
+          await route.fulfill({
+            status: 422,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'A despesa selecionada já está 100% reservada ou quitada.',
+                stateMutated: false,
+              },
+            }),
+          });
+          return;
+        }
+        appliedCents = Math.min(delta, uncovered);
+        remainderCents = delta - appliedCents;
+        targetReservedTotalCents = targetTx.reservedAmountCents + appliedCents;
+        targetCoverageStatus =
+          targetReservedTotalCents >= targetTx.amountCents ? 'reserved' : 'partially_reserved';
+
+        transactions = transactions.map((t) =>
+          t.id === targetTx.id
+            ? {
+                ...t,
+                reservedAmountCents: targetReservedTotalCents,
+                coverageStatus: targetCoverageStatus,
+                version: t.version + 1,
+              }
+            : t,
+        );
+      } else if (destination.invoiceId) {
+        const targetCard = cards.find((c) => c.currentInvoice.id === destination.invoiceId);
+        const uncovered = targetCard ? targetCard.currentInvoice.uncoveredCents : 0;
+        if (!targetCard || uncovered <= 0) {
+          await route.fulfill({
+            status: 422,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'A fatura selecionada já está 100% reservada ou quitada.',
+                stateMutated: false,
+              },
+            }),
+          });
+          return;
+        }
+        appliedCents = Math.min(delta, uncovered);
+        remainderCents = delta - appliedCents;
+        targetReservedTotalCents = targetCard.currentInvoice.reservedCents + appliedCents;
+        const nextUncovered = Math.max(0, targetCard.currentInvoice.remainingCents - targetReservedTotalCents);
+        targetCoverageStatus = nextUncovered === 0 ? 'reserved' : 'partially_reserved';
+
+        cards = cards.map((c) =>
+          c.id === targetCard.id
+            ? {
+                ...c,
+                currentInvoice: {
+                  ...c.currentInvoice,
+                  reservedCents: targetReservedTotalCents,
+                  uncoveredCents: nextUncovered,
+                  coverageStatus: targetCoverageStatus,
+                },
+              }
+            : c,
+        );
+      }
+
+      accounts = accounts.map((a) => {
+        if (a.id !== account.id) return a;
+        const updated: AccountSummaryDto = {
+          ...a,
+          currentBalanceCents: a.currentBalanceCents + delta,
+          reservedTotalCents: a.reservedTotalCents + appliedCents,
+          freeBalanceCents: a.freeBalanceCents + remainderCents,
+          totalYieldCents: a.totalYieldCents + delta,
+          version: a.version + 1,
+        };
+        return { ...updated, cdiProjection: computeProjection(updated) };
+      });
+
+      const updatedPocket = accounts.find((a) => a.id === account.id)!;
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accountId: account.id,
+          previousBalanceCents,
+          yieldCents: delta,
+          newBalanceCents: updatedPocket.currentBalanceCents,
+          transaction: yieldTx,
+          destinationType: 'apply_reservation',
+          pocketFreeBalanceCents: updatedPocket.freeBalanceCents,
+          transfer: null,
+          reservation: {
+            reservation: {
+              id: crypto.randomUUID(),
+              billsPocketAccountId: account.id,
+              transactionId: destination.transactionId ?? null,
+              invoiceId: destination.invoiceId ?? null,
+              reservedAmountCents: targetReservedTotalCents,
+              version: 1,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
+            appliedCents,
+            unallocatedRemainderCents: remainderCents,
+            targetCoverageStatus,
+            targetReservedTotalCents,
+          },
+        }),
+      });
+      return;
+    }
+
+    accounts = accounts.map((a) => {
+      if (a.id !== id) return a;
+      const updated: AccountSummaryDto = {
+        ...a,
+        currentBalanceCents: a.currentBalanceCents + delta,
+        freeBalanceCents: a.freeBalanceCents + delta,
+        totalYieldCents: a.totalYieldCents + delta,
+        version: a.version + 1,
+      };
+      return { ...updated, cdiProjection: computeProjection(updated) };
+    });
+
+    const updatedAccount = accounts.find((a) => a.id === id)!;
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
       body: JSON.stringify({
-        yieldDeltaCents: delta,
-        account: accounts.find((a) => a.id === id),
+        accountId: account.id,
+        previousBalanceCents,
+        yieldCents: delta,
+        newBalanceCents: updatedAccount.currentBalanceCents,
+        transaction: yieldTx,
+        destinationType: 'keep_in_pocket',
+        pocketFreeBalanceCents:
+          account.role === 'bills_pocket' ? updatedAccount.freeBalanceCents : null,
+        transfer: null,
+        reservation: null,
       }),
     });
   });
@@ -667,7 +1040,7 @@ export async function mockSlice1Api(
       idempotencyKey: route.request().headers()['idempotency-key'] ?? null,
     });
 
-    const created: AccountSummaryDto = {
+    const createdBase: AccountSummaryDto = {
       id: crypto.randomUUID(),
       name: String(body.name ?? 'Nova Conta'),
       role: (body.role as AccountSummaryDto['role']) ?? 'operational',
@@ -687,6 +1060,10 @@ export async function mockSlice1Api(
       version: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+    };
+    const created: AccountSummaryDto = {
+      ...createdBase,
+      cdiProjection: computeProjection(createdBase),
     };
     accounts = [...accounts, created];
 
