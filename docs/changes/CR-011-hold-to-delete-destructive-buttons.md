@@ -1,7 +1,7 @@
 ---
 doc_id: CR-011
 title: Confirmação por clique/toque longo (hold-to-delete) com barra de progresso interna em botões destrutivos de exclusão
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -170,8 +170,8 @@ Foram avaliadas duas opções de fluxo para os 10 casos da Seção 2.2-A:
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Especificações normativas atualizadas e aprovadas antes do código:** `DS-001` (`DS-PRIN-001`, `DS-TOK-004`), `DS-002` (`DS-COMP-001`, `DS-COMP-007`, `DS-A11Y-001`) e `UX-002` (`UX-SCR-002`, `UX-SCR-004`, `UX-SCR-005`) atualizados, `python3 scripts/validate-docs.py --strict-approved` verde e revisão `doc-guardian` concluída.
-- [ ] **Componente base `HoldToDeleteButton` entregue (`AGT-UI-001`):**
+- [x] **Especificações normativas atualizadas e aprovadas antes do código:** `DS-001` (`DS-PRIN-001`, `DS-TOK-004`), `DS-002` (`DS-COMP-001`, `DS-COMP-007`, `DS-A11Y-001`) e `UX-002` (`UX-SCR-002`, `UX-SCR-004`, `UX-SCR-005`) atualizados, `python3 scripts/validate-docs.py --strict-approved` verde e revisão `doc-guardian` concluída.
+- [x] **Componente base `HoldToDeleteButton` entregue (`AGT-UI-001`):**
   - Token `--color-semantic-danger-fill: #BE123C` definido exclusivamente em `src/web/styles/tokens.css`;
   - Clique/toque simples (`< holdDurationMs`) **nunca** dispara `onConfirm`;
   - Barra de progresso interna preenche suavemente da esquerda para a direita durante `1000 ms` e zera imediatamente ao soltar antes de `100%`, ao sair do botão (`pointerleave`), em `pointercancel`, `Escape` ou `blur`;
@@ -179,8 +179,8 @@ Foram avaliadas duas opções de fluxo para os 10 casos da Seção 2.2-A:
   - Proteções iOS Safari PWA aplicadas (`-webkit-touch-callout: none`, `select-none`, `touch-none`, `onContextMenu` bloqueado, altura mínima `44px` em mobile);
   - Operável 100% por teclado (`Enter` / `Space` mantidos pressionados, ignorando `event.repeat`) e respeitando `prefers-reduced-motion: reduce` sem encurtar o tempo de *hold* para `0.01ms`;
   - Contraste `≥ 4.5:1` verificado tanto em `idle` quanto durante `holding` (texto `text.primary` sobre `semantic.danger-soft` e `semantic.danger-fill`), com zero violações `axe-core`.
-- [ ] **Cobertura completa nos 10 fluxos de exclusão (`AGT-FE-001`):** Todos os 11 botões finais da Seção 2.2-A (lançamento simples, parcelado `só esta` e `todas`, conta, cartão, recorrência, categoria, teto/meta, venda, estorno de amortização, cliente e item de catálogo) migrados para `HoldToDeleteButton`; ações fora de escopo da Seção 2.2-B preservadas como clique simples.
-- [ ] **Testes automatizados e QA independente (`AGT-QA-001`):**
+- [x] **Cobertura completa nos 10 fluxos de exclusão (`AGT-FE-001`):** Todos os 11 botões finais da Seção 2.2-A (lançamento simples, parcelado `só esta` e `todas`, conta, cartão, recorrência, categoria, teto/meta, venda, estorno de amortização, cliente e item de catálogo) migrados para `HoldToDeleteButton`; ações fora de escopo da Seção 2.2-B preservadas como clique simples.
+- [x] **Testes automatizados e QA independente (`AGT-QA-001`):**
   - Testes unitários/componente cobrindo: soltar antes de `100%` (sem disparo), completar `100%` (1 disparo), trava `BR-012` em promessa pendente, teclado (`Space`/`Enter` + `Escape`/`blur`), `pointercancel` e `axe-core`;
   - Testes E2E existentes (`planning.spec.ts`, `commercial.spec.ts`) atualizados + cenário E2E explícito em `390×844` (mobile) e `1920×1080` (desktop) validando que soltar antes cancela sem chamada `DELETE` e segurar até o fim executa `DELETE` com `Idempotency-Key` e zero violações `axe-core`;
   - Todos os 4 portões do CI (`GOV-CI-001`) verdes.
@@ -189,4 +189,21 @@ Foram avaliadas duas opções de fluxo para os 10 casos da Seção 2.2-A:
 
 ## 6. Verificação e Fechamento
 
-*(A ser preenchido após aprovação humana, atualização das specs, implementação pela Onda 3 e parecer independente do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch:** `feat/cr-011-hold-to-delete-destructive-buttons`
+- **Data de fechamento:** `2026-12-29`
+- **Parecer `doc-guardian` (`AGT-GOV-001`):** **Aprovado** (paridade com `IDX-001`, DRY documental, grafo de impacto e `validate-docs.py --strict-approved` verde).
+- **Parecer `AGT-QA-001`:** **Aprovado** (zero defeitos).
+- **Commits da entrega:**
+  1. `488241c` (`AGT-DES-001`): `docs(design): atualiza DS-001, DS-002 e UX-002 com padrão hold-to-delete (CR-011)`
+  2. `8be2282` (`AGT-UI-001`): `feat(ui): adiciona token semantic.danger-fill e componente HoldToDeleteButton (CR-011)`
+  3. `26ff309` (`AGT-FE-001`): `feat(frontend): adota HoldToDeleteButton nos 11 botões finais de exclusão (CR-011)`
+  4. `7fe66c6` (`AGT-QA-001`): `test(e2e): atualiza exclusões para hold-to-delete e adiciona suíte CR-011 WCAG 2.1 AA`
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved` — PASS (`29 documentos canônicos e 56 arquivos Markdown validados`)
+  - `npm run typecheck` — PASS (`0 erros`)
+  - `npm run lint` — PASS (`0 erros`, `0 warnings`)
+  - `npm run test:unit` — PASS (`19 arquivos / 89 testes`)
+  - `npm run test:components` — PASS (`24 arquivos / 124 testes`, incluindo `hold-to-delete-button.test.tsx`, `tokens-contract.test.ts`, `commercial-page.test.tsx`, `extract-and-transaction-sheet.test.tsx` e `axe-core`)
+  - `npm run test:integration` (PostgreSQL 16 via Podman) — PASS (`11 arquivos / 49 testes`)
+  - `npm run build` — PASS (Worker + Client PWA)
+  - `npm run test:e2e` (`iphone-390` `390×844` + `desktop-1920` `1920×1080`) — PASS (`149 passed, 1 skipped, 0 failed`, incluindo `cr011-hold-to-delete-destructive-buttons.spec.ts` com cancelamento `< 100%`, execução única `BR-012` + `Idempotency-Key`, teclado `Space`/`Enter`/`Escape`, `prefers-reduced-motion: reduce` e `axe-core` WCAG 2.1 AA)
