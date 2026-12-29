@@ -8,7 +8,7 @@ depends_on:
   - GOV-001
   - GOV-003
   - PRD-001
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 ---
 
 # Domínio, Linguagem Ubíqua e Regras Contábeis Canônicas (`PRD-002`)
@@ -22,7 +22,7 @@ last_updated: 2026-12-26
 | Termo Oficial | Definição Canônica no Canário 1.0 |
 | :--- | :--- |
 | **Conta Operacional** | Conta de uso corrente (`checking` ou `wallet`) cujo saldo compõe o dinheiro disponível para o cálculo do **Livre para Gastar**. |
-| **Caixinha de Contas** | Conta dedicada a separar dinheiro para pagamento de despesas futuras e faturas (`bills_pocket`). Seu saldo não entra no Livre para Gastar, mas reduz a parcela descoberta das despesas vinculadas a ela. |
+| **Caixinha de Contas** | Conta dedicada a separar dinheiro para pagamento de despesas futuras e faturas (`bills_pocket`), com suporte opcional a rendimento em `% do CDI` (sem metas). Seu saldo não entra no Livre para Gastar, mas reduz a parcela descoberta das despesas vinculadas a ela. |
 | **Caixinha de Meta** | Conta dedicada a objetivos financeiros específicos (ex.: Casamento) (`goal_pocket`), com rendimento em % do CDI e meta optativa (valor-alvo e prazo). Seu saldo é patrimônio protegido e nunca entra no Livre para Gastar. |
 | **Caixinha de Reserva de Emergência** | Conta dedicada exclusivamente ao colchão de segurança financeira (`emergency_reserve`), com rendimento em % do CDI e meta optativa (valor-alvo ou referência de meses de custo de vida). Seu saldo é patrimônio protegido e nunca entra no Livre para Gastar. |
 | **Lançamento (Transação)** | Registro financeiro atômico tipado explicitamente por natureza (`income`, `expense`, `refund`, `transfer`, `balance_adjustment`, `yield`) e escopo (`personal` ou `business`), nunca dependendo de tags textuais em observações (`notes`). |
@@ -39,6 +39,7 @@ last_updated: 2026-12-26
 
 1. **`Account` (Conta / Caixinha):**
    - `role`: `operational` | `bills_pocket` | `goal_pocket` | `emergency_reserve`.
+   - Para `bills_pocket`: suporte **opcional** a `cdi_percent` (padrão nulo quando não informado) e histórico de rendimentos, **sem** campos de meta (`target_amount`, `target_date`).
    - Para `goal_pocket` e `emergency_reserve`: suporte a `cdi_percent` (ex.: `100`, `115`, `120`), meta optativa (`target_amount`, `target_date`) e histórico de aportes/rendimentos.
 2. **`Transaction` (Lançamento):**
    - `kind`: `income` | `expense` | `refund` | `transfer` | `balance_adjustment` | `yield`.
@@ -87,7 +88,7 @@ last_updated: 2026-12-26
 ### `BR-003` — Movimentações Internas e Neutralidade Contábil
 - **Qualquer transferência** entre contas operacionais e/ou caixinhas gera duas pernas atômicas ligadas pelo mesmo `transfer_group_id` (`kind = 'transfer'`). Excluir ou editar uma perna altera/estorna a outra atomicamente.
 - Transações com `kind = 'transfer'` ou `kind = 'balance_adjustment'` **nunca** entram em receitas, despesas, tetos, faturamento comercial nem na Retrospectiva Mensal.
-- Transações com `kind = 'yield'` (rendimento de caixinha) atualizam o saldo da caixinha e compõem a evolução patrimonial/rendimentos, sem inflar a receita operacional mensal nem o Livre para Gastar.
+- Transações com `kind = 'yield'` (rendimento de caixinha, incluindo `bills_pocket`) atualizam o saldo da caixinha e compõem a evolução patrimonial/rendimentos, sem inflar a receita operacional mensal nem o Livre para Gastar. Em `bills_pocket`, um lançamento `kind = 'yield'` pode ser acompanhado na mesma operação atômica de uma transferência (`kind = 'transfer'`, duas pernas com `transfer_group_id`) para outra conta ou caixinha, preservando a neutralidade nas receitas operacionais (se o destino for conta `operational`, aumenta o saldo operacional e o Livre para Gastar via transferência interna, sem inflar receitas).
 
 ### `BR-004` — Semântica Contábil e Integridade das Caixinhas de Contas e Reservas
 - Transferir dinheiro para uma *Caixinha de Contas* (`bills_pocket`) é movimentação interna (`BR-003`).
@@ -95,6 +96,7 @@ last_updated: 2026-12-26
 - **Restrição de integridade e desreserva explícita:** para cada `bills_pocket`, `Σ(reservas ativas) <= saldo_atual_da_caixinha`. Saques ou transferências saindo da caixinha que violariam essa invariante devem ser **bloqueados com mensagem clara**, permitindo ao usuário **reduzir ou desfazer (desreservar)** uma pendência reservada para liberar o valor na caixinha.
 - **Reequilíbrio automático em alteração de valor:** se uma despesa/fatura reservada aumentar de valor, seu estado retorna automaticamente para `partially_reserved`; se diminuir abaixo do valor reservado, o excedente é automaticamente reduzido da reserva e devolvido ao *"disponível para reservar"* **na mesma caixinha**.
 - **Regra de quitação (1 conta por pagamento):** cada pagamento utiliza **uma única conta**. Ao quitar usando a `bills_pocket`, o saldo da caixinha é debitado, a reserva é consumida atomicamente e a despesa entra normalmente no Consolidado do mês. Se a despesa/fatura for quitada usando **outra conta**, a reserva correspondente na `bills_pocket` é **liberada automaticamente**.
+- **Rendimento e escolha atômica de destino em `bills_pocket`:** ao lançar rendimento (`kind = 'yield'`, `BR-009`) em uma `bills_pocket`, o usuário escolhe atomicamente um de três destinos na mesma transação: (1) **manter livre na própria caixinha** (aumentando o disponível para reservar/sacar); (2) **transferir para outra conta ou caixinha ativa** (gerando `yield` + par atômico `transfer` de `BR-003`, permitido inclusive quando a caixinha estava 100% reservada, pois o saldo líquido final preserva integralmente `Σ(reservas) <= saldo_atual`); ou (3) **aplicar em `ExpenseReservation`** de uma despesa pendente ou fatura ainda não 100% reservada (criando ou incrementando a reserva em até `min(rendimento, valor_descoberto)` e mantendo eventual excedente `rendimento − valor_aplicado` livre na própria `bills_pocket`).
 
 ### `BR-005` — Fórmula Canônica do "Livre para Gastar" (Análise Sequencial de Fluxo Futuro)
 O **Livre para Gastar** calcula o maior valor que pode ser gasto hoje sem comprometer nenhuma despesa futura:
@@ -137,14 +139,15 @@ O **Livre para Gastar** calcula o maior valor que pode ser gasto hoje sem compro
 - **Quitação integral ou parcial:** o sistema suporta **quitar itens específicos** da fatura e também **pagamento parcial genérico** na fatura (`InvoicePayment`). O pagamento parcial genérico registra o valor pago na conta na data efetiva (`paid_at`) e abate o saldo restante da fatura atomicamente, sem duplicar valores ao quitar o restante. Quitação integral quita apenas o saldo/itens ainda pendentes, preservando `paid_at` e `account_id` do que já foi pago.
 - Conta padrão sugerida ao quitar fatura sem informar conta é sempre uma conta `operational` (nunca `emergency_reserve` ou `goal_pocket`).
 
-### `BR-009` — Caixinhas de Meta, Reserva de Emergência, CDI Automático e Rendimento Líquido
-- Aplica-se às **Caixinhas de Meta** (`goal_pocket`) e à **Caixinha de Reserva de Emergência** (`emergency_reserve`).
+### `BR-009` — Caixinhas, CDI Automático, Metas e Rendimento Líquido
+- **CDI automático e lançamento de rendimento:** aplicam-se às **Caixinhas de Meta** (`goal_pocket`), à **Caixinha de Reserva de Emergência** (`emergency_reserve`) e, de forma **opcional** (`cdi_percent` nulo por padrão, configurável pelo usuário), às **Caixinhas de Contas** (`bills_pocket`).
 - O sistema mantém atualizada automaticamente a **taxa CDI anual oficial vigente** (com cache persistente como fallback em caso de indisponibilidade externa).
-- **Projeção de rendimento líquido:** aplica o percentual do CDI configurado sobre a taxa vigente já descontando a **alíquota regressiva estimada de IR conforme o prazo restante até `target_date`** (≤180 dias: `22,5%`; 181–360 dias: `20%`; 361–720 dias: `17,5%`; >720 dias: `15%`; fallback conservador de `22,5%` quando não houver `target_date`).
-- **Meta optativa:** quando `target_amount` (e opcionalmente `target_date`) estiverem preenchidos — ou referência de meses de custo de vida na Reserva de Emergência —, o sistema calcula o progresso, a **média real de aportes mensais** e, havendo prazo definido, o **aporte mensal necessário** considerando juros compostos à taxa líquida projetada.
-- **Atualização do saldo efetivo:** ocorre **exclusivamente por lançamento manual** (aportes, resgates ou ação **"Lançar Rendimento"**). Ao lançar rendimento, o usuário pode informar:
+- **Projeção de rendimento líquido:** quando `cdi_percent` estiver configurado, aplica o percentual do CDI sobre a taxa vigente já descontando a **alíquota regressiva estimada de IR conforme o prazo restante até `target_date`** (≤180 dias: `22,5%`; 181–360 dias: `20%`; 361–720 dias: `17,5%`; >720 dias: `15%`; fallback conservador de `22,5%` quando não houver `target_date`, inclusive em `bills_pocket`).
+- **Meta optativa (exclusiva de `goal_pocket` e `emergency_reserve`):** quando `target_amount` (e opcionalmente `target_date`) estiverem preenchidos — ou referência de meses de custo de vida na Reserva de Emergência —, o sistema calcula o progresso, a **média real de aportes mensais** e, havendo prazo definido, o **aporte mensal necessário** considerando juros compostos à taxa líquida projetada.
+- **Atualização do saldo efetivo:** ocorre **exclusivamente por lançamento manual** (aportes, resgates ou ação **"Lançar Rendimento"**, disponível inclusive em `bills_pocket` mesmo sem `% CDI` configurado). Ao lançar rendimento, o usuário pode informar:
   1. O **valor exato que rendeu** no período (`> 0`); **ou**
   2. O **saldo atual exibido no banco**, calculando `rendimento = saldo_informado − saldo_atual_no_app`. Se `saldo_informado < saldo_atual_no_app`, o sistema **bloqueia** o lançamento de rendimento e orienta o usuário a registrar um **resgate** ou **ajuste de saldo**.
+  - Em `bills_pocket`, o lançamento de rendimento suporta adicionalmente a escolha atômica de destino definida em `BR-004` (`keep_in_pocket`, `transfer` ou `apply_reservation`).
 
 ### `BR-010` — Tetos de Despesa, Metas de Dinheiro Guardado e Distribuição de Entradas Recorrentes
 - **Tetos de Despesa:** definíveis por categoria ou escopo em valor fixo (R\$) ou `%` da **Receita Mensal Prevista**; repetem-se automaticamente todo mês até edição.

@@ -13,7 +13,7 @@ depends_on:
   - PRD-004
   - DS-001
   - AUD-002
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 ---
 
 # Arquitetura da Informação, Navegação Única e Jornadas (`UX-001`)
@@ -89,7 +89,7 @@ Todas as jornadas respeitam os **6 princípios de UX/UI (`DS-PRIN-001`)** e elim
 ### `UX-FLOW-004` — Gestão de Caixinhas, Reservas, "Bater Saldo" e CDI (`PRD-001` Narrativa 3)
 1. Em `/carteira`, as contas são organizadas por papel (`Contas Operacionais`, `Caixinha de Contas`, `Caixinhas de Meta` e `Reserva de Emergência`) + cabeçalho de **Patrimônio Total** e evolução mensal (`REQ-015`).
 2. **Bater Saldo:** toque em `Bater saldo` em uma conta operacional → informa o saldo real do banco → vê a diferença exata e eventuais pendências abertas daquela conta → confirma o ajuste atômico (`REQ-005`).
-3. **Lançar Rendimento (`REQ-007`):** em qualquer caixinha de meta/reserva, o diálogo aceita alternar entre **`Valor que rendeu`** ou **`Saldo atual no banco`** (bloqueando preventivamente se o saldo informado for menor que o saldo no app, `BR-009`).
+3. **Lançar Rendimento (`REQ-006`, `REQ-007`):** em qualquer caixinha (`bills_pocket`, `goal_pocket` ou `emergency_reserve`), o diálogo aceita alternar entre **`Valor que rendeu`** ou **`Saldo atual no banco`** (bloqueando preventivamente se o saldo informado for menor que o saldo no app, `BR-009`). Exclusivamente em `bills_pocket`, oferece escolha atômica do destino do rendimento (`Manter na caixinha`, `Enviar para outra conta` ou `Aplicar em reserva`, `BR-004`).
 4. **Reserva de Contas (`REQ-006`):** saque acima do saldo livre na *Caixinha de Contas* é bloqueado inline com atalho direto para **reduzir/desreservar** pendências vinculadas.
 
 ### `UX-FLOW-005` — Registro/Edição de Venda, Fiado e Raio-X Comercial (`PRD-001` Narrativa 4)

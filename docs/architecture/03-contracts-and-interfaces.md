@@ -17,7 +17,7 @@ depends_on:
   - UX-001
   - UX-002
   - DS-002
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 ---
 
 # Contratos Públicos, Erros Estruturados e Fronteira com o Design System (`CTR-001`)
@@ -88,7 +88,13 @@ Este documento especifica os contratos públicos tipados de consulta e comando d
 - **`GET /api/v1/wallet?evolutionMonths=6|12`** — Patrimônio consolidado decomposto por papel, série histórica, contas operacionais, caixinhas (com saldo livre/reservado, CDI vigente, projeção líquida e média de aportes) e cobertura da Reserva de Emergência (`REQ-015`).
 - **`POST /api/v1/transfers`** — transferência atômica pareada (`transfer_group_id`).
 - **`POST /api/v1/accounts/:id/reconcile`** — fluxo *"Bater Saldo"* retornando diferença, pendências abertas e confirmando `balance_adjustment` atômico (`REQ-005`).
-- **`POST /api/v1/accounts/:id/yield`** — `{ mode: 'yield_amount' | 'bank_balance', valueCents, date }` com bloqueio `YIELD_BALANCE_BELOW_CURRENT` (`BR-009`).
+- **`POST /api/v1/accounts/:id/yield`** — disponível para `bills_pocket`, `goal_pocket` e `emergency_reserve` (operação *online-only*, fora de `OutboxMutation`). Payload: `{ mode: 'yield_amount' | 'bank_balance', valueCents, date?, notes?, destination? }` com bloqueio `422 YIELD_BALANCE_BELOW_CURRENT` (`stateMutated: false`) quando `bank_balance < saldo_atual` (`BR-009`).
+  - **`destination` (opcional, padrão `{ type: 'keep_in_pocket' }`):**
+    - `{ type: 'keep_in_pocket' }` — aceito em `bills_pocket`, `goal_pocket` e `emergency_reserve`;
+    - `{ type: 'transfer', destinationAccountId }` — **exclusivo de `bills_pocket`**; rejeita conta destino igual à origem, inexistente ou arquivada (`422 VALIDATION_ERROR`, `stateMutated: false`) e valida saldo livre pós-rendimento (`409 POCKET_INSUFFICIENT_FREE_BALANCE` em estado anômalo);
+    - `{ type: 'apply_reservation', transactionId | invoiceId }` (XOR obrigatório) — **exclusivo de `bills_pocket`**; exige alvo pendente/em aberto com `uncoveredCents > 0` (caso contrário `422 VALIDATION_ERROR`, `stateMutated: false`), aplica `min(yieldCents, uncoveredCents)` via upsert em `expense_reservations` e mantém eventual excedente livre na caixinha.
+    - Enviar `destination.type` diferente de `keep_in_pocket` para `goal_pocket` ou `emergency_reserve` retorna `422 VALIDATION_ERROR` (`stateMutated: false`).
+  - **Resposta (`201`, retrocompatível):** `{ accountId, previousBalanceCents, yieldCents, newBalanceCents, transaction, destinationType, pocketFreeBalanceCents, transfer, reservation }`, onde `transfer` contém `{ transferGroupId, destinationAccountId, outTransaction, inTransaction } | null` e `reservation` contém `{ reservation, appliedCents, unallocatedRemainderCents, targetCoverageStatus, targetReservedTotalCents } | null`.
 - **`POST/PATCH/DELETE /api/v1/reservations`** — gestão reversível de reservas em `bills_pocket` para despesas ou faturas (`REQ-006`).
 - **`GET /api/v1/cards`**, **`GET /api/v1/invoices/:id`**, **`POST /api/v1/invoices/:id/payments`** — suporta `paymentType: 'full' | 'specific_items' | 'generic_partial'` (`BR-008`).
 
