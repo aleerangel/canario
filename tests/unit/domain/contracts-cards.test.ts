@@ -11,33 +11,42 @@ const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
 
 describe('domain/contracts/cards — contratos Zod da Fatia 3', () => {
-  it('valida criacao e atualizacao de cartoes com closingDay/dueDay entre 1 e 28', () => {
+  it('valida criacao e atualizacao de cartoes com closingDay/dueDay entre 1 e 31', () => {
     const created = createCreditCardSchema.parse({
       name: 'Nubank Ultravioleta',
       limitCents: 1_200_000,
-      closingDay: 8,
-      dueDay: 15,
+      closingDay: 29,
+      dueDay: 31,
       defaultAccountId: UUID_A,
     });
 
     expect(created.name).toBe('Nubank Ultravioleta');
-    expect(created.closingDay).toBe(8);
-    expect(created.dueDay).toBe(15);
+    expect(created.closingDay).toBe(29);
+    expect(created.dueDay).toBe(31);
 
     expect(() =>
       createCreditCardSchema.parse({
         name: 'Invalido',
         limitCents: 100_000,
-        closingDay: 30,
+        closingDay: 32,
         dueDay: 10,
       }),
     ).toThrow();
 
+    expect(() =>
+      createCreditCardSchema.parse({
+        name: 'Invalido',
+        limitCents: 100_000,
+        closingDay: 10,
+        dueDay: 0,
+      }),
+    ).toThrow();
+
     const updated = updateCreditCardSchema.parse({
-      dueDay: 20,
+      dueDay: 30,
       expectedVersion: 1,
     });
-    expect(updated.dueDay).toBe(20);
+    expect(updated.dueDay).toBe(30);
   });
 
   it('valida os 3 modos de pagamento de fatura (full, specific_items, generic_partial)', () => {

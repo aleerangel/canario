@@ -143,11 +143,11 @@ export function CardFormSheet({
     if (!trimmedName) {
       nextErrors.name = 'Informe o nome do cartão.';
     }
-    if (!Number.isInteger(parsedClosing) || parsedClosing < 1 || parsedClosing > 28) {
-      nextErrors.closingDay = 'Informe um dia entre 1 e 28.';
+    if (!Number.isInteger(parsedClosing) || parsedClosing < 1 || parsedClosing > 31) {
+      nextErrors.closingDay = 'Informe um dia entre 1 e 31.';
     }
-    if (!Number.isInteger(parsedDue) || parsedDue < 1 || parsedDue > 28) {
-      nextErrors.dueDay = 'Informe um dia entre 1 e 28.';
+    if (!Number.isInteger(parsedDue) || parsedDue < 1 || parsedDue > 31) {
+      nextErrors.dueDay = 'Informe um dia entre 1 e 31.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -381,42 +381,49 @@ export function CardFormSheet({
               disabled={isSubmitting}
             />
 
-            <div className="grid grid-cols-2 gap-3">
-              <TextInput
-                label="Dia de fechamento"
-                type="text"
-                inputMode="numeric"
-                maxLength={2}
-                value={closingDay}
-                onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, '').slice(0, 2);
-                  setClosingDay(digits);
-                  if (fieldErrors.closingDay) {
-                    setFieldErrors((prev) => ({ ...prev, closingDay: '' }));
-                  }
-                }}
-                error={fieldErrors.closingDay || undefined}
-                disabled={isSubmitting}
-                required
-              />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <TextInput
+                  label="Dia de fechamento"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  placeholder="1 a 31"
+                  value={closingDay}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, '').slice(0, 2);
+                    setClosingDay(digits);
+                    if (fieldErrors.closingDay) {
+                      setFieldErrors((prev) => ({ ...prev, closingDay: '' }));
+                    }
+                  }}
+                  error={fieldErrors.closingDay || undefined}
+                  disabled={isSubmitting}
+                  required
+                />
 
-              <TextInput
-                label="Dia de vencimento"
-                type="text"
-                inputMode="numeric"
-                maxLength={2}
-                value={dueDay}
-                onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, '').slice(0, 2);
-                  setDueDay(digits);
-                  if (fieldErrors.dueDay) {
-                    setFieldErrors((prev) => ({ ...prev, dueDay: '' }));
-                  }
-                }}
-                error={fieldErrors.dueDay || undefined}
-                disabled={isSubmitting}
-                required
-              />
+                <TextInput
+                  label="Dia de vencimento"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  placeholder="1 a 31"
+                  value={dueDay}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, '').slice(0, 2);
+                    setDueDay(digits);
+                    if (fieldErrors.dueDay) {
+                      setFieldErrors((prev) => ({ ...prev, dueDay: '' }));
+                    }
+                  }}
+                  error={fieldErrors.dueDay || undefined}
+                  disabled={isSubmitting}
+                  required
+                />
+              </div>
+              <p className="text-xs text-text-muted">
+                Em meses mais curtos, dias 29 a 31 ajustam automaticamente ao último dia do mês.
+              </p>
             </div>
 
             <Select

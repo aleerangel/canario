@@ -1,4 +1,4 @@
-import { addMonthsToYearMonth, isValidIsoDate, isValidYearMonth } from './date';
+import { addMonthsToYearMonth, getDaysInMonth, isValidIsoDate, isValidYearMonth } from './date';
 import { AppError } from './errors';
 import { calculateCoverageStatus, type CoverageStatus } from './ledger';
 import { assertNonNegativeCents, assertPositiveCents } from './money';
@@ -19,15 +19,21 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+function clampCardDayInYearMonth(yearMonth: string, day: number): string {
+  const [yearStr, monthStr] = yearMonth.split('-');
+  const maxDay = getDaysInMonth(Number(yearStr), Number(monthStr));
+  return `${yearMonth}-${pad2(Math.min(day, maxDay))}`;
+}
+
 export function assertValidCardDay(day: number, fieldName: string): number {
-  if (!Number.isInteger(day) || day < 1 || day > 28) {
+  if (!Number.isInteger(day) || day < 1 || day > 31) {
     throw new AppError({
       code: 'VALIDATION_ERROR',
-      message: `${fieldName} deve ser um dia inteiro entre 1 e 28.`,
+      message: `${fieldName} deve ser um dia inteiro entre 1 e 31.`,
       stateMutated: false,
       details: {
         fieldErrors: {
-          [fieldName]: ['Deve ser um inteiro entre 1 e 28.'],
+          [fieldName]: ['Deve ser um inteiro entre 1 e 31.'],
         },
       },
     });
@@ -41,6 +47,7 @@ export function assertValidCardDay(day: number, fieldName: string): number {
  * - billingMonth e sempre o mes de vencimento (dueDate = YYYY-MM-DD).
  * - Se dueDay > closingDay, fechamento e vencimento ocorrem no mesmo mes.
  * - Se dueDay <= closingDay, fechamento ocorre no mes anterior ao vencimento.
+ * - Dias 29..31 sofrem clamp automatico ao ultimo dia valido do mes (ex.: fev 28/29, abr 30).
  */
 export function buildInvoiceCycleDates(
   billingMonth: string,
@@ -58,10 +65,10 @@ export function buildInvoiceCycleDates(
   const validClosingDay = assertValidCardDay(closingDay, 'closingDay');
   const validDueDay = assertValidCardDay(dueDay, 'dueDay');
 
-  const dueDate = `${billingMonth}-${pad2(validDueDay)}`;
+  const dueDate = clampCardDayInYearMonth(billingMonth, validDueDay);
   const closingMonth =
     validDueDay > validClosingDay ? billingMonth : addMonthsToYearMonth(billingMonth, -1);
-  const closingDate = `${closingMonth}-${pad2(validClosingDay)}`;
+  const closingDate = clampCardDayInYearMonth(closingMonth, validClosingDay);
 
   return {
     billingMonth,
@@ -73,8 +80,8 @@ export function buildInvoiceCycleDates(
 /**
  * Determina o ciclo de fatura (billingMonth, closingDate, dueDate) de uma compra
  * segundo closingDay e dueDay do cartao (BR-008):
- * - Compras antes do dia de fechamento (purchaseDay < closingDay) entram na fatura que fecha no proprio mes.
- * - Compras no dia de fechamento ou depois (purchaseDay >= closingDay) entram na fatura do proximo fechamento.
+ * - Compras antes do dia efetivo de fechamento no mes (com clamp em meses curtos) entram na fatura que fecha no proprio mes.
+ * - Compras no dia efetivo de fechamento ou depois entram na fatura do proximo fechamento.
  */
 export function resolveInvoiceCycleForPurchaseDate(
   purchaseDate: string,
@@ -93,10 +100,16 @@ export function resolveInvoiceCycleForPurchaseDate(
   const validDueDay = assertValidCardDay(dueDay, 'dueDay');
 
   const purchaseMonth = purchaseDate.slice(0, 7);
+  const purchaseYear = Number(purchaseDate.slice(0, 4));
+  const purchaseMonthNum = Number(purchaseDate.slice(5, 7));
   const purchaseDay = Number(purchaseDate.slice(8, 10));
+  const effectiveClosingDay = Math.min(
+    validClosingDay,
+    getDaysInMonth(purchaseYear, purchaseMonthNum),
+  );
 
   const closingMonth =
-    purchaseDay < validClosingDay ? purchaseMonth : addMonthsToYearMonth(purchaseMonth, 1);
+    purchaseDay < effectiveClosingDay ? purchaseMonth : addMonthsToYearMonth(purchaseMonth, 1);
 
   const billingMonth =
     validDueDay > validClosingDay ? closingMonth : addMonthsToYearMonth(closingMonth, 1);
