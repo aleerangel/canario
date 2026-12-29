@@ -608,6 +608,11 @@ describe('Módulo Comercial Enxuto (SLICE-5-FE)', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Marina Costa')).toBeInTheDocument();
     expect(screen.getByText('Vencido · R$ 150,00')).toBeInTheDocument();
+    const salesSearchInput = screen.getByLabelText(
+      'Buscar vendas por cliente ou item',
+    );
+    expect(salesSearchInput).toHaveClass('text-base', 'lg:text-sm', 'min-w-0');
+    expect(salesSearchInput).not.toHaveClass('text-sm');
 
     // 1. Criar nova venda com item do catálogo
     await user.click(screen.getByRole('button', { name: 'Venda' }));
@@ -733,6 +738,9 @@ describe('Módulo Comercial Enxuto (SLICE-5-FE)', () => {
       await screen.findByRole('heading', { name: 'Clientes' }),
     ).toBeInTheDocument();
     expect(await screen.findByText('João Silva')).toBeInTheDocument();
+    const clientsSearchInput = screen.getByLabelText('Buscar clientes');
+    expect(clientsSearchInput).toHaveClass('text-base', 'lg:text-sm', 'min-w-0');
+    expect(clientsSearchInput).not.toHaveClass('text-sm');
 
     // Abrir ficha do cliente
     await user.click(screen.getByRole('button', { name: /João Silva/i }));
@@ -781,6 +789,11 @@ describe('Módulo Comercial Enxuto (SLICE-5-FE)', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Pacote Mensal (4x)')).toBeInTheDocument();
     expect(screen.getByText('Kit Manutenção')).toBeInTheDocument();
+    const catalogSearchInput = screen.getByLabelText(
+      'Buscar itens do catálogo',
+    );
+    expect(catalogSearchInput).toHaveClass('text-base', 'lg:text-sm', 'min-w-0');
+    expect(catalogSearchInput).not.toHaveClass('text-sm');
 
     await user.click(screen.getByRole('button', { name: 'Item' }));
     const dialog = await screen.findByRole('dialog');

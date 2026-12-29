@@ -364,7 +364,7 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
                             upcomingExpenseDays: Number(event.target.value),
                           });
                         }}
-                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-sm text-text-primary tabular-nums"
+                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-base lg:text-sm text-text-primary tabular-nums"
                       >
                         {[0, 1, 2, 3, 5, 7, 15].map((days) => (
                           <option key={days} value={days}>
@@ -404,7 +404,7 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
                             invoiceDaysBefore: Number(event.target.value),
                           });
                         }}
-                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-sm text-text-primary tabular-nums"
+                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-base lg:text-sm text-text-primary tabular-nums"
                       >
                         {[0, 1, 2, 3, 5, 7].map((days) => (
                           <option key={days} value={days}>
@@ -444,7 +444,7 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
                             fiadoDaysBefore: Number(event.target.value),
                           });
                         }}
-                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-sm text-text-primary tabular-nums"
+                        className="h-11 min-w-[96px] px-3 rounded-control bg-surface-subtle border border-border-strong text-base lg:text-sm text-text-primary tabular-nums"
                       >
                         {[0, 1, 2, 3, 5, 7].map((days) => (
                           <option key={days} value={days}>

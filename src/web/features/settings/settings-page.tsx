@@ -247,7 +247,7 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
                 onChange={(event) => setDisplayName(event.target.value)}
                 disabled={!isOnline || updatePreferences.isPending}
                 aria-invalid={Boolean(nameError)}
-                className="w-full h-11 px-3 rounded-control bg-surface-subtle border border-border-strong text-sm text-text-primary placeholder:text-text-muted disabled:opacity-55"
+                className="w-full min-w-0 h-11 px-3 rounded-control bg-surface-subtle border border-border-strong text-base lg:text-sm text-text-primary placeholder:text-text-muted disabled:opacity-55"
               />
               {nameError ? (
                 <p role="alert" className="text-xs text-semantic-danger font-medium">
@@ -273,7 +273,7 @@ export function SettingsPage({ onLoggedOut, onNavigate }: SettingsPageProps) {
                   onChange={(event) => setBusinessDisplayName(event.target.value)}
                   disabled={!isOnline || updatePreferences.isPending}
                   aria-invalid={Boolean(businessNameError)}
-                  className="w-full h-11 px-3 rounded-control bg-surface-subtle border border-border-strong text-sm text-text-primary placeholder:text-text-muted disabled:opacity-55"
+                  className="w-full min-w-0 h-11 px-3 rounded-control bg-surface-subtle border border-border-strong text-base lg:text-sm text-text-primary placeholder:text-text-muted disabled:opacity-55"
                 />
                 {businessNameError ? (
                   <p role="alert" className="text-xs text-semantic-danger font-medium">

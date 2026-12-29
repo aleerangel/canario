@@ -612,7 +612,7 @@ export function CommercialPage({
             value={salesSearch}
             onChange={(event) => setSalesSearch(event.target.value)}
             placeholder="Buscar cliente ou serviço..."
-            className="flex-1 min-w-0 bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none"
+            className="flex-1 min-w-0 bg-transparent text-base lg:text-sm text-text-primary placeholder:text-text-muted outline-none"
           />
         </div>
 
@@ -769,7 +769,7 @@ export function CommercialPage({
               value={clientSearch}
               onChange={(event) => setClientSearch(event.target.value)}
               placeholder="Buscar cliente..."
-              className="flex-1 min-w-0 bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none"
+              className="flex-1 min-w-0 bg-transparent text-base lg:text-sm text-text-primary placeholder:text-text-muted outline-none"
             />
           </div>
 
@@ -887,7 +887,7 @@ export function CommercialPage({
               value={catalogSearch}
               onChange={(event) => setCatalogSearch(event.target.value)}
               placeholder="Buscar produto ou serviço..."
-              className="flex-1 min-w-0 bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none"
+              className="flex-1 min-w-0 bg-transparent text-base lg:text-sm text-text-primary placeholder:text-text-muted outline-none"
             />
           </div>
 

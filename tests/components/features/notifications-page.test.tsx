@@ -198,6 +198,17 @@ describe('Tela /notificacoes — Alertas, Preferências, Web Push e Offline (UX-
     });
     expect(upcomingSwitch).toHaveAttribute('aria-checked', 'true');
 
+    // CR-005: seletores nativos aplicam text-base lg:text-sm (16px no mobile, sem text-sm isolado)
+    const nativeSelects = [
+      screen.getByLabelText('Antecedência (dias)'),
+      screen.getByLabelText('Antecedência faturas (dias)'),
+      screen.getByLabelText('Antecedência fiados (dias)'),
+    ];
+    for (const select of nativeSelects) {
+      expect(select).toHaveClass('text-base', 'lg:text-sm');
+      expect(select).not.toHaveClass('text-sm');
+    }
+
     await expectNoA11yViolations(container);
 
     await user.click(upcomingSwitch);
