@@ -1,7 +1,7 @@
 ---
 doc_id: CR-005
 title: Impedir auto-zoom do iOS Safari ao focar campos de texto, busca e seletores mobile
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -87,15 +87,26 @@ O WebKit / iOS Safari aplica zoom automático sempre que um elemento `<input>`, 
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] Em Mobile (`390×844`), `getComputedStyle(el).fontSize` é `>= 16px` em `TextInput`, `Textarea` (`field.tsx`), nos inputs de `/configuracoes` e `/comercial`, e nos `<select>` de `/notificacoes`, eliminando o auto-zoom do iOS Safari ao abrir o teclado.
-- [ ] `MoneyInput` preserva seu tamanho de destaque (`24px` / `text-2xl`) sem sofrer regressão pela regra de `@layer base`.
-- [ ] Em Desktop (`1920×1080`), os campos preservam `14px` (`lg:text-sm`) sem alteração visual indesejada.
-- [ ] `index.html` permanece sem `user-scalable=no` e sem `maximum-scale=1`, mantendo conformidade WCAG 2.1 AA.
-- [ ] Teste de regressão automatizado valida `font-size >= 16px` em `390×844` e ausência de overflow horizontal nos formulários afetados.
-- [ ] Os 4 portões do CI (`GOV-CI-001`) passam sem violações `axe-core`.
+- [x] Em Mobile (`390×844`), `getComputedStyle(el).fontSize` é `>= 16px` em `TextInput`, `Textarea` (`field.tsx`), nos inputs de `/configuracoes` e `/comercial`, e nos `<select>` de `/notificacoes`, eliminando o auto-zoom do iOS Safari ao abrir o teclado.
+- [x] `MoneyInput` preserva seu tamanho de destaque (`24px` / `text-2xl`) sem sofrer regressão pela regra de `@layer base`.
+- [x] Em Desktop (`1920×1080`), os campos preservam `14px` (`lg:text-sm`) sem alteração visual indesejada.
+- [x] `index.html` permanece sem `user-scalable=no` e sem `maximum-scale=1`, mantendo conformidade WCAG 2.1 AA.
+- [x] Teste de regressão automatizado valida `font-size >= 16px` em `390×844` e ausência de overflow horizontal nos formulários afetados.
+- [x] Os 4 portões do CI (`GOV-CI-001`) passam sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `fix/cr-005-ios-input-auto-zoom`
+- **Commits na branch:**
+  - `0ba7f18` — `docs(cr): registrar CR-005 aprovado para impedir auto-zoom do iOS Safari em inputs mobile`
+  - `4e94d21` (`AGT-UI-001`) — `fix(ui): usar fonte 16px em mobile nos campos base para evitar auto-zoom no iOS (CR-005)` (`field.tsx`, `tokens.css` e testes em `tests/components/ui/`)
+  - `335ae8f` (`AGT-FE-001`) — `fix(web): usar fonte 16px em mobile nos inputs e selects nativos das features (CR-005)` (`settings-page.tsx`, `commercial-page.tsx`, `notifications-page.tsx` e testes em `tests/components/features/`)
+  - `3b5a53f` (`AGT-QA-001`) — `test(e2e): validar fonte >= 16px em mobile e 14px em desktop contra auto-zoom no iOS (CR-005)` (`tests/e2e/cr005-ios-input-auto-zoom.spec.ts`)
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos; 0 violações `axe-core` WCAG 2.1 AA).
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  1. **Documentação e Análise Estática:** `validate-docs.py --strict-approved` (29 docs canônicos / 50 Markdowns), `typecheck` e `lint` — **100% verdes**.
+  2. **Unitários e Componentes:** `test:unit` (18/18 arquivos, 80/80 testes) e `test:components` (21/21 arquivos, 99/99 testes) — **100% verdes**.
+  3. **Integração (PostgreSQL 16 real):** `test:integration` contra `postgres:16-alpine` (8/8 suítes, 37/37 testes) — **100% verdes**.
+  4. **Build e E2E Playwright:** `build` (SSR Worker + Client) e `test:e2e` (**121 passed, 1 skipped, 0 failed**, incluindo 8/8 novos testes em `iphone-390` e `desktop-1920` validando `font-size >= 16px` no mobile, `14px` no desktop, `MoneyInput >= 24px`, ausência de overflow horizontal e integridade de `meta[name="viewport"]`) — **100% verdes**.
