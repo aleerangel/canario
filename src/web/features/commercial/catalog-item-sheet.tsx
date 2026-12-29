@@ -3,6 +3,7 @@ import type { CatalogItemType } from '@domain/commercial';
 import type { CatalogItemDto } from '@domain/contracts/commercial';
 import {
   Button,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Sheet,
@@ -242,7 +243,7 @@ export function CatalogItemSheet({
                 confirmArchive ? (
                   <div className="rounded-control bg-semantic-danger-soft/40 border border-semantic-danger/30 p-3 space-y-2.5">
                     <p className="text-xs text-text-primary font-medium">
-                      Inativar ou excluir este item? Vendas anteriores preservam o histórico.
+                      Inativar ou excluir este item? Vendas anteriores preservam o histórico. Segure o botão para confirmar.
                     </p>
                     <div className="flex items-center gap-2">
                       <Button
@@ -255,17 +256,15 @@ export function CatalogItemSheet({
                       >
                         Cancelar
                       </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
+                      <HoldToDeleteButton
                         size="sm"
                         className="flex-1"
                         submitting={deleteMutation.isPending}
                         submittingLabel="Processando…"
-                        onClick={() => void handleToggleActive()}
+                        onConfirm={handleToggleActive}
                       >
                         Confirmar inativação
-                      </Button>
+                      </HoldToDeleteButton>
                     </div>
                   </div>
                 ) : (

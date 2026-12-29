@@ -4,6 +4,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  HoldToDeleteButton,
   Select,
   Sheet,
   SheetContent,
@@ -347,7 +348,7 @@ export function CategorySheet({
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <DialogContent
           title="Excluir categoria?"
-          description="Se houver lançamentos ou orçamentos vinculados, a categoria será arquivada automaticamente para preservar seu histórico."
+          description="Se houver lançamentos ou orçamentos vinculados, a categoria será arquivada automaticamente para preservar seu histórico. Segure o botão para confirmar."
         >
           <div className="flex gap-2.5 pt-2">
             <Button
@@ -359,18 +360,14 @@ export function CategorySheet({
             >
               Cancelar
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
+            <HoldToDeleteButton
               className="flex-1 min-h-11"
               submitting={deleteCategory.isPending}
               submittingLabel="Excluindo…"
-              onClick={() => {
-                void handleConfirmDelete();
-              }}
+              onConfirm={handleConfirmDelete}
             >
               Confirmar exclusão
-            </Button>
+            </HoldToDeleteButton>
           </div>
         </DialogContent>
       </Dialog>

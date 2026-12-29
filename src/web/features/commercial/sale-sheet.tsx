@@ -9,6 +9,7 @@ import { addDaysToIsoDate, getTodayInSaoPaulo } from '@domain/date';
 import {
   Badge,
   Button,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -639,30 +640,33 @@ export function SaleSheet({
                           </div>
 
                           {isConfirming ? (
-                            <div className="flex items-center gap-2 pt-1 border-t border-border-hairline">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                className="flex-1"
-                                onClick={() => setConfirmReverseAmortId(null)}
-                                disabled={isBusy}
-                              >
-                                Cancelar
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                className="flex-1"
-                                submitting={deleteAmortizationMutation.isPending}
-                                submittingLabel="Estornando…"
-                                onClick={() =>
-                                  void handleReverseAmortization(amort.id)
-                                }
-                              >
-                                Confirmar estorno
-                              </Button>
+                            <div className="space-y-2 pt-1.5 border-t border-border-hairline">
+                              <p className="text-xs text-text-secondary">
+                                Segure o botão para confirmar o estorno.
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  className="flex-1"
+                                  onClick={() => setConfirmReverseAmortId(null)}
+                                  disabled={isBusy}
+                                >
+                                  Cancelar
+                                </Button>
+                                <HoldToDeleteButton
+                                  size="sm"
+                                  className="flex-1"
+                                  submitting={deleteAmortizationMutation.isPending}
+                                  submittingLabel="Estornando…"
+                                  onConfirm={() =>
+                                    handleReverseAmortization(amort.id)
+                                  }
+                                >
+                                  Confirmar estorno
+                                </HoldToDeleteButton>
+                              </div>
                             </div>
                           ) : null}
                         </li>
@@ -1083,7 +1087,7 @@ export function SaleSheet({
               {confirmDeleteSale ? (
                 <div className="rounded-control bg-semantic-danger-soft/40 border border-semantic-danger/30 p-3 space-y-2.5">
                   <p className="text-xs text-text-primary font-medium">
-                    Excluir esta venda permanentemente? As entradas vinculadas no extrato também serão estornadas.
+                    Excluir esta venda permanentemente? As entradas vinculadas no extrato também serão estornadas. Segure o botão para confirmar.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -1096,17 +1100,15 @@ export function SaleSheet({
                     >
                       Cancelar
                     </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
+                    <HoldToDeleteButton
                       size="sm"
                       className="flex-1"
                       submitting={deleteSaleMutation.isPending}
                       submittingLabel="Excluindo…"
-                      onClick={() => void handleDeleteSale()}
+                      onConfirm={handleDeleteSale}
                     >
                       Confirmar exclusão
-                    </Button>
+                    </HoldToDeleteButton>
                   </div>
                 </div>
               ) : (

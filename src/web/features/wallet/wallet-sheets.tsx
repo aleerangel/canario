@@ -10,6 +10,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  HoldToDeleteButton,
   MoneyInput,
   SegmentedControl,
   Select,
@@ -213,7 +214,7 @@ export function AccountActionsSheet({
       <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
         <DialogContent
           title="Remover conta"
-          description={`Deseja remover "${account.name}"? Se houver lançamentos vinculados, ela será arquivada preservando todo o histórico.`}
+          description={`Deseja remover "${account.name}"? Se houver lançamentos vinculados, ela será arquivada preservando todo o histórico. Segure o botão para confirmar.`}
         >
           <div className="flex gap-2.5">
             <Button
@@ -225,15 +226,13 @@ export function AccountActionsSheet({
             >
               Cancelar
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
+            <HoldToDeleteButton
               className="flex-1"
               submitting={deleteAccount.isPending}
-              onClick={handleConfirmDelete}
+              onConfirm={handleConfirmDelete}
             >
               Confirmar
-            </Button>
+            </HoldToDeleteButton>
           </div>
         </DialogContent>
       </Dialog>

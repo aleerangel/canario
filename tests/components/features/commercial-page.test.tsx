@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -717,11 +718,32 @@ describe('Módulo Comercial Enxuto (SLICE-5-FE)', () => {
       ),
     ).toBeInTheDocument();
 
-    // Estornar amortização diretamente no bloco de amortizações
+    // Estornar amortização diretamente no bloco de amortizações (exige hold-to-delete 1000 ms)
     await user.click(within(dialog).getByRole('button', { name: 'Estornar' }));
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Confirmar estorno' }),
-    );
+    const confirmReverseBtn = within(dialog).getByRole('button', {
+      name: 'Confirmar estorno',
+    });
+
+    // Soltar antes de 100% cancela sem disparar DELETE
+    fireEvent.pointerDown(confirmReverseBtn, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    fireEvent.pointerUp(confirmReverseBtn, { pointerId: 1 });
+    expect(deleteAmortSpy).not.toHaveBeenCalled();
+
+    // Segurar até 100% dispara DELETE exatamente 1 vez
+    fireEvent.pointerDown(confirmReverseBtn, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 2,
+      pointerType: 'mouse',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1080));
+    fireEvent.pointerUp(confirmReverseBtn, { pointerId: 2 });
 
     await waitFor(() => {
       expect(deleteAmortSpy).toHaveBeenCalledTimes(1);
