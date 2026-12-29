@@ -79,7 +79,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 
 ### `DS-COMP-006` — Componentes de Domínio do Canário 1.0
 - **Card Retrátil de Pendências (`REQ-016`):** Banner/card no topo de `/painel` visível apenas com pendências `due_date <= hoje`. Cabeçalho clicável (`aria-expanded`) com título **`N pendências`** e subtítulo **`M atrasada(s)`** (oculto quando zero atrasadas), transição `160–180 ms` e linhas com verbo explícito (`Pagar` / `Receber`) e conta afetada.
-- ***Wallet* de Cartões (`REQ-003`, `BR-013`):** Pilha física sobreposta sem caixa *wrapper*, raio `18px`, com cartões recolhidos acima e o **cartão em destaque (próximo vencimento / selecionado) aberto na posição mais inferior** da pilha. Cartão ativo expande limite disponível, barra de uso e estado da fatura; cartões recolhidos mantêm nome, vencimento e valor total sempre visíveis e sem truncamento.
+- ***Wallet* de Cartões (`REQ-003`, `BR-013`, `DS-TOK-008`):** Pilha física sobreposta sem caixa *wrapper*, raio `18px`, com cartões recolhidos acima e o **cartão em destaque (próximo vencimento / selecionado) aberto na posição mais inferior** da pilha. Cada cartão consome exclusivamente um dos 10 temas canônicos *dark-first* de `DS-001` (`DS-TOK-008`), resolvido automaticamente pelo nome (fallback `obsidian`) ou sobrescrito manualmente pelo usuário — **proibido gerar cores por *hash* aleatório de UUID ou gradientes inline**. Badges de status/reserva sobre o cartão usam superfície escura translúcida dedicada e alertas semânticos (`Falta reservar` e limite negativo) usam pílula escura discreta (`rgba(9, 10, 13, 0.56)`), preservando contraste `≥ 4.5:1` em todos os temas. Cartão ativo expande limite disponível, barra de uso e estado da fatura; cartões recolhidos mantêm nome, vencimento e valor total sempre visíveis e sem truncamento.
 - **Deck *Wrapped* (`REQ-013`):** Sequência de 4 cards imersivos com barra de progresso segmentada no topo e navegação por toque/setas de teclado (`Anterior` / `Próximo`).
 
 ### `DS-COMP-007` — Diálogos, Folhas (*Bottom Sheet*), *Popovers* e Exclusões Seguras
@@ -97,9 +97,9 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 
 ## 2. Contrato de Acessibilidade e Teclado (`DS-A11Y-001`)
 
-1. **Contraste WCAG 2.1 AA Mínimo:** Todos os textos e valores numéricos respeitam `≥ 4.5:1` (`DS-TOK-003`) e elementos gráficos/bordas interativas `≥ 3:1`, inclusive sob luz solar em iPhone e sobre a barra interna de *hold-to-delete* durante todo o preenchimento (`0%` a `100%`).
+1. **Contraste WCAG 2.1 AA Mínimo:** Todos os textos e valores numéricos respeitam `≥ 4.5:1` (`DS-TOK-003`) e elementos gráficos/bordas interativas `≥ 3:1`, inclusive sob luz solar em iPhone, sobre a barra interna de *hold-to-delete* durante todo o preenchimento (`0%` a `100%`) e sobre **todos os 10 temas de cartão da *Wallet* (`DS-TOK-008`)** (incluindo badges, `semantic.warning` e `semantic.danger`).
 2. **Legibilidade Numérica Absoluta:** Tipografia mínima `12px` (zero `9px–11px`), `tabular-nums` em 100% dos valores e **proibição estrita de `text-overflow: ellipsis` em quantias monetárias**.
-3. **Teclado e Foco Visível:** 100% das ações são operáveis via teclado (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, setas em controles segmentados e *Wrapped*) com anel `focus-visible` nítido em `accent.interactive`. Botões *hold-to-delete* são acionados mantendo `Enter` ou `Space` pressionados (ignorando eventos `repeat`), com cancelamento imediato ao soltar antes de `100%`, ao pressionar `Escape` ou ao perder o foco (`blur`).
+3. **Teclado e Foco Visível:** 100% das ações são operáveis via teclado (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, setas em controles segmentados, *Wrapped* e seletor de aparência de cartões) com anel `focus-visible` nítido em `accent.interactive`. O seletor de aparência de cartões implementa `role="radiogroup"` (`aria-label="Aparência"`) com opções `role="radio"`, `aria-checked`, `aria-label` descritivo em Português e alvos de toque `≥ 44×44px`. Botões *hold-to-delete* são acionados mantendo `Enter` ou `Space` pressionados (ignorando eventos `repeat`), com cancelamento imediato ao soltar antes de `100%`, ao pressionar `Escape` ou ao perder o foco (`blur`).
 4. **Alvos de Toque e Movimento Reduzido:** Alvos interativos mobile `≥ 44×44px` e desativação automática de transições não essenciais quando `prefers-reduced-motion: reduce` estiver ativo — em botões *hold-to-delete*, o temporizador de confirmação de `1000 ms` **não** é encurtado para `0.01ms`, sendo preservado via controle em JavaScript com feedback visual de progresso sem animação agressiva.
 5. **Iconografia Acessível:** 100% SVG vetorial (zero emojis como ícones de UI); ícones decorativos usam `aria-hidden="true"` e botões somente-ícone exigem `aria-label` descritivo.
 
@@ -109,7 +109,7 @@ Todos os componentes consomem exclusivamente os tokens definidos em [`DS-001`](.
 
 Para preservar a prioridade nº 1 do Canário 1.0 durante os Blocos 4, 5 e 6, é **estritamente proibido** a qualquer agente de arquitetura ou implementação:
 
-1. Criar cores hexadecimais avulsas, tokens paralelos ou modos de privacidade (ocultar valores) fora de `DS-001`;
+1. Criar cores hexadecimais avulsas, gradientes inline, tokens paralelos ou modos de privacidade (ocultar valores) fora de `DS-001` / `src/web/styles/tokens.css` — regra que inclui integralmente os tokens de temas de cartão (`DS-TOK-008`);
 2. Usar `semantic.positive` (verde) em botões de pagar despesa ou `accent.*` (azul cobalto) em barras passivas de orçamento;
 3. Duplicar fluxos/formulários entre Mobile e Desktop ou ocultar rotas em estado local sem URL canônica (`UX-IA-001`);
 4. Entregar qualquer tela ou mutação sem os 6 estados transversais (`UX-SCR-000`), sem feedback `≤ 50 ms` ou sem trava de duplo clique (`NFR-PERF-002`);
