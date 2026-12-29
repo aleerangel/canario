@@ -133,12 +133,45 @@ export const reconcileAccountSchema = z
 
 export type ReconcileAccountInput = z.infer<typeof reconcileAccountSchema>;
 
+export const yieldDestinationSchema = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('keep_in_pocket') }).strict(),
+    z
+      .object({
+        type: z.literal('transfer'),
+        destinationAccountId: z.string().uuid('Conta de destino invalida.'),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('apply_reservation'),
+        transactionId: z.string().uuid('Lancamento alvo invalido.').optional(),
+        invoiceId: z.string().uuid('Fatura alvo invalida.').optional(),
+      })
+      .strict(),
+  ])
+  .superRefine((payload, ctx) => {
+    if (
+      payload.type === 'apply_reservation' &&
+      (payload.transactionId !== undefined) === (payload.invoiceId !== undefined)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['transactionId'],
+        message: 'Informe exatamente um lancamento (transactionId) ou uma fatura (invoiceId).',
+      });
+    }
+  });
+
+export type YieldDestinationInput = z.infer<typeof yieldDestinationSchema>;
+
 export const recordYieldSchema = z
   .object({
     mode: z.enum(['yield_amount', 'bank_balance']),
     valueCents: nonNegativeCentsSchema,
     date: isoDateSchema.optional(),
     notes: z.string().trim().max(500).nullable().optional(),
+    destination: yieldDestinationSchema.optional(),
   })
   .strict();
 

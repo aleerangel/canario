@@ -135,7 +135,7 @@ function buildSyntheticLegacyBackup(): LegacyBackupData {
         name: 'Caixinha Contas Sintetica',
         account_role: 'pocket_bills',
         initial_balance: 0,
-        yield_rate: 120, // Deve virar NULL em bills_pocket
+        yield_rate: 120, // 12000 bps preservado em bills_pocket (CR-010)
         emergency_target_amount: 0,
         created_at: '2026-10-02T12:00:00.000Z',
       },
@@ -733,7 +733,7 @@ describe('CR-006 — Pipeline ETL de Migracao do Legado (Postgres 16 Docker)', (
     const accById = new Map(allAccounts.map((a) => [a.id, a]));
     expect(accById.get(ACC_OPERATIONAL_ID)?.cdiPercentBps).toBeNull();
     expect(accById.get(ACC_BILLS_ID)?.role).toBe('bills_pocket');
-    expect(accById.get(ACC_BILLS_ID)?.cdiPercentBps).toBeNull();
+    expect(accById.get(ACC_BILLS_ID)?.cdiPercentBps).toBe(12_000);
     expect(accById.get(ACC_GOAL_ID)?.role).toBe('goal_pocket');
     expect(accById.get(ACC_GOAL_ID)?.cdiPercentBps).toBe(12_000);
     expect(accById.get(ACC_GOAL_ID)?.targetAmountCents).toBe(100_000);

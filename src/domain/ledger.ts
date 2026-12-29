@@ -40,6 +40,10 @@ export function isNeutralMovementKind(kind: TransactionKind): boolean {
 }
 
 export function isYieldSupportedRole(role: AccountRole): boolean {
+  return role === 'bills_pocket' || role === 'goal_pocket' || role === 'emergency_reserve';
+}
+
+export function isGoalTargetSupportedRole(role: AccountRole): boolean {
   return role === 'goal_pocket' || role === 'emergency_reserve';
 }
 
