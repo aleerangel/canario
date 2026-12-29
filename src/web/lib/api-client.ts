@@ -68,6 +68,7 @@ import type {
   CreateTransactionInput,
   DeleteTransactionQuery,
   SettleTransactionInput,
+  TransactionsSummaryDto,
   UpdateTransactionInput,
 } from '@domain/contracts/transactions';
 import type {
@@ -292,10 +293,17 @@ export type RecordYieldResponse = InferResponseType<
 export type TransferMutationResponse = InferResponseType<
   RpcClient['api']['v1']['transfers']['$post']
 >;
-export type TransactionsListResponse = InferResponseType<
+type RawTransactionsListResponse = InferResponseType<
   RpcClient['api']['v1']['transactions']['$get'],
   200
 >;
+export type TransactionsListResponse = Omit<
+  RawTransactionsListResponse,
+  'totalCount' | 'summary'
+> & {
+  totalCount?: number;
+  summary?: TransactionsSummaryDto;
+};
 export type CreateTransactionResponse = InferResponseType<
   RpcClient['api']['v1']['transactions']['$post']
 >;

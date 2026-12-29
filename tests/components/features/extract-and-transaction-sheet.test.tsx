@@ -9,6 +9,14 @@ import { createQueryClient } from '@web/lib/query-client';
 import { ToastProvider } from '@web/lib/toast-context';
 import { expectNoA11yViolations } from '../ui/a11y';
 
+const { generateExtractPdfMock } = vi.hoisted(() => ({
+  generateExtractPdfMock: vi.fn(),
+}));
+
+vi.mock('@web/features/extract/export-extract-pdf', () => ({
+  generateExtractPdf: generateExtractPdfMock,
+}));
+
 const USER_PROFILE: UserProfile = {
   id: '99999999-9999-4999-8999-999999999999',
   email: 'alexandre@gmail.com',
@@ -209,6 +217,7 @@ function renderExtract() {
 
 afterEach(() => {
   cleanup();
+  generateExtractPdfMock.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -561,5 +570,212 @@ describe('Tela /extrato, Ações em Lote e Fluxo Único de Lançamento (Transact
       expect(batchCalls).toBe(1);
     });
     releaseBatch();
+  });
+
+  it('exibe imediatamente o summary oficial e contador "Exibindo X de N lançamentos" em meses com > 50 lançamentos (CR-007)', async () => {
+    const page1Transactions = Array.from({ length: 50 }, (_, idx) => ({
+      ...TRANSACTIONS_FIXTURE[0],
+      id: `10000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      description: `Lançamento Página 1 #${idx + 1}`,
+      amountCents: 1_000,
+    }));
+    const page2Transactions = Array.from({ length: 15 }, (_, idx) => ({
+      ...TRANSACTIONS_FIXTURE[0],
+      id: `20000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      description: `Lançamento Página 2 #${idx + 1}`,
+      amountCents: 2_000,
+    }));
+
+    const officialSummary = {
+      consolidated: {
+        incomeCents: 458_596,
+        expenseCents: 217_406,
+        balanceCents: 241_190,
+      },
+      planned: {
+        incomeCents: 500_000,
+        expenseCents: 250_000,
+        balanceCents: 250_000,
+      },
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/cards')) {
+        return jsonResponse({ cards: [] }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        if (url.includes('cursor=')) {
+          return jsonResponse(
+            {
+              transactions: page2Transactions,
+              nextCursor: null,
+              totalCount: 65,
+              summary: officialSummary,
+            },
+            200,
+          );
+        }
+        return jsonResponse(
+          {
+            transactions: page1Transactions,
+            nextCursor: '2026-12-27|10000000-0000-4000-8000-000000000050',
+            totalCount: 65,
+            summary: officialSummary,
+          },
+          200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+
+    expect(await screen.findByText('Lançamento Página 1 #1')).toBeInTheDocument();
+    // Contador parcial antes de clicar em "Carregar mais"
+    expect(screen.getByText('Exibindo 50 de 65 lançamentos')).toBeInTheDocument();
+
+    // Card de resumo exibe imediatamente os totais completos vindos do servidor
+    const summaryCard = screen.getByLabelText('Resumo do extrato filtrado');
+    expect(summaryCard).toHaveTextContent('R$ 4.585,96');
+    expect(summaryCard).toHaveTextContent('R$ 2.174,06');
+    expect(summaryCard).toHaveTextContent('R$ 2.411,90');
+    expect(summaryCard).toHaveTextContent('Prev. R$ 5.000,00');
+    expect(summaryCard).toHaveTextContent('Prev. R$ 2.500,00');
+
+    // Após carregar todas as páginas, contador exibe apenas o total completo
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    expect(await screen.findByText('Lançamento Página 2 #15')).toBeInTheDocument();
+    expect(screen.getByText('65 lançamentos')).toBeInTheDocument();
+  });
+
+  it('pagina automaticamente todas as páginas ao exportar PDF e entrega 100% dos lançamentos + summary oficial (CR-007)', async () => {
+    const page1Transactions = Array.from({ length: 50 }, (_, idx) => ({
+      ...TRANSACTIONS_FIXTURE[0],
+      id: `30000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      description: `PDF Pg1 #${idx + 1}`,
+      amountCents: 1_000,
+    }));
+    const page2Transactions = Array.from({ length: 10 }, (_, idx) => ({
+      ...TRANSACTIONS_FIXTURE[0],
+      id: `40000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      description: `PDF Pg2 #${idx + 1}`,
+      amountCents: 1_500,
+    }));
+    const page3Transactions = Array.from({ length: 5 }, (_, idx) => ({
+      ...TRANSACTIONS_FIXTURE[0],
+      id: `50000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      description: `PDF Pg3 #${idx + 1}`,
+      amountCents: 2_000,
+    }));
+
+    const officialSummary = {
+      consolidated: {
+        incomeCents: 600_000,
+        expenseCents: 215_000,
+        balanceCents: 385_000,
+      },
+      planned: {
+        incomeCents: 600_000,
+        expenseCents: 215_000,
+        balanceCents: 385_000,
+      },
+    };
+
+    const cursor1 = '2026-12-27|30000000-0000-4000-8000-000000000050';
+    const cursor2 = '2026-12-27|40000000-0000-4000-8000-000000000010';
+    const requestedTxUrls: string[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/me')) {
+        return jsonResponse({ user: USER_PROFILE }, 200);
+      }
+      if (url.includes('/api/v1/accounts')) {
+        return jsonResponse({ accounts: ACCOUNTS_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/categories')) {
+        return jsonResponse({ categories: CATEGORIES_FIXTURE }, 200);
+      }
+      if (url.includes('/api/v1/cards')) {
+        return jsonResponse({ cards: [] }, 200);
+      }
+      if (url.includes('/api/v1/transactions')) {
+        requestedTxUrls.push(url);
+        const parsed = new URL(url, 'http://localhost');
+        const cursor = parsed.searchParams.get('cursor');
+        if (cursor === cursor1) {
+          return jsonResponse(
+            {
+              transactions: page2Transactions,
+              nextCursor: cursor2,
+              totalCount: 65,
+              summary: officialSummary,
+            },
+            200,
+          );
+        }
+        if (cursor === cursor2) {
+          return jsonResponse(
+            {
+              transactions: page3Transactions,
+              nextCursor: null,
+              totalCount: 65,
+              summary: officialSummary,
+            },
+            200,
+          );
+        }
+        return jsonResponse(
+          {
+            transactions: page1Transactions,
+            nextCursor: cursor1,
+            totalCount: 65,
+            summary: officialSummary,
+          },
+          200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderExtract();
+
+    expect(await screen.findByText('PDF Pg1 #1')).toBeInTheDocument();
+    expect(screen.getByText('Exibindo 50 de 65 lançamentos')).toBeInTheDocument();
+
+    const pdfButton = screen.getByRole('button', { name: 'Exportar extrato em PDF' });
+    // Dois cliques síncronos devem ser protegidos pela trava de exportação
+    fireEvent.click(pdfButton);
+    fireEvent.click(pdfButton);
+
+    await waitFor(() => {
+      expect(generateExtractPdfMock).toHaveBeenCalledTimes(1);
+    });
+
+    const callArg = generateExtractPdfMock.mock.calls[0]?.[0] as {
+      transactions: Array<{ id: string }>;
+      summary: { incomeCents: number; expenseCents: number; balanceCents: number };
+    };
+    expect(callArg.transactions).toHaveLength(65);
+    expect(callArg.transactions[0]?.id).toBe('30000000-0000-4000-8000-000000000001');
+    expect(callArg.transactions[64]?.id).toBe('50000000-0000-4000-8000-000000000005');
+    expect(callArg.summary).toEqual(officialSummary.consolidated);
+
+    // Garante que as páginas 2 e 3 foram buscadas via cursor
+    const cursorsRequested = requestedTxUrls
+      .map((u) => new URL(u, 'http://localhost').searchParams.get('cursor'))
+      .filter((c): c is string => c !== null);
+    expect(cursorsRequested).toEqual([cursor1, cursor2]);
   });
 });
