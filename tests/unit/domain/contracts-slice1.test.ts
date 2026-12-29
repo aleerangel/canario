@@ -11,7 +11,9 @@ import {
   createAccountSchema,
   createTransferSchema,
   recordYieldSchema,
+  walletOverviewResponseSchema,
   walletQuerySchema,
+  walletReservationItemSchema,
   yieldDestinationSchema,
 } from '../../../src/domain/contracts/wallet';
 import { AppError } from '../../../src/domain/errors';
@@ -266,6 +268,73 @@ describe('domain/contracts (wallet & transactions)', () => {
         processedCount: 1,
         transactions: [],
         invoices: [sampleInvoiceResult],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('valida walletReservationItemSchema e walletOverviewResponseSchema (CR-015)', () => {
+    const resId = '11111111-1111-4111-8111-111111111111';
+    const pocketId = '22222222-2222-4222-8222-222222222222';
+    const invId = '33333333-3333-4333-8333-333333333333';
+
+    const validItem = {
+      id: resId,
+      billsPocketAccountId: pocketId,
+      targetType: 'invoice' as const,
+      transactionId: null,
+      invoiceId: invId,
+      description: 'Fatura Nubank (2026-07)',
+      dueDate: '2026-07-15',
+      targetAmountCents: 35_000,
+      reservedAmountCents: 20_000,
+      totalReservedCents: 20_000,
+      uncoveredCents: 15_000,
+      coverageStatus: 'partially_reserved' as const,
+      version: 1,
+    };
+
+    expect(walletReservationItemSchema.safeParse(validItem).success).toBe(true);
+    expect(
+      walletReservationItemSchema.safeParse({
+        ...validItem,
+        reservedAmountCents: 0,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      walletOverviewResponseSchema.safeParse({
+        patrimony: {
+          totalCents: 100_000,
+          byRole: {
+            operationalCents: 50_000,
+            billsPocketCents: 50_000,
+            goalPocketCents: 0,
+            emergencyReserveCents: 0,
+          },
+          evolution: [
+            {
+              month: '2026-07',
+              totalCents: 100_000,
+              operationalCents: 50_000,
+              billsPocketCents: 50_000,
+              goalPocketCents: 0,
+              emergencyReserveCents: 0,
+            },
+          ],
+        },
+        cdi: {
+          annualRateBps: 1315,
+          referenceDate: '2026-07-01',
+          isFallback: false,
+        },
+        emergencyReserve: {
+          totalBalanceCents: 0,
+          averageMonthlyCostCents: null,
+          costSource: 'none',
+          coverageMonths: null,
+        },
+        accounts: [],
+        reservations: [validItem],
       }).success,
     ).toBe(true);
   });
