@@ -699,7 +699,7 @@ describe('Integration: MOD-005 Planejamento (Categorias, Orcamentos, Recorrencia
     });
 
     const today = getTodayInSaoPaulo();
-    const todayDay = Math.min(Number(today.slice(8, 10)), 28);
+    const todayDay = Number(today.slice(8, 10));
 
     const cardRes = await owner.requestJson<{ card: { id: string } }>('/api/v1/cards', {
       method: 'POST',
