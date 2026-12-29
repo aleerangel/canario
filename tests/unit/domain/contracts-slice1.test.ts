@@ -335,6 +335,22 @@ describe('domain/contracts (wallet & transactions)', () => {
         },
         accounts: [],
         reservations: [validItem],
+        yields: {
+          referenceMonth: '2026-07',
+          referenceYear: 2026,
+          realized: {
+            monthCents: 0,
+            yearCents: 0,
+            byAccount: [],
+          },
+          projected: {
+            nextMonthCents: 0,
+            next12MonthsCents: 0,
+            eligibleAccountsCount: 0,
+            eligibleBalanceCents: 0,
+            byAccount: [],
+          },
+        },
       }).success,
     ).toBe(true);
   });

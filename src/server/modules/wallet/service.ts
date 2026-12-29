@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import {
+  buildWalletYieldOverview,
   calculateCdiProjection,
   DEFAULT_FALLBACK_CDI_ANNUAL_BPS,
   DEFAULT_FALLBACK_CDI_REFERENCE_DATE,
   resolveYieldAmountCents,
+  type WalletYieldOverview,
 } from '../../../domain/cdi';
 import type { TransactionDto } from '../../../domain/contracts/transactions';
 import type {
@@ -93,6 +95,7 @@ export interface WalletOverviewResponse {
   emergencyReserve: EmergencyReserveCoverage;
   accounts: AccountSummaryDto[];
   reservations: WalletReservationItemDto[];
+  yields: WalletYieldOverview;
 }
 
 export interface ReconcileAccountResponse {
@@ -499,6 +502,10 @@ export async function getWalletOverview(
 ): Promise<WalletOverviewResponse> {
   const todayIsoDate = getTodayInSaoPaulo(now);
   const currentMonth = getYearMonthFromIsoDate(todayIsoDate);
+  const currentMonthBounds = getMonthBounds(currentMonth);
+  const referenceYear = Number(todayIsoDate.slice(0, 4));
+  const yearStart = `${referenceYear}-01-01`;
+  const yearEnd = `${referenceYear}-12-31`;
   const evolutionMonths = listRecentYearMonths(currentMonth, query.evolutionMonths);
   const firstMonthStart = getMonthBounds(evolutionMonths[0]!).startDate;
   const lastMonthEnd = getMonthBounds(evolutionMonths[evolutionMonths.length - 1]!).endDate;
@@ -512,6 +519,7 @@ export async function getWalletOverview(
     monthlyRoleRows,
     monthlyExpenseRows,
     reservations,
+    realizedYieldRows,
   ] = await Promise.all([
       db
         .select({ emergencyCostOverrideCents: users.emergencyCostOverrideCents })
@@ -579,6 +587,30 @@ export async function getWalletOverview(
         .orderBy(desc(sql`TO_CHAR(${transactions.paidDate}, 'YYYY-MM')`))
         .limit(6),
       listActiveWalletReservations(db, userId),
+      // Rendimentos realizados no mes e ano correntes (America/Sao_Paulo) via idx_tx_paid_month (CR-016)
+      db
+        .select({
+          accountId: accounts.id,
+          accountName: accounts.name,
+          accountRole: accounts.role,
+          isArchived: sql<boolean>`${accounts.archivedAt} IS NOT NULL`,
+          monthCents: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.paidDate} >= ${currentMonthBounds.startDate} AND ${transactions.paidDate} <= ${currentMonthBounds.endDate} THEN ${transactions.amountCents} ELSE 0 END), 0)`,
+          yearCents: sql<string>`COALESCE(SUM(${transactions.amountCents}), 0)`,
+        })
+        .from(transactions)
+        .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            eq(accounts.userId, userId),
+            eq(transactions.status, 'paid'),
+            eq(transactions.kind, 'yield'),
+            sql`${transactions.accountId} IS NOT NULL`,
+            gte(transactions.paidDate, yearStart),
+            lte(transactions.paidDate, yearEnd),
+          ),
+        )
+        .groupBy(accounts.id, accounts.name, accounts.role, accounts.archivedAt),
     ]);
 
   const patrimonyBreakdown = calculatePatrimonyBreakdown(
@@ -646,6 +678,27 @@ export async function getWalletOverview(
     overrideCostCents: userRows[0]?.emergencyCostOverrideCents ?? null,
   });
 
+  const yields = buildWalletYieldOverview({
+    referenceMonth: currentMonth,
+    referenceYear,
+    realizedByAccount: realizedYieldRows.map((row) => ({
+      accountId: row.accountId,
+      accountName: row.accountName,
+      accountRole: row.accountRole,
+      isArchived: Boolean(row.isArchived),
+      monthCents: Number(row.monthCents ?? 0),
+      yearCents: Number(row.yearCents ?? 0),
+    })),
+    accounts: accountSummaries.map((account) => ({
+      accountId: account.id,
+      accountName: account.name,
+      accountRole: account.role,
+      isArchived: account.archivedAt !== null,
+      currentBalanceCents: account.currentBalanceCents,
+      cdiProjection: account.cdiProjection,
+    })),
+  });
+
   return {
     patrimony: {
       ...patrimonyBreakdown,
@@ -655,6 +708,7 @@ export async function getWalletOverview(
     emergencyReserve,
     accounts: accountSummaries,
     reservations,
+    yields,
   };
 }
 
