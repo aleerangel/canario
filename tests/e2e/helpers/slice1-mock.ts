@@ -10,7 +10,10 @@ import type {
 } from '../../../src/domain/contracts/wallet';
 import { calculateCdiProjection } from '../../../src/domain/cdi';
 import { addDaysToIsoDate, getTodayInSaoPaulo } from '../../../src/domain/date';
-import { calculateMonthlySummary, isYieldSupportedRole } from '../../../src/domain/ledger';
+import {
+  calculateMonthlySummary,
+  isYieldProjectionEligibleRole,
+} from '../../../src/domain/ledger';
 import type { CardsListResponse } from '../../../src/web/lib/api-client';
 import {
   mockAuthenticatedSession,
@@ -423,7 +426,7 @@ export async function mockSlice1Api(
   const referenceDate = '2026-12-27';
 
   function computeProjection(acc: AccountSummaryDto): AccountSummaryDto['cdiProjection'] {
-    if (!isYieldSupportedRole(acc.role) || acc.cdiPercentBps === null) {
+    if (!isYieldProjectionEligibleRole(acc.role) || acc.cdiPercentBps === null) {
       return null;
     }
     return calculateCdiProjection({

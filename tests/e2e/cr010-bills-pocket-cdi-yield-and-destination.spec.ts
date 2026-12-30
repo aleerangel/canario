@@ -209,9 +209,9 @@ test.describe('CR-010 — Rendimento opcional (% CDI) e destino atômico em Caix
     await editDialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(editDialog).toBeHidden();
 
-    // Card da bills_pocket agora exibe badge 100% CDI e Projeção líquida (12m)
+    // Card da bills_pocket agora exibe badge 100% CDI sem Projeção líquida (12m) (CR-019)
     await expect(billsCard).toContainText('100% CDI');
-    await expect(billsCard).toContainText('Projeção líquida (12m)');
+    await expect(billsCard).not.toContainText('Projeção líquida (12m)');
     await expect(billsCard).not.toContainText('Rendimento acumulado');
     await assertNoCurrencyLineWrap(billsCard, `Card bills_pocket com 100% CDI (${testInfo.project.name})`);
 

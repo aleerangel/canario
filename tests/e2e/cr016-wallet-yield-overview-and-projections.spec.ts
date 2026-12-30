@@ -76,15 +76,6 @@ function buildFullCr016Payload(): WalletOverviewResponseDto {
   const annualCdiBps = 1415; // 14,15% a.a.
   const todayIso = '2026-12-29';
 
-  const billsProj = calculateCdiProjection({
-    currentBalanceCents: 1_000_000, // R$ 10.000,00
-    annualCdiBps,
-    cdiPercentBps: 10_000, // 100% CDI
-    targetAmountCents: null,
-    targetDate: null, // IR 22,5%
-    todayIsoDate: todayIso,
-  });
-
   const reserveProj = calculateCdiProjection({
     currentBalanceCents: 3_000_000, // R$ 30.000,00
     annualCdiBps,
@@ -138,7 +129,7 @@ function buildFullCr016Payload(): WalletOverviewResponseDto {
       targetMonths: null,
       totalYieldCents: 85_420,
       averageMonthlyContributionCents: 0,
-      cdiProjection: billsProj,
+      cdiProjection: null, // CR-019: bills_pocket nunca possui projeção CDI
       archivedAt: null,
       version: 1,
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -186,14 +177,11 @@ function buildFullCr016Payload(): WalletOverviewResponseDto {
     },
   ];
 
+  // CR-019: projeções consolidadas somam apenas emergency_reserve + goal_pocket (excluindo bills_pocket)
   const projectedNextMonthCents =
-    billsProj.projectedNextMonthYieldCents +
-    reserveProj.projectedNextMonthYieldCents +
-    goalProj.projectedNextMonthYieldCents;
+    reserveProj.projectedNextMonthYieldCents + goalProj.projectedNextMonthYieldCents;
   const projected12MonthsCents =
-    billsProj.projected12MonthsYieldCents +
-    reserveProj.projected12MonthsYieldCents +
-    goalProj.projected12MonthsYieldCents;
+    reserveProj.projected12MonthsYieldCents + goalProj.projected12MonthsYieldCents;
 
   return {
     patrimony: {
@@ -280,8 +268,8 @@ function buildFullCr016Payload(): WalletOverviewResponseDto {
       projected: {
         nextMonthCents: projectedNextMonthCents,
         next12MonthsCents: projected12MonthsCents,
-        eligibleAccountsCount: 3,
-        eligibleBalanceCents: 5_500_000,
+        eligibleAccountsCount: 2,
+        eligibleBalanceCents: 4_500_000,
         byAccount: [
           {
             accountId: CR016_IDS.emergencyReserve,
@@ -304,17 +292,6 @@ function buildFullCr016Payload(): WalletOverviewResponseDto {
             netAnnualRateBps: goalProj.netAnnualRateBps,
             projectedNextMonthYieldCents: goalProj.projectedNextMonthYieldCents,
             projected12MonthsYieldCents: goalProj.projected12MonthsYieldCents,
-          },
-          {
-            accountId: CR016_IDS.billsPocket,
-            accountName: 'Contas',
-            accountRole: 'bills_pocket',
-            currentBalanceCents: 1_000_000,
-            cdiPercentBps: 10_000,
-            irRateBps: billsProj.irRateBps,
-            netAnnualRateBps: billsProj.netAnnualRateBps,
-            projectedNextMonthYieldCents: billsProj.projectedNextMonthYieldCents,
-            projected12MonthsYieldCents: billsProj.projected12MonthsYieldCents,
           },
         ],
       },
@@ -347,6 +324,11 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
 
     const billsCard = page.getByLabel('Caixinha de Contas', { exact: true });
     await expect(billsCard.getByRole('heading', { level: 2, name: 'Caixinha de Contas' })).toBeVisible();
+    // CR-019: card individual da bills_pocket mantém badge % CDI e Rendimento acumulado, sem Projeção líquida (12m)
+    await expect(billsCard).toContainText('100% CDI');
+    await expect(billsCard).toContainText('Rendimento acumulado');
+    await expect(billsCard).toContainText('+R$ 854,20');
+    await expect(billsCard).not.toContainText('Projeção líquida (12m)');
 
     // 2) Card "Rendimentos da carteira" — período padrão Mês
     const yieldsCard = page.getByLabel('Rendimentos da carteira', { exact: true });
@@ -408,7 +390,9 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
     await expect(billsRowBtn).toContainText('Caixinha de Contas');
     await expect(billsRowBtn).toContainText('100% CDI');
     await expect(billsRowBtn).toContainText('+R$ 89,50');
-    await expect(billsRowBtn).toContainText('IR 22,5%');
+    await expect(billsRowBtn).toContainText('Saldo volátil · sem projeção');
+    await expect(billsRowBtn).not.toContainText('IR 22,5%');
+    await expect(billsRowBtn).not.toContainText('Proj.');
 
     // Arquivada exibida com badge "Arquivada", histórico anual no modo mês e NÃO clicável
     await expect(yieldsCard).toContainText('Meta Carro 2026');
@@ -471,26 +455,26 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
     await expect(dialog).toBeHidden();
   });
 
-  test('exibe estado sem realizado no período com projeção CDI ativa, flag CDI em cache e preserva nome customizado de bills_pocket', async ({
+  test('exibe estado sem realizado no mês com projeção CDI ativa (excluindo bills_pocket), flag CDI em cache, nome customizado e subtítulo anual volátil (CR-019)', async ({
     page,
   }, testInfo) => {
     const annualCdiBps = 1415;
-    const customBillsProj = calculateCdiProjection({
-      currentBalanceCents: 2_000_000,
+    const goalProj = calculateCdiProjection({
+      currentBalanceCents: 1_000_000, // R$ 10.000,00
       annualCdiBps,
-      cdiPercentBps: 10_000,
-      targetAmountCents: null,
+      cdiPercentBps: 11_000, // 110% CDI
+      targetAmountCents: 2_000_000,
       targetDate: null,
       todayIsoDate: '2026-12-29',
     });
 
     const payload: WalletOverviewResponseDto = {
       patrimony: {
-        totalCents: 2_500_000,
+        totalCents: 3_500_000,
         byRole: {
           operationalCents: 500_000,
           billsPocketCents: 2_000_000,
-          goalPocketCents: 0,
+          goalPocketCents: 1_000_000,
           emergencyReserveCents: 0,
         },
         evolution: [],
@@ -531,7 +515,7 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
           id: CR016_IDS.billsPocket,
           name: 'Caixinha Moradia', // Nome customizado deve ser preservado
           role: 'bills_pocket',
-          initialBalanceCents: 2_000_000,
+          initialBalanceCents: 2_000_000, // Saldo alto: R$ 20.000,00 (NÃO deve inflar projeções)
           currentBalanceCents: 2_000_000,
           reservedTotalCents: 0,
           freeBalanceCents: 2_000_000,
@@ -539,9 +523,29 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
           targetAmountCents: null,
           targetDate: null,
           targetMonths: null,
+          totalYieldCents: 12_500, // R$ 125,00 realizados em meses anteriores do ano
+          averageMonthlyContributionCents: 0,
+          cdiProjection: null, // CR-019
+          archivedAt: null,
+          version: 1,
+          createdAt: '2026-01-01T10:00:00.000Z',
+          updatedAt: '2026-12-29T10:00:00.000Z',
+        },
+        {
+          id: CR016_IDS.goalPocket,
+          name: 'Viagem Japão',
+          role: 'goal_pocket',
+          initialBalanceCents: 1_000_000,
+          currentBalanceCents: 1_000_000,
+          reservedTotalCents: 0,
+          freeBalanceCents: 1_000_000,
+          cdiPercentBps: 11_000,
+          targetAmountCents: 2_000_000,
+          targetDate: null,
+          targetMonths: null,
           totalYieldCents: 0,
           averageMonthlyContributionCents: 0,
-          cdiProjection: customBillsProj,
+          cdiProjection: goalProj,
           archivedAt: null,
           version: 1,
           createdAt: '2026-01-01T10:00:00.000Z',
@@ -554,25 +558,34 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
         referenceYear: 2026,
         realized: {
           monthCents: 0,
-          yearCents: 0,
-          byAccount: [],
-        },
-        projected: {
-          nextMonthCents: customBillsProj.projectedNextMonthYieldCents,
-          next12MonthsCents: customBillsProj.projected12MonthsYieldCents,
-          eligibleAccountsCount: 1,
-          eligibleBalanceCents: 2_000_000,
+          yearCents: 12_500,
           byAccount: [
             {
               accountId: CR016_IDS.billsPocket,
               accountName: 'Caixinha Moradia',
               accountRole: 'bills_pocket',
-              currentBalanceCents: 2_000_000,
-              cdiPercentBps: 10_000,
-              irRateBps: customBillsProj.irRateBps,
-              netAnnualRateBps: customBillsProj.netAnnualRateBps,
-              projectedNextMonthYieldCents: customBillsProj.projectedNextMonthYieldCents,
-              projected12MonthsYieldCents: customBillsProj.projected12MonthsYieldCents,
+              isArchived: false,
+              monthCents: 0,
+              yearCents: 12_500,
+            },
+          ],
+        },
+        projected: {
+          nextMonthCents: goalProj.projectedNextMonthYieldCents,
+          next12MonthsCents: goalProj.projected12MonthsYieldCents,
+          eligibleAccountsCount: 1,
+          eligibleBalanceCents: 1_000_000,
+          byAccount: [
+            {
+              accountId: CR016_IDS.goalPocket,
+              accountName: 'Viagem Japão',
+              accountRole: 'goal_pocket',
+              currentBalanceCents: 1_000_000,
+              cdiPercentBps: 11_000,
+              irRateBps: goalProj.irRateBps,
+              netAnnualRateBps: goalProj.netAnnualRateBps,
+              projectedNextMonthYieldCents: goalProj.projectedNextMonthYieldCents,
+              projected12MonthsYieldCents: goalProj.projected12MonthsYieldCents,
             },
           ],
         },
@@ -598,14 +611,45 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
     await expect(yieldsCard).toContainText('CDI 14,15% a.a. · líquido de IR · CDI em cache');
     await expect(yieldsCard).toContainText('Nenhum rendimento registrado em Dez/2026.');
 
-    // Nome customizado preservado no card bills_pocket e na decomposição de Rendimentos
+    // Projeções somam exclusivamente a goal_pocket (R$ 10.000), ignorando bills_pocket (R$ 20.000)
+    const projMonthlyText = await yieldsCard
+      .locator('div', { hasText: /^Projeção mensal/ })
+      .locator('strong')
+      .first()
+      .innerText();
+    const proj12mText = await yieldsCard
+      .locator('div', { hasText: /^Projeção 12 meses/ })
+      .locator('strong')
+      .first()
+      .innerText();
+    expect(parseBrlToCents(projMonthlyText)).toBe(goalProj.projectedNextMonthYieldCents);
+    expect(parseBrlToCents(proj12mText)).toBe(goalProj.projected12MonthsYieldCents);
+
+    // Nome customizado preservado no card bills_pocket (sem Projeção líquida 12m) e na decomposição de Rendimentos
     const billsCard = page.getByLabel('Caixinha de Contas', { exact: true });
     await expect(
       billsCard.getByRole('heading', { level: 2, name: 'Caixinha Moradia' }),
     ).toBeVisible();
-    await expect(
-      yieldsCard.getByRole('button', { name: 'Abrir ações de Caixinha Moradia' }),
-    ).toBeVisible();
+    await expect(billsCard).toContainText('100% CDI');
+    await expect(billsCard).toContainText('Rendimento acumulado');
+    await expect(billsCard).toContainText('+R$ 125,00');
+    await expect(billsCard).not.toContainText('Projeção líquida (12m)');
+
+    const customBillsRow = yieldsCard.getByRole('button', {
+      name: 'Abrir ações de Caixinha Moradia',
+    });
+    await expect(customBillsRow).toBeVisible();
+    await expect(customBillsRow).toContainText('100% CDI');
+    await expect(customBillsRow).toContainText('Ano: +R$ 125,00');
+    await expect(customBillsRow).toContainText('Saldo volátil');
+    await expect(customBillsRow).not.toContainText('Proj.');
+
+    // Alterna para Ano: exibe +R$ 125,00 e subtítulo "Saldo volátil · sem projeção"
+    await yieldsCard.getByRole('radio', { name: 'Ano' }).click();
+    await expect(yieldsCard).toContainText('Realizado em 2026');
+    await expect(yieldsCard).toContainText('+R$ 125,00');
+    await expect(customBillsRow).toContainText('+R$ 125,00');
+    await expect(customBillsRow).toContainText('Saldo volátil · sem projeção');
 
     await assertNoHorizontalOverflow(page);
     await assertMinFontSize12px(page);
@@ -613,7 +657,7 @@ test.describe('CR-016 — Rendimentos da carteira, projeções líquidas e rótu
     await assertNoInternalSpecCodes(page);
     await assertNoCriticalOrSeriousA11yViolations(
       page,
-      `CR-016 estado sem realizado com CDI (${testInfo.project.name})`,
+      `CR-016/CR-019 estado sem realizado no mês com bills_pocket volátil (${testInfo.project.name})`,
     );
   });
 
