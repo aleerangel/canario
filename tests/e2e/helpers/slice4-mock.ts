@@ -3,6 +3,10 @@ import { expect, type Page } from '@playwright/test';
 import type { CreditCardSummaryDto } from '../../../src/domain/contracts/cards';
 import type { CategoryDto } from '../../../src/domain/contracts/categories';
 import type {
+  DashboardResponseDto,
+  DashboardScope,
+} from '../../../src/domain/contracts/dashboard';
+import type {
   AllocationRuleDto,
   AllocationSuggestionDto,
   ApplyAllocationsResponse,
@@ -11,8 +15,15 @@ import type {
   RecurrenceDto,
 } from '../../../src/domain/contracts/planning';
 import type { AccountSummaryDto } from '../../../src/domain/contracts/wallet';
-import { addDaysToIsoDate, getTodayInSaoPaulo } from '../../../src/domain/date';
-import { MAX_PERCENT_BPS } from '../../../src/domain/planning';
+import {
+  addDaysToIsoDate,
+  addMonthsToYearMonth,
+  getTodayInSaoPaulo,
+} from '../../../src/domain/date';
+import {
+  aggregateSavingsGoalsProgress,
+  MAX_PERCENT_BPS,
+} from '../../../src/domain/planning';
 import { mockAuthenticatedSession, type MockUserProfile } from './auth-mock';
 
 export const SLICE4_IDS = {
@@ -47,6 +58,8 @@ export interface RecordedSlice4Mutation {
 
 export interface Slice4MockOptions {
   scenario?: PlanningMockScenario;
+  emptyBudgets?: boolean;
+  savingsContributionsByAccountId?: Record<string, number>;
   user?: Partial<MockUserProfile>;
   archiveCategoryOnDeleteIds?: string[];
 }
@@ -74,6 +87,7 @@ export async function assertStrictSlice4A11y(
     (v) =>
       v.impact === 'critical' ||
       v.impact === 'serious' ||
+      v.impact === 'moderate' ||
       v.id === 'label-content-name-mismatch' ||
       v.id === 'nested-interactive',
   );
@@ -410,53 +424,63 @@ export async function mockSlice4PlanningApi(
     updatedAt: string;
   }
 
-  let budgets: InternalBudget[] = [
-    {
-      id: SLICE4_IDS.budgetFoodCap,
-      budgetKind: 'expense_cap',
-      scope: 'all',
-      categoryId: SLICE4_IDS.catFood,
-      targetAccountId: null,
-      mode: 'fixed_cents',
-      targetValue: 200_000,
-      consolidatedCents: 132_000,
-      plannedTotalCents: 152_000,
-      active: true,
-      version: 1,
-      createdAt: '2026-01-01T10:00:00.000Z',
-      updatedAt: '2026-12-01T10:00:00.000Z',
-    },
-    {
-      id: SLICE4_IDS.budgetLeisureCap,
-      budgetKind: 'expense_cap',
-      scope: 'all',
-      categoryId: SLICE4_IDS.catLeisure,
-      targetAccountId: null,
-      mode: 'percent_of_expected_income',
-      targetValue: 1000, // 10%
-      consolidatedCents: 148_000,
-      plannedTotalCents: 148_000,
-      active: true,
-      version: 1,
-      createdAt: '2026-01-01T10:00:00.000Z',
-      updatedAt: '2026-12-01T10:00:00.000Z',
-    },
-    {
-      id: SLICE4_IDS.budgetEmergencyGoal,
-      budgetKind: 'savings_goal',
-      scope: 'all',
-      categoryId: null,
-      targetAccountId: SLICE4_IDS.accEmergency,
-      mode: 'percent_of_expected_income',
-      targetValue: 1500, // 15%
-      consolidatedCents: 150_000,
-      plannedTotalCents: 150_000,
-      active: true,
-      version: 1,
-      createdAt: '2026-01-01T10:00:00.000Z',
-      updatedAt: '2026-12-01T10:00:00.000Z',
-    },
-  ];
+  let budgets: InternalBudget[] = options.emptyBudgets
+    ? []
+    : [
+        {
+          id: SLICE4_IDS.budgetFoodCap,
+          budgetKind: 'expense_cap',
+          scope: 'all',
+          categoryId: SLICE4_IDS.catFood,
+          targetAccountId: null,
+          mode: 'fixed_cents',
+          targetValue: 200_000,
+          consolidatedCents: 132_000,
+          plannedTotalCents: 152_000,
+          active: true,
+          version: 1,
+          createdAt: '2026-01-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: SLICE4_IDS.budgetLeisureCap,
+          budgetKind: 'expense_cap',
+          scope: 'all',
+          categoryId: SLICE4_IDS.catLeisure,
+          targetAccountId: null,
+          mode: 'percent_of_expected_income',
+          targetValue: 1000, // 10%
+          consolidatedCents: 148_000,
+          plannedTotalCents: 148_000,
+          active: true,
+          version: 1,
+          createdAt: '2026-01-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: SLICE4_IDS.budgetEmergencyGoal,
+          budgetKind: 'savings_goal',
+          scope: 'all',
+          categoryId: null,
+          targetAccountId: SLICE4_IDS.accEmergency,
+          mode: 'percent_of_expected_income',
+          targetValue: 1500, // 15%
+          consolidatedCents: 150_000,
+          plannedTotalCents: 150_000,
+          active: true,
+          version: 1,
+          createdAt: '2026-01-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+        },
+      ];
+
+  const savingsByAccountId = new Map<string, number>(
+    Object.entries(options.savingsContributionsByAccountId ?? {}),
+  );
+  const savingsTotalCents = Array.from(savingsByAccountId.values()).reduce(
+    (sum, cents) => sum + Math.max(0, cents),
+    0,
+  );
 
   function toBudgetWithProgress(b: InternalBudget): BudgetWithProgressDto {
     const cat = b.categoryId ? categories.find((c) => c.id === b.categoryId) : null;
@@ -738,16 +762,24 @@ export async function mockSlice4PlanningApi(
       mutations.push({ method, pathname, body, idempotencyKey });
       seq += 1;
       const nowIso = new Date().toISOString();
+      const budgetKind = (body.budgetKind as 'expense_cap' | 'savings_goal') ?? 'expense_cap';
+      const targetAccountId = (body.targetAccountId as string | null) ?? null;
+      const initialSavedCents =
+        budgetKind === 'savings_goal'
+          ? targetAccountId
+            ? Math.max(0, savingsByAccountId.get(targetAccountId) ?? 0)
+            : savingsTotalCents
+          : 0;
       const created: InternalBudget = {
         id: makeUuid('77777777', seq),
-        budgetKind: (body.budgetKind as 'expense_cap' | 'savings_goal') ?? 'expense_cap',
+        budgetKind,
         scope: (body.scope as 'all' | 'personal' | 'business') ?? 'all',
         categoryId: (body.categoryId as string | null) ?? null,
-        targetAccountId: (body.targetAccountId as string | null) ?? null,
+        targetAccountId,
         mode: (body.mode as 'fixed_cents' | 'percent_of_expected_income') ?? 'fixed_cents',
         targetValue: Number(body.targetValue ?? 0),
-        consolidatedCents: 0,
-        plannedTotalCents: 0,
+        consolidatedCents: initialSavedCents,
+        plannedTotalCents: initialSavedCents,
         active: body.active !== false,
         version: 1,
         createdAt: nowIso,
@@ -1048,6 +1080,104 @@ export async function mockSlice4PlanningApi(
     }
 
     await route.fallback();
+  });
+
+  // ---- Dashboard (/painel) refletindo metas ativas de dinheiro guardado ----
+  await page.route('**/api/v1/dashboard**', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+
+    const url = new URL(route.request().url());
+    const month = url.searchParams.get('month') ?? currentMonth;
+    const rawScope = url.searchParams.get('scope') ?? 'all';
+    const scope: DashboardScope =
+      rawScope === 'personal' || rawScope === 'business' ? rawScope : 'all';
+    const evolutionMonths = url.searchParams.get('evolutionMonths') === '12' ? 12 : 6;
+
+    const plannedIncomeCents = expectedIncomeByScope[scope];
+    const consolidatedIncomeCents =
+      scope === 'business' ? 300_000 : scope === 'personal' ? 1_200_000 : 1_500_000;
+    const consolidatedExpenseCents =
+      scope === 'business' ? 120_000 : scope === 'personal' ? 420_000 : 540_000;
+    const plannedExpenseCents =
+      scope === 'business' ? 155_000 : scope === 'personal' ? 520_000 : 675_000;
+    const consolidatedBalanceCents = consolidatedIncomeCents - consolidatedExpenseCents;
+    const savingsRateBps =
+      consolidatedIncomeCents > 0
+        ? Math.round((consolidatedBalanceCents * MAX_PERCENT_BPS) / consolidatedIncomeCents)
+        : null;
+
+    const activeGoals =
+      scope === 'business'
+        ? []
+        : budgets
+            .filter(
+              (b) =>
+                b.active &&
+                b.budgetKind === 'savings_goal' &&
+                (b.scope === 'all' || b.scope === 'personal'),
+            )
+            .map((b) => ({
+              mode: b.mode,
+              targetValue: b.targetValue,
+              targetAccountId: b.targetAccountId,
+            }));
+
+    const savingsGoalProgress =
+      scope !== 'business' && activeGoals.length > 0
+        ? aggregateSavingsGoalsProgress({
+            goals: activeGoals,
+            expectedIncomeCents: plannedIncomeCents,
+            savingsTotalCents,
+            savingsByAccountId,
+          })
+        : undefined;
+
+    const payload: DashboardResponseDto = {
+      month,
+      scope,
+      evolutionMonths,
+      referenceDate,
+      todayPendingCard: { count: 0, overdueCount: 0, items: [] },
+      freeToSpend: {
+        freeCents: 1_450_000,
+        deficitCents: 0,
+        operationalTotalCents: 1_450_000,
+        upcomingUncoveredCents: 0,
+        curve60d: [{ date: referenceDate, balanceCents: 1_450_000 }],
+      },
+      walletCards: [],
+      monthlySummary: {
+        consolidated: {
+          incomeCents: consolidatedIncomeCents,
+          expenseCents: consolidatedExpenseCents,
+          balanceCents: consolidatedBalanceCents,
+          savingsRateBps,
+        },
+        planned: {
+          incomeCents: plannedIncomeCents,
+          expenseCents: plannedExpenseCents,
+          balanceCents: plannedIncomeCents - plannedExpenseCents,
+        },
+        ...(savingsGoalProgress ? { savingsGoalProgress } : {}),
+      },
+      categoriesBreakdown: { expenses: [], incomes: [] },
+      evolution: Array.from({ length: evolutionMonths }, (_, idx) => ({
+        month: addMonthsToYearMonth(month, -(evolutionMonths - 1 - idx)),
+        incomeCents: consolidatedIncomeCents,
+        expenseCents: consolidatedExpenseCents,
+        balanceCents: consolidatedBalanceCents,
+      })),
+      radar: [],
+    };
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(payload),
+    });
   });
 
   return {

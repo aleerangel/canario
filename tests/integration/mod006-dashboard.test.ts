@@ -606,4 +606,233 @@ describe('MOD-006 — Integracao PostgreSQL 16 (GET /api/v1/dashboard)', () => {
       expect(dashCard?.resolvedVisualTheme).toBe(card.resolvedVisualTheme);
     }
   });
+
+  it('popula monthlySummary.savingsGoalProgress com metas savings_goal ativas e omite em scope=business ou sem meta ativa (CR-020)', async () => {
+    const userA = await createAuthenticatedTestUser(connection.db, {
+      email: 'dashboard-savings-a@canario.test',
+      name: 'Titular Metas A',
+    });
+    const userB = await createAuthenticatedTestUser(connection.db, {
+      email: 'dashboard-savings-b@canario.test',
+      name: 'Titular Metas B',
+    });
+
+    const today = getTodayInSaoPaulo();
+    const currentMonth = getYearMonthFromIsoDate(today);
+
+    // Contas do usuario A: operacional + caixinha de meta + reserva de emergencia
+    const opRes = await userA.requestJson<{ account: { id: string } }>('/api/v1/accounts', {
+      method: 'POST',
+      body: { name: 'Conta Principal', role: 'operational', initialBalanceCents: 1_000_000 },
+    });
+    const goalPocketRes = await userA.requestJson<{ account: { id: string } }>('/api/v1/accounts', {
+      method: 'POST',
+      body: {
+        name: 'Caixinha Viagem',
+        role: 'goal_pocket',
+        initialBalanceCents: 0,
+        cdiPercentBps: 10_000,
+      },
+    });
+    const emergencyRes = await userA.requestJson<{ account: { id: string } }>('/api/v1/accounts', {
+      method: 'POST',
+      body: {
+        name: 'Reserva de Emergencia',
+        role: 'emergency_reserve',
+        initialBalanceCents: 0,
+        cdiPercentBps: 10_000,
+      },
+    });
+
+    const opId = opRes.body.account.id;
+    const goalPocketId = goalPocketRes.body.account.id;
+    const emergencyId = emergencyRes.body.account.id;
+
+    // Receitas no mes atual: R$ 6.000 pessoal (paga) + R$ 4.000 comercial (pendente no mes)
+    // Receita prevista: personal = 600_000, all = 1_000_000
+    await userA.requestJson('/api/v1/transactions', {
+      method: 'POST',
+      body: {
+        kind: 'income',
+        scope: 'personal',
+        status: 'paid',
+        amountCents: 600_000,
+        description: 'Salario',
+        dueDate: today,
+        paidDate: today,
+        accountId: opId,
+      },
+    });
+    await userA.requestJson('/api/v1/transactions', {
+      method: 'POST',
+      body: {
+        kind: 'income',
+        scope: 'business',
+        status: 'pending',
+        amountCents: 400_000,
+        description: 'Projeto PJ',
+        dueDate: today,
+        accountId: opId,
+      },
+    });
+
+    // Aportes no mes: R$ 400 na Caixinha Viagem + R$ 300 na Reserva de Emergencia (total 70_000)
+    // + Rendimento de R$ 50 na Caixinha Viagem (NAO conta como aporte, BR-010/BR-003)
+    await userA.requestJson('/api/v1/transfers', {
+      method: 'POST',
+      body: {
+        sourceAccountId: opId,
+        destinationAccountId: goalPocketId,
+        amountCents: 40_000,
+        date: today,
+        description: 'Aporte Viagem',
+      },
+    });
+    await userA.requestJson('/api/v1/transfers', {
+      method: 'POST',
+      body: {
+        sourceAccountId: opId,
+        destinationAccountId: emergencyId,
+        amountCents: 30_000,
+        date: today,
+        description: 'Aporte Reserva',
+      },
+    });
+    await userA.requestJson(`/api/v1/accounts/${goalPocketId}/yield`, {
+      method: 'POST',
+      body: {
+        mode: 'yield_amount',
+        valueCents: 5_000,
+        date: today,
+      },
+    });
+
+    // Meta ativa de outro usuario (userB) nao pode vazar para userA
+    const userBBudgetRes = await userB.requestJson('/api/v1/budgets', {
+      method: 'POST',
+      body: {
+        budgetKind: 'savings_goal',
+        scope: 'all',
+        targetAccountId: null,
+        mode: 'fixed_cents',
+        targetValue: 500_000,
+        active: true,
+      },
+    });
+    expect(userBBudgetRes.status).toBe(201);
+
+    // Meta inativa do userA nao deve popular savingsGoalProgress
+    const inactiveBudgetRes = await userA.requestJson('/api/v1/budgets', {
+      method: 'POST',
+      body: {
+        budgetKind: 'savings_goal',
+        scope: 'all',
+        targetAccountId: null,
+        mode: 'fixed_cents',
+        targetValue: 100_000,
+        active: false,
+      },
+    });
+    expect(inactiveBudgetRes.status).toBe(201);
+
+    const dashWithoutActiveRes = await userA.requestJson<DashboardResponseDto>(
+      `/api/v1/dashboard?month=${currentMonth}&scope=all&evolutionMonths=6`,
+    );
+    expect(dashWithoutActiveRes.status).toBe(200);
+    expect(
+      dashboardResponseSchema.parse(dashWithoutActiveRes.body).monthlySummary.savingsGoalProgress,
+    ).toBeUndefined();
+
+    // 1. Cria meta especifica ativa na Caixinha Viagem (R$ 1.000,00 fixo)
+    const specificGoalRes = await userA.requestJson('/api/v1/budgets', {
+      method: 'POST',
+      body: {
+        budgetKind: 'savings_goal',
+        scope: 'personal',
+        targetAccountId: goalPocketId,
+        mode: 'fixed_cents',
+        targetValue: 100_000,
+        active: true,
+      },
+    });
+    expect(specificGoalRes.status).toBe(201);
+
+    // Deve considerar apenas o aporte da Caixinha Viagem (40_000), ignorando Reserva (30_000) e yield (5_000)
+    const dashSpecificRes = await userA.requestJson<DashboardResponseDto>(
+      `/api/v1/dashboard?month=${currentMonth}&scope=personal&evolutionMonths=6`,
+    );
+    expect(dashSpecificRes.status).toBe(200);
+    const dashSpecific = dashboardResponseSchema.parse(dashSpecificRes.body);
+    expect(dashSpecific.monthlySummary.savingsGoalProgress).toEqual({
+      targetCents: 100_000,
+      achievedCents: 40_000,
+      percentBps: 4_000,
+    });
+
+    // 2. Adiciona meta global percentual (10% da receita mensal prevista) -> combina com a especifica
+    // sem duplicar os aportes da Caixinha Viagem!
+    const globalPercentGoalRes = await userA.requestJson('/api/v1/budgets', {
+      method: 'POST',
+      body: {
+        budgetKind: 'savings_goal',
+        scope: 'all',
+        targetAccountId: null,
+        mode: 'percent_of_expected_income',
+        targetValue: 1_000, // 10%
+        active: true,
+      },
+    });
+    expect(globalPercentGoalRes.status).toBe(201);
+
+    // Em scope=all: receita prevista = 1_000_000 -> 10% = 100_000 + fixa 100_000 = 200_000
+    // Aportes totais (sem duplicar Caixinha Viagem) = 40_000 + 30_000 = 70_000 -> 3500 bps (35%)
+    const dashAllRes = await userA.requestJson<DashboardResponseDto>(
+      `/api/v1/dashboard?month=${currentMonth}&scope=all&evolutionMonths=6`,
+    );
+    expect(dashAllRes.status).toBe(200);
+    const dashAll = dashboardResponseSchema.parse(dashAllRes.body);
+    expect(dashAll.monthlySummary.savingsGoalProgress).toEqual({
+      targetCents: 200_000,
+      achievedCents: 70_000,
+      percentBps: 3_500,
+    });
+
+    // Em scope=personal: receita prevista = 600_000 -> 10% = 60_000 + fixa 100_000 = 160_000
+    // Aportes totais = 70_000 -> round(70_000 / 160_000 * 10_000) = 4375 bps
+    const dashPersonalRes = await userA.requestJson<DashboardResponseDto>(
+      `/api/v1/dashboard?month=${currentMonth}&scope=personal&evolutionMonths=6`,
+    );
+    expect(dashPersonalRes.status).toBe(200);
+    const dashPersonal = dashboardResponseSchema.parse(dashPersonalRes.body);
+    expect(dashPersonal.monthlySummary.savingsGoalProgress).toEqual({
+      targetCents: 160_000,
+      achievedCents: 70_000,
+      percentBps: 4_375,
+    });
+
+    // Em scope=business: savingsGoalProgress DEVE ser omitido (undefined) mesmo havendo metas ativas
+    const dashBizRes = await userA.requestJson<DashboardResponseDto>(
+      `/api/v1/dashboard?month=${currentMonth}&scope=business&evolutionMonths=6`,
+    );
+    expect(dashBizRes.status).toBe(200);
+    const dashBiz = dashboardResponseSchema.parse(dashBizRes.body);
+    expect(dashBiz.monthlySummary.savingsGoalProgress).toBeUndefined();
+
+    // Garante zero escritas no PostgreSQL com metas ativas (transacao READ ONLY)
+    const readOnlyResult = await connection.db.transaction(async (tx) => {
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      return getDashboardOverview(tx as unknown as typeof connection.db, userA.user.id, {
+        month: currentMonth,
+        scope: 'all',
+        evolutionMonths: 6,
+      });
+    });
+    expect(
+      dashboardResponseSchema.parse(readOnlyResult).monthlySummary.savingsGoalProgress,
+    ).toEqual({
+      targetCents: 200_000,
+      achievedCents: 70_000,
+      percentBps: 3_500,
+    });
+  });
 });

@@ -42,6 +42,11 @@ export interface BudgetSheetProps {
   commercialEnabled: boolean;
 }
 
+const KIND_OPTIONS: readonly SegmentedControlOption<BudgetKind>[] = [
+  { value: 'expense_cap', label: 'Teto de despesa' },
+  { value: 'savings_goal', label: 'Meta de aporte' },
+];
+
 const MODE_OPTIONS: readonly SegmentedControlOption<BudgetMode>[] = [
   { value: 'fixed_cents', label: 'Valor fixo (R$)' },
   { value: 'percent_of_expected_income', label: '% da receita' },
@@ -74,7 +79,10 @@ export function BudgetSheet({
   const deleteGuard = useSubmissionGuard();
 
   const isEditing = Boolean(budget);
-  const budgetKind: BudgetKind = budget?.budgetKind ?? initialKind;
+  const [selectedKind, setSelectedKind] = useState<BudgetKind>(
+    budget?.budgetKind ?? initialKind,
+  );
+  const budgetKind: BudgetKind = budget ? budget.budgetKind : selectedKind;
 
   const expenseCategories = useMemo(
     () =>
@@ -101,6 +109,7 @@ export function BudgetSheet({
   const [mode, setMode] = useState<BudgetMode>('fixed_cents');
   const [amountCents, setAmountCents] = useState(0);
   const [percentText, setPercentText] = useState('10');
+  const [percentTouched, setPercentTouched] = useState(false);
   const [valueError, setValueError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -117,8 +126,10 @@ export function BudgetSheet({
     setValueError(null);
     setFormError(null);
     setDeleteConfirmOpen(false);
+    setPercentTouched(false);
 
     if (budget) {
+      setSelectedKind(budget.budgetKind);
       setScope(budget.scope);
       setCategoryId(budget.categoryId ?? ALL_TARGET_VALUE);
       setTargetAccountId(budget.targetAccountId ?? ALL_TARGET_VALUE);
@@ -131,6 +142,7 @@ export function BudgetSheet({
         setPercentText(String(Number((budget.targetValue / 100).toFixed(2))));
       }
     } else {
+      setSelectedKind(initialKind);
       setScope('all');
       setCategoryId(expenseCategories[0]?.id ?? ALL_TARGET_VALUE);
       setTargetAccountId(ALL_TARGET_VALUE);
@@ -139,6 +151,15 @@ export function BudgetSheet({
       setPercentText(initialKind === 'savings_goal' ? '15' : '10');
     }
   }, [open, budget, initialKind, expenseCategories, submitGuard, deleteGuard]);
+
+  function handleKindChange(nextKind: BudgetKind) {
+    setSelectedKind(nextKind);
+    setValueError(null);
+    setFormError(null);
+    if (!percentTouched) {
+      setPercentText(nextKind === 'savings_goal' ? '15' : '10');
+    }
+  }
 
   const effectiveScope: BudgetScope = commercialEnabled ? scope : 'all';
   const expectedIncomeCents = expectedIncomeByScope[effectiveScope] ?? 0;
@@ -323,6 +344,17 @@ export function BudgetSheet({
           ) : null}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+            {!isEditing ? (
+              <SegmentedControl
+                label="Tipo de orçamento"
+                options={KIND_OPTIONS}
+                value={selectedKind}
+                onValueChange={handleKindChange}
+                disabled={isSubmitting}
+                fullWidth
+              />
+            ) : null}
+
             {budgetKind === 'expense_cap' ? (
               <Select
                 label="Categoria"
@@ -395,6 +427,7 @@ export function BudgetSheet({
                   inputMode="decimal"
                   value={percentText}
                   onChange={(event) => {
+                    setPercentTouched(true);
                     setPercentText(event.target.value);
                     if (valueError) setValueError(null);
                   }}

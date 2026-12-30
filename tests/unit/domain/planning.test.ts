@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aggregateSavingsGoalsProgress,
   buildClampedIsoDate,
   calculateAllocationPlan,
   calculateBudgetTargetCents,
@@ -222,6 +223,100 @@ describe('Domain: Planejamento — Orcamentos, Metas e Distribuicao (BR-010)', (
     expect(
       calculateSavingsGoalProgress({ targetCents: 200_000, achievedCents: 250_000 }),
     ).toMatchObject({ status: 'achieved', percentBps: 12_500, remainingCents: 0 });
+  });
+
+  it('agrega multiplas metas de dinheiro guardado respeitando targetAccountId e evitando dupla contagem (CR-020)', () => {
+    const accA = '11111111-1111-4111-8111-111111111111';
+    const accB = '22222222-2222-4222-8222-222222222222';
+    const byAccount = new Map<string, number>([
+      [accA, 40_000],
+      [accB, 60_000],
+    ]);
+
+    // Sem metas ativas -> undefined
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [],
+        expectedIncomeCents: 500_000,
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toBeUndefined();
+
+    // Meta percentual com receita prevista 0 -> alvo resolvido 0 -> undefined
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [{ mode: 'percent_of_expected_income', targetValue: 1_500, targetAccountId: null }],
+        expectedIncomeCents: 0,
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toBeUndefined();
+
+    // Meta especifica por caixinha contabiliza apenas aportes da caixinha alvo
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [{ mode: 'fixed_cents', targetValue: 100_000, targetAccountId: accA }],
+        expectedIncomeCents: 500_000,
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toEqual({
+      targetCents: 100_000,
+      achievedCents: 40_000,
+      percentBps: 4_000,
+    });
+
+    // Duas metas especificas na mesma caixinha somam os alvos sem duplicar o aporte da caixinha
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [
+          { mode: 'fixed_cents', targetValue: 100_000, targetAccountId: accA },
+          { mode: 'fixed_cents', targetValue: 60_000, targetAccountId: accA },
+        ],
+        expectedIncomeCents: 500_000,
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toEqual({
+      targetCents: 160_000,
+      achievedCents: 40_000,
+      percentBps: 2_500,
+    });
+
+    // Duas metas especificas em caixinhas distintas somam alvos e aportes respectivos
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [
+          { mode: 'fixed_cents', targetValue: 100_000, targetAccountId: accA },
+          { mode: 'percent_of_expected_income', targetValue: 2_000, targetAccountId: accB },
+        ],
+        expectedIncomeCents: 500_000, // 20% = 100_000 -> total alvo = 200_000
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toEqual({
+      targetCents: 200_000,
+      achievedCents: 100_000,
+      percentBps: 5_000,
+    });
+
+    // Meta global + meta especifica nao duplica aportes da caixinha especifica
+    expect(
+      aggregateSavingsGoalsProgress({
+        goals: [
+          { mode: 'fixed_cents', targetValue: 150_000, targetAccountId: null },
+          { mode: 'fixed_cents', targetValue: 50_000, targetAccountId: accA },
+        ],
+        expectedIncomeCents: 500_000,
+        savingsTotalCents: 100_000,
+        savingsByAccountId: byAccount,
+      }),
+    ).toEqual({
+      targetCents: 200_000,
+      achievedCents: 100_000,
+      percentBps: 5_000,
+    });
   });
 
   it('calcula sugestoes de distribuicao misturando percentual e valor fixo', () => {

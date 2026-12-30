@@ -95,7 +95,8 @@ test.describe('Planejamento (/planejar — SLICE-4-QA, MOD-005, REQ-010/011, BR-
 
     if (testInfo.project.name === 'iphone-390') {
       const budTargets = [
-        { label: '+ Teto topo', locator: page.getByRole('button', { name: 'Teto' }).first() },
+        { label: '+ Orçamento topo', locator: page.getByRole('button', { name: 'Orçamento' }) },
+        { label: '+ Teto', locator: page.getByRole('button', { name: 'Teto' }) },
         { label: '+ Meta', locator: page.getByRole('button', { name: 'Meta' }) },
       ];
       for (const target of budTargets) {
@@ -250,8 +251,8 @@ test.describe('Planejamento (/planejar — SLICE-4-QA, MOD-005, REQ-010/011, BR-
     await expect(page.getByText('R$ 1.480,00 / R$ 1.625,00')).toBeVisible();
     await expect(page.getByText('R$ 1.500,00 / R$ 2.437,50')).toBeVisible();
 
-    // 1. Criar novo Teto de Despesa em valor fixo (R$ 850,00) para Transporte
-    await page.getByRole('button', { name: 'Teto' }).first().click();
+    // 1. Criar novo Teto de Despesa em valor fixo (R$ 850,00) para Transporte via botão principal + Orçamento
+    await page.getByRole('button', { name: 'Orçamento' }).click();
     const capDialog = page.getByRole('dialog');
     await expect(capDialog).toBeVisible();
     await expect(capDialog).toContainText('Novo teto de despesa');
@@ -330,6 +331,193 @@ test.describe('Planejamento (/planejar — SLICE-4-QA, MOD-005, REQ-010/011, BR-
 
     await assertNoMonetaryEllipsis(page);
     await assertNoHorizontalOverflow(page);
+  });
+
+  test('CR-020: criação de Meta de Dinheiro Guardado (savings_goal) a partir do estado vazio em /planejar e reflexo em /painel', async ({
+    page,
+  }, testInfo) => {
+    const controller = await mockSlice4PlanningApi(page, {
+      emptyBudgets: true,
+      savingsContributionsByAccountId: {
+        [SLICE4_IDS.accWedding]: 120_000, // R$ 1.200,00 aportados no mês
+      },
+    });
+    await page.goto('/planejar');
+
+    // 1. Aba Orçamentos em estado vazio (0 tetos e 0 metas)
+    await page.getByRole('tab', { name: 'Orçamentos' }).click();
+    await expect(page.getByText('Nenhum orçamento configurado')).toBeVisible();
+    const emptyCta = page.getByRole('button', { name: 'Criar orçamento' });
+    const topAddButton = page.getByRole('button', { name: 'Orçamento', exact: true });
+    await expect(emptyCta).toBeVisible();
+    await expect(topAddButton).toBeVisible();
+
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoInternalSpecCodes(page);
+    await assertStrictSlice4A11y(
+      page,
+      `/planejar aba Orçamentos vazia (${testInfo.project.name})`,
+    );
+
+    if (testInfo.project.name === 'iphone-390') {
+      for (const target of [
+        { label: 'Criar orçamento (estado vazio)', locator: emptyCta },
+        { label: '+ Orçamento (topo)', locator: topAddButton },
+      ]) {
+        const box = await target.locator.boundingBox();
+        expect(box, `Controle "${target.label}" deve estar visível`).not.toBeNull();
+        expect(box!.height, `"${target.label}" altura >= 44px`).toBeGreaterThanOrEqual(44);
+        expect(box!.width, `"${target.label}" largura >= 44px`).toBeGreaterThanOrEqual(44);
+      }
+    }
+
+    // 2. Abre BudgetSheet pelo CTA do estado vazio e alterna para Meta de aporte
+    await emptyCta.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('radiogroup', { name: 'Tipo de orçamento' })).toBeVisible();
+    await expect(sheet.getByRole('combobox', { name: /Categoria/i })).toBeVisible();
+
+    const goalOption = sheet.getByRole('radio', { name: 'Meta de aporte' });
+    await goalOption.click();
+
+    await expect(sheet).toContainText('Nova meta de dinheiro guardado');
+    await expect(sheet.getByRole('combobox', { name: /Categoria/i })).toHaveCount(0);
+    await expect(sheet.getByRole('combobox', { name: /Caixinha alvo/i })).toBeVisible();
+    await expect(sheet.getByLabel(/Meta mensal/i)).toBeVisible();
+
+    await assertNoHorizontalOverflow(page);
+    await assertStrictSlice4A11y(
+      page,
+      `BudgetSheet criação Meta de aporte a partir do estado vazio (${testInfo.project.name})`,
+    );
+
+    // 3. Preenche e persiste Meta de dinheiro guardado (R$ 2.000,00 para Caixinha Casamento)
+    await sheet.getByRole('combobox', { name: /Caixinha alvo/i }).click();
+    await page.getByRole('option', { name: 'Caixinha Casamento' }).click();
+
+    const targetInput = sheet.getByLabel(/Meta mensal/i);
+    await targetInput.click();
+    await targetInput.pressSequentially('200000'); // R$ 2.000,00
+    await expect(targetInput).toHaveValue('2.000,00');
+
+    await sheet.getByRole('button', { name: 'Salvar' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: /Meta de dinheiro guardado criada/i }),
+    ).toBeVisible();
+
+    const createGoalCall = controller
+      .getMutations()
+      .find(
+        (m) =>
+          m.method === 'POST' &&
+          m.pathname === '/api/v1/budgets' &&
+          m.body?.budgetKind === 'savings_goal',
+      );
+    expect(createGoalCall).toBeDefined();
+    expect(createGoalCall?.idempotencyKey).toBeTruthy();
+    expect(createGoalCall?.body?.categoryId).toBeNull();
+    expect(createGoalCall?.body?.targetAccountId).toBe(SLICE4_IDS.accWedding);
+    expect(createGoalCall?.body?.mode).toBe('fixed_cents');
+    expect(createGoalCall?.body?.targetValue).toBe(200_000);
+
+    // 4. Valida renderização com 0 tetos e 1 meta (divisor hairline + barra semantic.positive)
+    const budgetsCard = page.getByLabel('Tetos de despesas e metas de dinheiro guardado');
+    await expect(budgetsCard).toBeVisible();
+    await expect(
+      budgetsCard.getByRole('heading', { level: 2, name: 'Tetos de despesas' }),
+    ).toBeVisible();
+    await expect(
+      budgetsCard.getByText('Nenhum teto de despesa configurado para este recorte.'),
+    ).toBeVisible();
+    const internalCapBtn = budgetsCard.getByRole('button', { name: 'Teto' });
+    const internalGoalBtn = budgetsCard.getByRole('button', { name: 'Meta' });
+    await expect(internalCapBtn).toBeVisible();
+    await expect(internalGoalBtn).toBeVisible();
+
+    // Divisor hairline (DS-TOK-005) entre as seções
+    const hairlineDividers = budgetsCard.getByRole('separator');
+    expect(await hairlineDividers.count()).toBeGreaterThanOrEqual(2);
+    await expect(hairlineDividers.first()).toHaveClass(/bg-border-hairline/);
+
+    await expect(
+      budgetsCard.getByRole('heading', { level: 2, name: 'Metas de dinheiro guardado' }),
+    ).toBeVisible();
+    await expect(budgetsCard).toContainText('Caixinha Casamento');
+    await expect(budgetsCard).toContainText('R$ 1.200,00 / R$ 2.000,00');
+    await expect(budgetsCard).toContainText('60%');
+
+    const goalBar = budgetsCard.getByRole('progressbar', {
+      name: /Progresso da meta Caixinha Casamento/i,
+    });
+    await expect(goalBar).toBeVisible();
+    await expect(goalBar).toHaveAttribute('data-variant', 'goal');
+    await expect(goalBar.locator('[data-slot="progress-fill"]')).toHaveClass(
+      /bg-semantic-positive/,
+    );
+
+    await assertNoHorizontalOverflow(page);
+    await assertMinFontSize12px(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertNoInternalSpecCodes(page);
+    await assertStrictSlice4A11y(
+      page,
+      `/planejar aba Orçamentos com 0 tetos e 1 meta (${testInfo.project.name})`,
+    );
+
+    if (testInfo.project.name === 'iphone-390') {
+      for (const target of [
+        { label: '+ Orçamento topo', locator: topAddButton },
+        { label: '+ Teto interno', locator: internalCapBtn },
+        { label: '+ Meta interno', locator: internalGoalBtn },
+      ]) {
+        const box = await target.locator.boundingBox();
+        expect(box, `Controle "${target.label}" deve estar visível`).not.toBeNull();
+        expect(box!.height, `"${target.label}" altura >= 44px`).toBeGreaterThanOrEqual(44);
+        expect(box!.width, `"${target.label}" largura >= 44px`).toBeGreaterThanOrEqual(44);
+      }
+    }
+
+    // 5. Edição da meta preserva o tipo imutável (não exibe seletor Tipo de orçamento)
+    await budgetsCard.getByRole('button', { name: /Caixinha Casamento/i }).click();
+    const editSheet = page.getByRole('dialog');
+    await expect(editSheet).toBeVisible();
+    await expect(editSheet).toContainText('Editar meta de dinheiro guardado');
+    await expect(editSheet.getByRole('radiogroup', { name: 'Tipo de orçamento' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(editSheet).toBeHidden();
+
+    // 6. Reflexo no /painel: faixa Meta de aporte no rodapé do card Resumo Mensal
+    await page.goto('/painel');
+    const summaryCard = page.getByLabel('Resumo mensal');
+    await expect(summaryCard).toBeVisible();
+    await expect(summaryCard.getByText('Meta de aporte')).toBeVisible();
+    await expect(summaryCard.getByText('R$ 1.200,00 / R$ 2.000,00')).toBeVisible();
+    await expect(summaryCard.getByText('60%')).toBeVisible();
+
+    const dashboardGoalBar = summaryCard.getByRole('progressbar', {
+      name: 'Progresso da meta de aporte',
+    });
+    await expect(dashboardGoalBar).toBeVisible();
+    await expect(dashboardGoalBar).toHaveAttribute('data-variant', 'goal');
+    await expect(dashboardGoalBar.locator('[data-slot="progress-fill"]')).toHaveClass(
+      /bg-semantic-positive/,
+    );
+
+    await assertNoHorizontalOverflow(page);
+    await assertNoMonetaryEllipsis(page);
+    await assertStrictSlice4A11y(
+      page,
+      `/painel com faixa Meta de aporte (${testInfo.project.name})`,
+    );
+
+    // 7. Ocultação automática no escopo Comercial
+    await page.getByRole('radio', { name: 'Comercial' }).click();
+    await expect(summaryCard.getByText('Meta de aporte')).toHaveCount(0);
+    await expect(
+      summaryCard.getByRole('progressbar', { name: 'Progresso da meta de aporte' }),
+    ).toHaveCount(0);
   });
 
   test('Recorrências (BR-011): criação com materialização >= 60 dias, edição e pausa preservando lançamentos pagos', async ({
