@@ -1213,6 +1213,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         onOpenChange={setReserveSheetOpen}
         target={reserveTarget}
         billsPocket={billsPocket}
+        onNavigateToBillsPocket={onNavigate ? () => onNavigate('/carteira') : undefined}
       />
     </div>
   );

@@ -510,6 +510,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     getParentRoute: () => authenticatedLayoutRoute,
     path: '/extrato',
     component: function ExtratoRouteComponent() {
+      const go = useNavigatePath();
       return (
         <Suspense
           fallback={
@@ -520,7 +521,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
             </div>
           }
         >
-          <ExtractPage />
+          <ExtractPage onNavigate={go} />
         </Suspense>
       );
     },

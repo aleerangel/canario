@@ -784,6 +784,8 @@ describe('Tela /carteira — Patrimônio, Contas, Caixinhas, Bater Saldo e Bloqu
     expect(within(dialog).getByRole('heading', { name: 'Ajustar reserva' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Desreservar' })).toBeInTheDocument();
 
+    // CR-018: itens parcialmente reservados abrem em "Adicionar"; alternar para "Definir total" para usar "50%"
+    await user.click(within(dialog).getByRole('radio', { name: 'Definir total' }));
     await user.click(within(dialog).getByRole('button', { name: '50%' }));
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar reserva' }));
 
