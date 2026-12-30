@@ -39,17 +39,10 @@ const INVOICE_ID = '88888888-8888-4888-8888-888888888888';
 function makeWalletFixture(overrides?: {
   billsCdiPercentBps?: number | null;
   billsTotalYieldCents?: number;
-  billsProjection12mCents?: number | null;
 }) {
   const cdiPercentBps =
     overrides && 'billsCdiPercentBps' in overrides ? overrides.billsCdiPercentBps : null;
   const totalYieldCents = overrides?.billsTotalYieldCents ?? 0;
-  const proj12m =
-    overrides && 'billsProjection12mCents' in overrides
-      ? overrides.billsProjection12mCents
-      : cdiPercentBps !== null
-        ? 54_800
-        : null;
 
   return {
     patrimony: {
@@ -125,19 +118,7 @@ function makeWalletFixture(overrides?: {
         targetMonths: null,
         totalYieldCents,
         averageMonthlyContributionCents: 0,
-        cdiProjection:
-          cdiPercentBps !== null && proj12m !== null
-            ? {
-                annualCdiBps: 1415,
-                cdiPercentBps,
-                irRateBps: 2250,
-                netAnnualRateBps: 1097,
-                projectedNextMonthYieldCents: 4_560,
-                projected12MonthsYieldCents: proj12m,
-                progressBps: null,
-                requiredMonthlyContributionCents: null,
-              }
-            : null,
+        cdiProjection: null,
         archivedAt: null,
         version: 2,
         createdAt: '2026-01-01T10:00:00.000Z',
@@ -339,7 +320,6 @@ describe('CR-010 — Rendimento opcional (% CDI) e destino atômico na Caixinha 
           makeWalletFixture({
             billsCdiPercentBps: 10000,
             billsTotalYieldCents: 4_250,
-            billsProjection12mCents: 54_800,
           }),
           200,
         );
@@ -355,8 +335,12 @@ describe('CR-010 — Rendimento opcional (% CDI) e destino atômico na Caixinha 
     expect(within(billsCardWithCdi).getByText('100% CDI')).toBeInTheDocument();
     expect(within(billsCardWithCdi).getByText('Rendimento acumulado')).toBeInTheDocument();
     expect(within(billsCardWithCdi).getByText('+R$ 42,50')).toBeInTheDocument();
-    expect(within(billsCardWithCdi).getByText('Projeção líquida (12m)')).toBeInTheDocument();
-    expect(within(billsCardWithCdi).getByText('+R$ 548,00')).toBeInTheDocument();
+    // CR-019: bills_pocket não exibe Projeção líquida (12m) no card individual
+    expect(within(billsCardWithCdi).queryByText(/Projeção líquida/i)).not.toBeInTheDocument();
+    expect(within(billsCardWithCdi).getByRole('button', { name: 'Lançar rendimento' })).toBeInTheDocument();
+    expect(within(billsCardWithCdi).getByRole('button', { name: 'Sacar / Transferir' })).toBeInTheDocument();
+    expect(within(billsCardWithCdi).getByRole('button', { name: 'Depositar' })).toBeInTheDocument();
+    expect(within(billsCardWithCdi).getByRole('button', { name: 'Gerenciar' })).toBeInTheDocument();
     await expectNoA11yViolations(view2.container);
   });
 

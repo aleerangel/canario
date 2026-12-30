@@ -140,7 +140,7 @@ export function WalletYieldsCard({
         isArchived: item.isArchived,
         realizedPeriodCents,
         realizedYearCents: item.yearCents,
-        cdiPercentBps: null,
+        cdiPercentBps: activeAccount?.cdiPercentBps ?? null,
         irRateBps: null,
         projectedNextMonthYieldCents: null,
         projected12MonthsYieldCents: null,
@@ -330,6 +330,20 @@ export function WalletYieldsCard({
                     IR {formatBpsPercent(row.irRateBps!, 1)}
                   </span>
                 </>
+              ) : !row.isArchived && row.accountRole === 'bills_pocket' ? (
+                period === 'month' &&
+                row.realizedPeriodCents === 0 &&
+                row.realizedYearCents > 0 ? (
+                  <>
+                    <span className="money-value whitespace-nowrap">
+                      Ano: +{formatCentsToBRL(row.realizedYearCents)}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="whitespace-nowrap">Saldo volátil</span>
+                  </>
+                ) : (
+                  'Saldo volátil · sem projeção'
+                )
               ) : period === 'month' &&
                 row.realizedPeriodCents === 0 &&
                 row.realizedYearCents > 0 ? (
