@@ -624,28 +624,14 @@ export function WalletPage({ onNavigate }: WalletPageProps) {
                     className="mt-3"
                   />
 
-                  {billsPocket.cdiProjection !== null || billsPocket.totalYieldCents > 0 ? (
-                    <div className="grid grid-cols-2 gap-3 pt-3 mt-3 border-t border-border-hairline">
-                      {billsPocket.totalYieldCents > 0 ? (
-                        <div>
-                          <span className="block text-xs text-text-muted">
-                            Rendimento acumulado
-                          </span>
-                          <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
-                            +{formatCentsToBRL(billsPocket.totalYieldCents)}
-                          </strong>
-                        </div>
-                      ) : null}
-                      {billsPocket.cdiProjection !== null ? (
-                        <div>
-                          <span className="block text-xs text-text-muted">
-                            Projeção líquida (12m)
-                          </span>
-                          <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
-                            +{formatCentsToBRL(billsPocket.cdiProjection.projected12MonthsYieldCents)}
-                          </strong>
-                        </div>
-                      ) : null}
+                  {billsPocket.totalYieldCents > 0 ? (
+                    <div className="pt-3 mt-3 border-t border-border-hairline">
+                      <span className="block text-xs text-text-muted">
+                        Rendimento acumulado
+                      </span>
+                      <strong className="money-value whitespace-nowrap block text-xs sm:text-sm font-bold text-semantic-positive mt-0.5">
+                        +{formatCentsToBRL(billsPocket.totalYieldCents)}
+                      </strong>
                     </div>
                   ) : null}
 

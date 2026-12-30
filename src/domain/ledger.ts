@@ -43,6 +43,10 @@ export function isYieldSupportedRole(role: AccountRole): boolean {
   return role === 'bills_pocket' || role === 'goal_pocket' || role === 'emergency_reserve';
 }
 
+export function isYieldProjectionEligibleRole(role: AccountRole): boolean {
+  return role === 'goal_pocket' || role === 'emergency_reserve';
+}
+
 export function isGoalTargetSupportedRole(role: AccountRole): boolean {
   return role === 'goal_pocket' || role === 'emergency_reserve';
 }

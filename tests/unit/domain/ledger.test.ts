@@ -11,6 +11,7 @@ import {
   calculateRebalancedReservationCents,
   isGoalTargetSupportedRole,
   isNeutralMovementKind,
+  isYieldProjectionEligibleRole,
   isYieldSupportedRole,
   resolveDirectionForKind,
   splitInstallmentsCents,
@@ -298,11 +299,16 @@ describe('domain/ledger (BR-002, BR-003, BR-004, BR-008, BR-013)', () => {
     });
   });
 
-  it('distingue papeis que suportam rendimento CDI de papeis que suportam metas (CR-010)', () => {
+  it('distingue papeis que suportam rendimento CDI, papeis elegiveis a projecao e papeis que suportam metas (CR-010, CR-019)', () => {
     expect(isYieldSupportedRole('operational')).toBe(false);
     expect(isYieldSupportedRole('bills_pocket')).toBe(true);
     expect(isYieldSupportedRole('goal_pocket')).toBe(true);
     expect(isYieldSupportedRole('emergency_reserve')).toBe(true);
+
+    expect(isYieldProjectionEligibleRole('operational')).toBe(false);
+    expect(isYieldProjectionEligibleRole('bills_pocket')).toBe(false);
+    expect(isYieldProjectionEligibleRole('goal_pocket')).toBe(true);
+    expect(isYieldProjectionEligibleRole('emergency_reserve')).toBe(true);
 
     expect(isGoalTargetSupportedRole('operational')).toBe(false);
     expect(isGoalTargetSupportedRole('bills_pocket')).toBe(false);

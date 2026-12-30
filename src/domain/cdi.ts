@@ -1,6 +1,6 @@
 import { diffDaysIsoDate, isValidYearMonth } from './date';
 import { AppError } from './errors';
-import { isYieldSupportedRole, type AccountRole } from './ledger';
+import { isYieldProjectionEligibleRole, type AccountRole } from './ledger';
 import {
   assertBasisPoints,
   assertNonNegativeCents,
@@ -283,7 +283,7 @@ export function buildWalletYieldOverview(
   for (const account of input.accounts) {
     if (
       account.isArchived ||
-      !isYieldSupportedRole(account.accountRole) ||
+      !isYieldProjectionEligibleRole(account.accountRole) ||
       account.cdiProjection === null
     ) {
       continue;
