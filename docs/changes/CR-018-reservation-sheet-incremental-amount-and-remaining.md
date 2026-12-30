@@ -1,7 +1,7 @@
 ---
 doc_id: CR-018
 title: Melhoria de UX no diálogo de Ajustar reserva (exibir quanto falta reservar e modo incremental de adição)
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -151,16 +151,16 @@ Substituir o grid 2×1 atual (`reservation-sheet.tsx:204-217`) por um bloco adap
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Exibição de "Falta reservar":** Em todas as 4 superfícies (Carteira, Cartões/Faturas, Painel/Radar e Extrato), `ReservationSheet` exibe explicitamente `Já reservado`, `Falta reservar` e `Livre na Caixinha` em `tabular-nums`, sem truncamento (`ellipsis`) e sem overflow horizontal em `390×844` e `1920×1080` (inclusive com valores `≥ R$ 10.000,00`).
-- [ ] **Modo incremental para itens parcialmente reservados:** Ao abrir `ReservationSheet` para despesa ou fatura parcialmente reservada (ex.: total `R$ 500,00`, já reservado `R$ 348,60`, livre `R$ 25,00`), o controle segmentado abre em **`Adicionar`** com `MoneyInput` em `R$ 0,00`; ao informar `25,00` (ou tocar em `+ Livre (R$ 25,00)`), exibe a pré-visualização `Novo total reservado: R$ 373,60` e `Faltará R$ 126,40`, enviando `PATCH /api/v1/reservations/:id` com `reservedAmountCents: 37360`.
-- [ ] **Preservação de definir total, reduzir e desreservar (`BR-004`, `REQ-006`):** No modo **`Definir total`** (para itens parcialmente reservados) e no fluxo direto (para itens sem reserva ou 100% reservados), o usuário consegue definir qualquer valor total válido, reduzir a reserva (`PATCH`) ou desreservar completamente (`DELETE`).
-- [ ] **Validações inline e casos de borda (`DS-COMP-002`, `DS-PRIN-001`):**
+- [x] **Exibição de "Falta reservar":** Em todas as 4 superfícies (Carteira, Cartões/Faturas, Painel/Radar e Extrato), `ReservationSheet` exibe explicitamente `Já reservado`, `Falta reservar` e `Livre na Caixinha` em `tabular-nums`, sem truncamento (`ellipsis`) e sem overflow horizontal em `390×844` e `1920×1080` (inclusive com valores `≥ R$ 10.000,00`).
+- [x] **Modo incremental para itens parcialmente reservados:** Ao abrir `ReservationSheet` para despesa ou fatura parcialmente reservada (ex.: total `R$ 500,00`, já reservado `R$ 348,60`, livre `R$ 25,00`), o controle segmentado abre em **`Adicionar`** com `MoneyInput` em `R$ 0,00`; ao informar `25,00` (ou tocar em `+ Livre (R$ 25,00)`), exibe a pré-visualização `Novo total reservado: R$ 373,60` e `Faltará R$ 126,40`, enviando `PATCH /api/v1/reservations/:id` com `reservedAmountCents: 37360`.
+- [x] **Preservação de definir total, reduzir e desreservar (`BR-004`, `REQ-006`):** No modo **`Definir total`** (para itens parcialmente reservados) e no fluxo direto (para itens sem reserva ou 100% reservados), o usuário consegue definir qualquer valor total válido, reduzir a reserva (`PATCH`) ou desreservar completamente (`DELETE`).
+- [x] **Validações inline e casos de borda (`DS-COMP-002`, `DS-PRIN-001`):**
   - Bloqueia adição `=== R$ 0,00` com mensagem inline;
   - Bloqueia adição maior que `Falta reservar` com mensagem inline explícita;
   - Bloqueia adição maior que `Livre na Caixinha` com mensagem inline explícita e atalho para a Caixinha de Contas quando disponível;
   - Itens 100% reservados abrem diretamente em `Definir total` com `Falta reservar: R$ 0,00` em `semantic.positive` e sem exibir a aba `Adicionar`.
-- [ ] **Paridade em Painel/Radar e Extrato:** Abrir `Ajustar reserva` de uma despesa já reservada no Painel/Radar ou no Extrato resolve corretamente `reservationId`/`reservationVersion`, exibe o título `Ajustar reserva`, permite adicionar/reduzir (`PATCH`) e desreservar (`DELETE`) sem erro de reserva duplicada.
-- [ ] **Testes automatizados e CI (`GOV-CI-001`):**
+- [x] **Paridade em Painel/Radar e Extrato:** Abrir `Ajustar reserva` de uma despesa já reservada no Painel/Radar ou no Extrato resolve corretamente `reservationId`/`reservationVersion`, exibe o título `Ajustar reserva`, permite adicionar/reduzir (`PATCH`) e desreservar (`DELETE`) sem erro de reserva duplicada.
+- [x] **Testes automatizados e CI (`GOV-CI-001`):**
   - Testes de componente cobrindo `ReservationSheet` nos 3 estados (sem reserva, parcial, 100%), modo `Adicionar` + atalhos `+ Livre`/`Completar`, validações de excesso (saldo livre e restante), alternância para `Definir total` e resolução de reserva no Extrato/Painel;
   - Testes E2E (Playwright `390×844` e `1920×1080`) validando adição incremental em reserva parcial, pré-visualização, zero truncamento monetário e zero violações `axe-core` WCAG 2.1 AA;
   - Os 4 portões do CI (`GOV-CI-001`: docs/lint/typecheck, testes unitários/componente, integração Postgres e E2E Playwright) passando verdes.
@@ -169,4 +169,15 @@ Substituir o grid 2×1 atual (`reservation-sheet.tsx:204-217`) por um bloco adap
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de verificação:** `2026-12-30`
+- **Branch:** `fix/cr-018-reservation-sheet-incremental-amount`
+- **Commits entregues:**
+  - `008621b` — `docs(cr): registrar CR-018 aprovado para melhoria de UX no diálogo de Ajustar reserva`
+  - `3aa95ca` — `fix(reservas): exibe quanto falta reservar, modo incremental de adição e paridade no ReservationSheet (CR-018)` (`AGT-FE-001`)
+  - `21911f8` — `test(e2e): auditar modo incremental, Falta reservar e paridade no ReservationSheet (CR-018)` (`AGT-QA-001`)
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos em `src/**` ou `docs/**`; 0 violações críticas/sérias `axe-core` WCAG 2.1 AA em `iphone-390` `390×844` e `desktop-1920` `1920×1080`; 0 truncamento monetário inclusive para valores `>= R$ 10.000,00`).
+- **Evidências dos 4 Portões do CI (`GOV-CI-001`):**
+  - **Portão 1:** `python3 scripts/validate-docs.py --strict-approved` (29 docs canônicos / 63 arquivos Markdown OK), `npm run typecheck` (0 erros) e `npm run lint` (0 erros/avisos).
+  - **Portão 2:** `npm run test:unit` (19 arquivos / 95 testes) e `npm run test:components` (25 arquivos / 148 testes, incluindo `reservation-sheet.test.tsx` e `wallet-page.test.tsx`).
+  - **Portão 3:** `npm run test:integration` em PostgreSQL 16 efêmero (14 arquivos / 62 testes).
+  - **Portão 4:** `npm run build` (Worker + Client OK) e `npm run test:e2e` Playwright em `iphone-390` e `desktop-1920` (`177 passed, 1 skipped, 0 failed`, incluindo `cr018-reservation-sheet-incremental-amount.spec.ts` e atualização compatível de `cr015-bills-pocket-list-all-reservations.spec.ts`).
