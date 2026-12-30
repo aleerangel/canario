@@ -6,7 +6,7 @@
  */
 
 const SHELL_CACHE = 'canario-app-shell-v1';
-const STATIC_CACHE = 'canario-static-v1';
+const STATIC_CACHE = 'canario-static-v2';
 const SHELL_URLS = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
