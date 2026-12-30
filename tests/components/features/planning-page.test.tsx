@@ -741,4 +741,184 @@ describe('Tela Planejar (/planejar) e Folha de Sugestão de Distribuição (Fati
     expect(within(dialog).getByText('Reserva de Emergência')).toBeInTheDocument();
     expect(within(dialog).getByText('Caixinha Casamento')).toBeInTheDocument();
   });
+
+  it('permite criar Meta de aporte a partir do estado vazio e do botão + Orçamento com alternância dinâmica de tipo (CR-020)', async () => {
+    const postBudgetCalls: Array<{ body: unknown; idempotencyKey: string | null }> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? 'GET';
+
+      if (url.includes('/api/v1/me')) return jsonResponse({ user: USER_FIXTURE });
+      if (url.includes('/api/v1/accounts')) return jsonResponse({ accounts: ACCOUNTS_FIXTURE });
+      if (url.includes('/api/v1/cards')) return jsonResponse({ cards: [] });
+      if (url.includes('/api/v1/planning')) {
+        return jsonResponse({
+          ...PLANNING_POPULATED,
+          budgets: [],
+        });
+      }
+      if (url.includes('/api/v1/budgets') && method === 'POST') {
+        const headers = new Headers(init?.headers);
+        postBudgetCalls.push({
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+          idempotencyKey: headers.get('Idempotency-Key'),
+        });
+        return jsonResponse({ budget: PLANNING_POPULATED.budgets[2] }, 201);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const user = userEvent.setup();
+    const view = renderWithProviders(<PlanningPage />);
+
+    await screen.findByText('Salário Mensal');
+    await user.click(screen.getByRole('tab', { name: 'Orçamentos' }));
+
+    // Estado vazio exibe CTA unificado "Criar orçamento" e botão principal "+ Orçamento"
+    expect(
+      await screen.findByRole('heading', { name: 'Nenhum orçamento configurado' }),
+    ).toBeInTheDocument();
+    const emptyCta = screen.getByRole('button', { name: 'Criar orçamento' });
+    const primaryAddBtn = screen.getByRole('button', { name: 'Orçamento' });
+    expect(emptyCta).toBeInTheDocument();
+    expect(primaryAddBtn).toBeInTheDocument();
+    await expectNoA11yViolations(view.container);
+
+    // Abre BudgetSheet pelo estado vazio
+    await user.click(emptyCta);
+    const dialog = await screen.findByRole('dialog');
+
+    // Seletor de tipo no topo com Teto de despesa selecionado inicialmente
+    const kindGroup = within(dialog).getByRole('radiogroup', { name: 'Tipo de orçamento' });
+    expect(within(kindGroup).getByRole('radio', { name: 'Teto de despesa' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(within(kindGroup).getByRole('radio', { name: 'Meta de aporte' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(within(dialog).getByRole('heading', { name: 'Novo teto de despesa' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Categoria')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Caixinha alvo')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Limite mensal/i)).toBeInTheDocument();
+
+    // Verifica padrão intocado de 10% ao alternar para modo percentual
+    await user.click(within(dialog).getByRole('radio', { name: '% da receita' }));
+    expect(within(dialog).getByLabelText(/Percentual da receita prevista/i)).toHaveValue('10');
+
+    // Alterna para Meta de aporte: atualiza título, alvo, percentual padrão intocado (10 -> 15) e rótulo fixo
+    await user.click(within(kindGroup).getByRole('radio', { name: 'Meta de aporte' }));
+    expect(
+      within(dialog).getByRole('heading', { name: 'Nova meta de dinheiro guardado' }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Caixinha alvo')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Categoria')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Percentual da receita prevista/i)).toHaveValue('15');
+    expect(within(dialog).getByText(/Equivale a R\$ 1\.500,00 neste mês/i)).toBeInTheDocument();
+
+    // Verifica rótulo "Meta mensal" no modo valor fixo
+    await user.click(within(dialog).getByRole('radio', { name: 'Valor fixo (R$)' }));
+    expect(within(dialog).getByLabelText(/Meta mensal/i)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Limite mensal/i)).not.toBeInTheDocument();
+
+    // Volta para % da receita (mantendo 15% intocado) e envia
+    await user.click(within(dialog).getByRole('radio', { name: '% da receita' }));
+    await expectNoA11yViolations(dialog);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(postBudgetCalls).toHaveLength(1);
+    });
+    expect(postBudgetCalls[0]?.idempotencyKey).toBeTruthy();
+    expect(postBudgetCalls[0]?.body).toEqual({
+      budgetKind: 'savings_goal',
+      scope: 'all',
+      categoryId: null,
+      targetAccountId: null,
+      mode: 'percent_of_expected_income',
+      targetValue: 1500,
+      active: true,
+    });
+  });
+
+  it('renderiza card com 0 tetos e ao menos 1 meta com divisor hairline e barra goal (CR-020)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/me')) return jsonResponse({ user: USER_FIXTURE });
+      if (url.includes('/api/v1/accounts')) return jsonResponse({ accounts: ACCOUNTS_FIXTURE });
+      if (url.includes('/api/v1/cards')) return jsonResponse({ cards: [] });
+      if (url.includes('/api/v1/planning')) {
+        return jsonResponse({
+          ...PLANNING_POPULATED,
+          budgets: [PLANNING_POPULATED.budgets[2]!],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const user = userEvent.setup();
+    const view = renderWithProviders(<PlanningPage />);
+
+    await screen.findByText('Salário Mensal');
+    await user.click(screen.getByRole('tab', { name: 'Orçamentos' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tetos de despesas' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Nenhum teto de despesa configurado para este recorte.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Teto' })).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', { name: 'Metas de dinheiro guardado' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Meta' })).toBeInTheDocument();
+    expect(screen.getByText('Aportes mensais em caixinhas')).toBeInTheDocument();
+
+    const goalBar = screen.getByRole('progressbar', {
+      name: /Progresso da meta Aportes mensais em caixinhas/i,
+    });
+    expect(goalBar).toBeInTheDocument();
+    expect(goalBar).toHaveAttribute('data-variant', 'goal');
+    expect(goalBar).toHaveAttribute('aria-valuenow', '80');
+    expect(goalBar).toHaveAttribute('aria-valuemax', '100');
+
+    // CardDivider presente entre as seções
+    const card = screen.getByLabelText('Tetos de despesas e metas de dinheiro guardado');
+    expect(within(card).getAllByRole('separator').length).toBeGreaterThanOrEqual(3);
+
+    await expectNoA11yViolations(view.container);
+  });
+
+  it('oculta seletor de tipo ao editar orçamento existente e preserva exclusão (CR-020)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/me')) return jsonResponse({ user: USER_FIXTURE });
+      if (url.includes('/api/v1/accounts')) return jsonResponse({ accounts: ACCOUNTS_FIXTURE });
+      if (url.includes('/api/v1/cards')) return jsonResponse({ cards: [] });
+      if (url.includes('/api/v1/planning')) return jsonResponse(PLANNING_POPULATED);
+      return jsonResponse({}, 404);
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(<PlanningPage />);
+
+    await screen.findByText('Salário Mensal');
+    await user.click(screen.getByRole('tab', { name: 'Orçamentos' }));
+    await screen.findByText('Aportes mensais em caixinhas');
+
+    await user.click(screen.getByText('Aportes mensais em caixinhas'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', { name: 'Editar meta de dinheiro guardado' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('radiogroup', { name: 'Tipo de orçamento' }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Excluir meta' })).toBeInTheDocument();
+    await expectNoA11yViolations(dialog);
+  });
 });

@@ -234,7 +234,7 @@ export function PlanningPage() {
     activeTab === 'recurrences'
       ? 'Recorrência'
       : activeTab === 'budgets'
-        ? 'Teto'
+        ? 'Orçamento'
         : 'Categoria';
 
   const statusFallback = planningQuery.isPending ? (
@@ -544,7 +544,7 @@ export function PlanningPage() {
                     icon={<PlanningIcon size={24} />}
                     emptyTitle="Nenhum orçamento configurado"
                     emptyDescription="Defina tetos de despesas por categoria ou metas mensais de dinheiro guardado."
-                    emptyActionLabel="Criar primeiro teto"
+                    emptyActionLabel="Criar orçamento"
                     onEmptyAction={() => openNewBudget('expense_cap')}
                   />
                 ) : (
