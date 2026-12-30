@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import {
   assertMinFontSize12px,
@@ -450,14 +451,124 @@ test.describe('Fatia 6 — Motor Offline PWA, Outbox FIFO e Resolução Explíci
   });
 });
 
-test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (ADR-005, ADR-006, CR-002)', () => {
-  test('serve /sw.js com handlers de cache/Web Push (incluindo icon), /manifest.webmanifest com icons e todos os assets de ícone com Content-Type válido', async ({
+interface ParsedPng {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  hasTrns: boolean;
+  getAlphaAt: (x: number, y: number) => number;
+}
+
+function paethPredictor(left: number, up: number, upLeft: number): number {
+  const estimate = left + up - upLeft;
+  const distLeft = Math.abs(estimate - left);
+  const distUp = Math.abs(estimate - up);
+  const distUpLeft = Math.abs(estimate - upLeft);
+  if (distLeft <= distUp && distLeft <= distUpLeft) {
+    return left;
+  }
+  if (distUp <= distUpLeft) {
+    return up;
+  }
+  return upLeft;
+}
+
+function parsePngMetadataAndAlpha(buffer: Buffer): ParsedPng {
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(buffer.subarray(0, 8).equals(pngSignature)).toBe(true);
+
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = -1;
+  let interlace = 0;
+  let hasTrns = false;
+  const idatChunks: Buffer[] = [];
+
+  let offset = 8;
+  while (offset + 8 <= buffer.byteLength) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString('ascii', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+
+    if (type === 'IHDR') {
+      width = buffer.readUInt32BE(dataStart);
+      height = buffer.readUInt32BE(dataStart + 4);
+      bitDepth = buffer.readUInt8(dataStart + 8);
+      colorType = buffer.readUInt8(dataStart + 9);
+      interlace = buffer.readUInt8(dataStart + 12);
+    } else if (type === 'tRNS') {
+      hasTrns = true;
+    } else if (type === 'IDAT') {
+      idatChunks.push(buffer.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+
+    offset = dataEnd + 4; // pula CRC de 4 bytes
+  }
+
+  let rgbaPixels: Uint8Array | null = null;
+  if (colorType === 6 && bitDepth === 8 && interlace === 0) {
+    const inflated = inflateSync(Buffer.concat(idatChunks));
+    const bpp = 4;
+    const stride = width * bpp;
+    rgbaPixels = new Uint8Array(height * stride);
+    let inOffset = 0;
+
+    for (let y = 0; y < height; y++) {
+      const filterType = inflated[inOffset++] ?? 0;
+      const rowOffset = y * stride;
+      const prevRowOffset = (y - 1) * stride;
+
+      for (let x = 0; x < stride; x++) {
+        const raw = inflated[inOffset++] ?? 0;
+        const left = x >= bpp ? (rgbaPixels[rowOffset + x - bpp] ?? 0) : 0;
+        const up = y > 0 ? (rgbaPixels[prevRowOffset + x] ?? 0) : 0;
+        const upLeft = y > 0 && x >= bpp ? (rgbaPixels[prevRowOffset + x - bpp] ?? 0) : 0;
+
+        let recon = raw;
+        if (filterType === 1) {
+          recon = (raw + left) & 0xff;
+        } else if (filterType === 2) {
+          recon = (raw + up) & 0xff;
+        } else if (filterType === 3) {
+          recon = (raw + Math.floor((left + up) / 2)) & 0xff;
+        } else if (filterType === 4) {
+          recon = (raw + paethPredictor(left, up, upLeft)) & 0xff;
+        }
+
+        rgbaPixels[rowOffset + x] = recon;
+      }
+    }
+  }
+
+  return {
+    width,
+    height,
+    bitDepth,
+    colorType,
+    hasTrns,
+    getAlphaAt(x: number, y: number): number {
+      if (!rgbaPixels) {
+        throw new Error(`Decodificação RGBA indisponível para colorType=${colorType}`);
+      }
+      return rgbaPixels[(y * width + x) * 4 + 3] ?? -1;
+    },
+  };
+}
+
+test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (ADR-005, ADR-006, CR-002, CR-021)', () => {
+  test('serve /sw.js com handlers de cache/Web Push (incluindo STATIC_CACHE v2 e icon), /manifest.webmanifest com icons e todos os assets de ícone com geometria, modo de cor e transparência canônicos', async ({
     request,
   }) => {
     const swResponse = await request.get('/sw.js');
     expect(swResponse.status()).toBe(200);
     const swSource = await swResponse.text();
 
+    expect(swSource).toContain("const STATIC_CACHE = 'canario-static-v2';");
     expect(swSource).toContain("addEventListener('install'");
     expect(swSource).toContain("addEventListener('activate'");
     expect(swSource).toContain("addEventListener('fetch'");
@@ -504,15 +615,61 @@ test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (A
     const iconAssets: Array<{
       path: string;
       contentTypePattern: RegExp;
-      isPng?: boolean;
+      isIco?: boolean;
       isSvg?: boolean;
+      pngExpectation?: {
+        width: number;
+        height: number;
+        colorType: 2 | 6;
+        requireTransparentCorners: boolean;
+      };
     }> = [
-      { path: '/favicon.ico', contentTypePattern: /^image\/(x-icon|vnd\.microsoft\.icon)/i },
+      {
+        path: '/favicon.ico',
+        contentTypePattern: /^image\/(x-icon|vnd\.microsoft\.icon)/i,
+        isIco: true,
+      },
       { path: '/favicon.svg', contentTypePattern: /^image\/svg\+xml/i, isSvg: true },
-      { path: '/apple-touch-icon.png', contentTypePattern: /^image\/png/i, isPng: true },
-      { path: '/icons/icon-192.png', contentTypePattern: /^image\/png/i, isPng: true },
-      { path: '/icons/icon-512.png', contentTypePattern: /^image\/png/i, isPng: true },
-      { path: '/icons/icon-maskable-512.png', contentTypePattern: /^image\/png/i, isPng: true },
+      {
+        path: '/apple-touch-icon.png',
+        contentTypePattern: /^image\/png/i,
+        pngExpectation: {
+          width: 180,
+          height: 180,
+          colorType: 2,
+          requireTransparentCorners: false,
+        },
+      },
+      {
+        path: '/icons/icon-192.png',
+        contentTypePattern: /^image\/png/i,
+        pngExpectation: {
+          width: 192,
+          height: 192,
+          colorType: 6,
+          requireTransparentCorners: true,
+        },
+      },
+      {
+        path: '/icons/icon-512.png',
+        contentTypePattern: /^image\/png/i,
+        pngExpectation: {
+          width: 512,
+          height: 512,
+          colorType: 6,
+          requireTransparentCorners: true,
+        },
+      },
+      {
+        path: '/icons/icon-maskable-512.png',
+        contentTypePattern: /^image\/png/i,
+        pngExpectation: {
+          width: 512,
+          height: 512,
+          colorType: 2,
+          requireTransparentCorners: false,
+        },
+      },
     ];
 
     for (const asset of iconAssets) {
@@ -530,15 +687,52 @@ test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (A
       const body = await response.body();
       expect(body.byteLength, `corpo não vazio em ${asset.path}`).toBeGreaterThan(0);
 
-      if (asset.isPng) {
-        // Assinatura mágica PNG (89 50 4E 47)
-        expect(body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+      if (asset.isIco) {
+        // Cabeçalho ICO (00 00 01 00) com entradas 16x16 e 32x32
+        expect(body.readUInt16LE(0), 'reserved ICO = 0').toBe(0);
+        expect(body.readUInt16LE(2), 'type ICO = 1').toBe(1);
+        const imageCount = body.readUInt16LE(4);
+        expect(imageCount, 'favicon.ico deve conter ao menos 2 tamanhos').toBeGreaterThanOrEqual(2);
+        const dimensions = Array.from({ length: imageCount }, (_, idx) => {
+          const entryOffset = 6 + idx * 16;
+          return `${body.readUInt8(entryOffset)}x${body.readUInt8(entryOffset + 1)}`;
+        });
+        expect(dimensions).toContain('16x16');
+        expect(dimensions).toContain('32x32');
+      }
+
+      if (asset.pngExpectation) {
+        const parsed = parsePngMetadataAndAlpha(body);
+        expect(parsed.width, `largura de ${asset.path}`).toBe(asset.pngExpectation.width);
+        expect(parsed.height, `altura de ${asset.path}`).toBe(asset.pngExpectation.height);
+        expect(parsed.colorType, `color_type de ${asset.path}`).toBe(
+          asset.pngExpectation.colorType,
+        );
+
+        if (asset.pngExpectation.requireTransparentCorners) {
+          // Ícones purpose: "any" (CR-021): cantos extremos 100% transparentes e centro opaco
+          const maxX = parsed.width - 1;
+          const maxY = parsed.height - 1;
+          expect(parsed.getAlphaAt(0, 0), `${asset.path} canto (0,0)`).toBe(0);
+          expect(parsed.getAlphaAt(maxX, 0), `${asset.path} canto (w-1,0)`).toBe(0);
+          expect(parsed.getAlphaAt(0, maxY), `${asset.path} canto (0,h-1)`).toBe(0);
+          expect(parsed.getAlphaAt(maxX, maxY), `${asset.path} canto (w-1,h-1)`).toBe(0);
+          expect(
+            parsed.getAlphaAt(Math.floor(parsed.width / 2), Math.floor(parsed.height / 2)),
+            `${asset.path} interior central opaco`,
+          ).toBe(255);
+        } else {
+          // Ícones iOS e Android maskable (CR-021): RGB estritamente opaco sem chunk tRNS
+          expect(parsed.hasTrns, `${asset.path} não pode conter chunk tRNS`).toBe(false);
+        }
       }
 
       if (asset.isSvg) {
         const svgText = body.toString('utf-8');
         expect(svgText).toContain('<svg');
         expect(svgText).toContain('M 124 338');
+        expect(svgText).toContain('<clipPath');
+        expect(svgText).toContain('clip-path="url(#squircle-clip)"');
       }
     }
   });
@@ -561,6 +755,9 @@ test.describe('Fatia 6 — Service Worker, Manifesto PWA, Ícones e BrandMark (A
     ).toHaveCount(1);
     await expect(
       page.locator('head link[rel="icon"][sizes="32x32"][href="/favicon.ico"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('head link[rel="manifest"][href="/manifest.webmanifest"]'),
     ).toHaveCount(1);
 
     const loginBrandMark = page.locator('main svg[viewBox="0 0 512 512"]').first();
