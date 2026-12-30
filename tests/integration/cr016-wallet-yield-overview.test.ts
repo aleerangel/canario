@@ -310,14 +310,23 @@ describe('CR-016 — Integracao PostgreSQL 16 (GET /api/v1/wallet yields consoli
       },
     ]);
 
-    // Projecoes: somente as 3 caixinhas ativas elegiveis com % CDI e saldo > 0
-    // (exclui Conta Principal operational, Caixinha Contas Sem CDI, Meta Zerada e Viagem Concluida arquivada)
-    expect(overview2026.yields.projected.eligibleAccountsCount).toBe(3);
+    // bills_pocket com saldo alto e % CDI configurado retorna cdiProjection: null,
+    // mas preserva cdiPercentBps e totalYieldCents (CR-019, BR-009)
+    const billsAccountSummary = overview2026.accounts.find((acc) => acc.id === billsWithCdiId);
+    expect(billsAccountSummary).toBeDefined();
+    expect(billsAccountSummary?.cdiPercentBps).toBe(10_000);
+    expect(billsAccountSummary?.cdiProjection).toBeNull();
+    expect(billsAccountSummary?.totalYieldCents).toBe(4_250);
+
+    // Projecoes: somente as 2 caixinhas ativas elegiveis (goal_pocket e emergency_reserve) com % CDI e saldo > 0
+    // (exclui bills_pocket mesmo com % CDI e saldo alto, Conta Principal operational,
+    // Caixinha Contas Sem CDI, Meta Zerada e Viagem Concluida arquivada — CR-019)
+    expect(overview2026.yields.projected.eligibleAccountsCount).toBe(2);
     const projectedIds = overview2026.yields.projected.byAccount.map((a) => a.accountId);
-    expect(projectedIds).toHaveLength(3);
+    expect(projectedIds).toHaveLength(2);
     expect(projectedIds).toContain(reserveId);
     expect(projectedIds).toContain(goalLongId);
-    expect(projectedIds).toContain(billsWithCdiId);
+    expect(projectedIds).not.toContain(billsWithCdiId);
     expect(projectedIds).not.toContain(archivedGoalId);
 
     // Faixas distintas de IR regressivo preservadas individualmente (BR-009)
@@ -326,13 +335,13 @@ describe('CR-016 — Integracao PostgreSQL 16 (GET /api/v1/wallet yields consoli
     );
     expect(byIdProjected.get(reserveId)?.irRateBps).toBe(2250);
     expect(byIdProjected.get(goalLongId)?.irRateBps).toBe(1500);
-    expect(byIdProjected.get(billsWithCdiId)?.irRateBps).toBe(2250);
+    expect(byIdProjected.get(billsWithCdiId)).toBeUndefined();
 
     // Paridade exata ao centavo com account.cdiProjection
     const eligibleSummaries = overview2026.accounts.filter(
       (acc) => acc.cdiProjection !== null && acc.currentBalanceCents > 0,
     );
-    expect(eligibleSummaries).toHaveLength(3);
+    expect(eligibleSummaries).toHaveLength(2);
     const expectedNextMonth = eligibleSummaries.reduce(
       (sum, acc) => sum + acc.cdiProjection!.projectedNextMonthYieldCents,
       0,
@@ -363,7 +372,7 @@ describe('CR-016 — Integracao PostgreSQL 16 (GET /api/v1/wallet yields consoli
     expect(overview2027.yields.realized.monthCents).toBe(0);
     expect(overview2027.yields.realized.yearCents).toBe(0);
     expect(overview2027.yields.realized.byAccount).toEqual([]);
-    expect(overview2027.yields.projected.eligibleAccountsCount).toBe(3);
+    expect(overview2027.yields.projected.eligibleAccountsCount).toBe(2);
 
     // Chamada HTTP real GET /api/v1/wallet com validacao Zod e zero escritas SQL
     const beforeCounts = (await connection.db.execute(sql`

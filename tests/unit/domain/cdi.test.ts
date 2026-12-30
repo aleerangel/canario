@@ -245,25 +245,78 @@ describe('domain/cdi (BR-009)', () => {
       true,
     );
 
-    // Projetado: somente 3 contas ativas elegiveis com saldo > 0
-    expect(result.projected.eligibleAccountsCount).toBe(3);
-    expect(result.projected.eligibleBalanceCents).toBe(2_000_000 + 1_500_000 + 500_000);
+    // Projetado: somente 2 contas ativas elegiveis (goal_pocket e emergency_reserve) com saldo > 0;
+    // bills_pocket nunca entra nas projecoes mesmo com saldo alto e cdiProjection preenchido (CR-019)
+    expect(result.projected.eligibleAccountsCount).toBe(2);
+    expect(result.projected.eligibleBalanceCents).toBe(2_000_000 + 1_500_000);
     expect(result.projected.nextMonthCents).toBe(
-      reserveProj.projectedNextMonthYieldCents +
-        goalProj.projectedNextMonthYieldCents +
-        billsProj.projectedNextMonthYieldCents,
+      reserveProj.projectedNextMonthYieldCents + goalProj.projectedNextMonthYieldCents,
     );
     expect(result.projected.next12MonthsCents).toBe(
-      reserveProj.projected12MonthsYieldCents +
-        goalProj.projected12MonthsYieldCents +
-        billsProj.projected12MonthsYieldCents,
+      reserveProj.projected12MonthsYieldCents + goalProj.projected12MonthsYieldCents,
     );
     expect(result.projected.byAccount.map((item) => item.accountName)).toEqual([
       'Reserva de Emergencia',
       'Viagem Europa',
-      'Caixinha de Contas',
     ]);
-    expect(result.projected.byAccount.map((item) => item.irRateBps)).toEqual([2250, 1500, 2250]);
+    expect(result.projected.byAccount.map((item) => item.irRateBps)).toEqual([2250, 1500]);
+  });
+
+  it('mantem bills_pocket no realizado e zera projecoes quando nao ha goal_pocket ou emergency_reserve elegivel (CR-019)', () => {
+    const billsProj = calculateCdiProjection({
+      currentBalanceCents: 1_200_000, // R$ 12.000,00 volateis
+      annualCdiBps: 1415,
+      cdiPercentBps: 10_000,
+      targetAmountCents: null,
+      targetDate: null,
+      todayIsoDate: '2026-12-15',
+    });
+
+    const result = buildWalletYieldOverview({
+      referenceMonth: '2026-12',
+      realizedByAccount: [
+        {
+          accountId: '00000000-0000-4000-8000-000000000001',
+          accountName: 'Caixinha de Contas',
+          accountRole: 'bills_pocket',
+          isArchived: false,
+          monthCents: 3_500,
+          yearCents: 21_000,
+        },
+      ],
+      accounts: [
+        {
+          accountId: '00000000-0000-4000-8000-000000000001',
+          accountName: 'Caixinha de Contas',
+          accountRole: 'bills_pocket',
+          currentBalanceCents: 1_200_000,
+          cdiProjection: billsProj,
+        },
+      ],
+    });
+
+    expect(walletYieldOverviewSchema.parse(result)).toEqual(result);
+    expect(result.realized).toEqual({
+      monthCents: 3_500,
+      yearCents: 21_000,
+      byAccount: [
+        {
+          accountId: '00000000-0000-4000-8000-000000000001',
+          accountName: 'Caixinha de Contas',
+          accountRole: 'bills_pocket',
+          isArchived: false,
+          monthCents: 3_500,
+          yearCents: 21_000,
+        },
+      ],
+    });
+    expect(result.projected).toEqual({
+      nextMonthCents: 0,
+      next12MonthsCents: 0,
+      eligibleAccountsCount: 0,
+      eligibleBalanceCents: 0,
+      byAccount: [],
+    });
   });
 
   it('retorna estrutura zerada valida quando nao ha rendimentos nem contas elegiveis', () => {

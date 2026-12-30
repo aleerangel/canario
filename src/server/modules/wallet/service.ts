@@ -38,6 +38,7 @@ import {
   calculatePatrimonyBreakdown,
   calculatePocketFreeBalanceCents,
   isGoalTargetSupportedRole,
+  isYieldProjectionEligibleRole,
   isYieldSupportedRole,
   type AccountRole,
   type CoverageStatus,
@@ -311,7 +312,7 @@ function buildSingleAccountSummary(
       : 0;
 
   const cdiProjection =
-    isYieldSupportedRole(row.role) && row.cdiPercentBps !== null
+    isYieldProjectionEligibleRole(row.role) && row.cdiPercentBps !== null
       ? calculateCdiProjection({
           currentBalanceCents,
           annualCdiBps: metrics.annualCdiBps,

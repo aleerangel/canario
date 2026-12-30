@@ -102,7 +102,7 @@ describe('CR-010 — Integracao PostgreSQL 16 (Rendimento CDI opcional e destino
     expect(createdGoal.body.account.targetAmountCents).toBe(500_000);
     expect(createdGoal.body.account.targetDate).toBe('2027-12-01');
 
-    // Editar bills_pocket definindo 100% CDI -> calcula projecao com IR conservador 22,5% (2250 bps) e ignora metas
+    // Editar bills_pocket definindo 100% CDI -> persiste cdiPercentBps informativo, retorna cdiProjection null (CR-019) e ignora metas
     const updatedWithCdi = await user.requestJson<{
       account: {
         version: number;
@@ -122,13 +122,26 @@ describe('CR-010 — Integracao PostgreSQL 16 (Rendimento CDI opcional e destino
     });
     expect(updatedWithCdi.status).toBe(200);
     expect(updatedWithCdi.body.account.cdiPercentBps).toBe(10_000);
-    expect(updatedWithCdi.body.account.cdiProjection).not.toBeNull();
-    expect(updatedWithCdi.body.account.cdiProjection?.irRateBps).toBe(2250);
-    expect(updatedWithCdi.body.account.cdiProjection?.projected12MonthsYieldCents).toBeGreaterThan(
-      0,
-    );
+    expect(updatedWithCdi.body.account.cdiProjection).toBeNull();
     expect(updatedWithCdi.body.account.targetAmountCents).toBeNull();
     expect(updatedWithCdi.body.account.targetDate).toBeNull();
+
+    // Confere em GET /api/v1/wallet que bills_pocket com 100% CDI nao entra em yields.projected (CR-019)
+    const walletWithBillsCdi = await user.requestJson<{
+      accounts: Array<{ id: string; cdiPercentBps: number | null; cdiProjection: unknown }>;
+      yields: { projected: { byAccount: Array<{ accountId: string }> } };
+    }>('/api/v1/wallet');
+    expect(walletWithBillsCdi.status).toBe(200);
+    const billsInWallet = walletWithBillsCdi.body.accounts.find(
+      (a) => a.id === createdPocket.body.account.id,
+    );
+    expect(billsInWallet?.cdiPercentBps).toBe(10_000);
+    expect(billsInWallet?.cdiProjection).toBeNull();
+    expect(
+      walletWithBillsCdi.body.yields.projected.byAccount.some(
+        (item) => item.accountId === createdPocket.body.account.id,
+      ),
+    ).toBe(false);
 
     // Limpar cdiPercentBps de volta para null
     const clearedCdi = await user.requestJson<{
