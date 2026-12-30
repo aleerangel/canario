@@ -1,7 +1,7 @@
 ---
 doc_id: CR-019
 title: Excluir Caixinha de Contas (bills_pocket) das projeções de rendimento da carteira
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 2
@@ -136,21 +136,35 @@ Por alterar regra de negócio (`BR-009`, `BR-013`), requisitos (`REQ-006`, `REQ-
 
 ## 7. Critérios Objetivos de Aceitação
 
-- [ ] **Specs normativas atualizadas antes do código:** `PRD-002` (`BR-009`, `BR-013`), `PRD-003` (`REQ-006`, `REQ-007`, `REQ-015`), `CTR-001` (Seção 2.3) e `UX-002` (`UX-SCR-003`) atualizadas e validadas com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
-- [ ] **Exclusão de `bills_pocket` das projeções no domínio e na API:** com uma `bills_pocket` ativa possuindo saldo alto e `100% CDI` configurado, `GET /api/v1/wallet` retorna `account.cdiProjection === null` para a `bills_pocket` e **não** inclui a `bills_pocket` em `yields.projected.nextMonthCents`, `yields.projected.next12MonthsCents`, `yields.projected.eligibleAccountsCount`, `yields.projected.eligibleBalanceCents` nem `yields.projected.byAccount`.
-- [ ] **Preservação integral do realizado e do fluxo `CR-010`:** lançamentos `kind = 'yield'` na `bills_pocket` continuam compondo exatamente `yields.realized.monthCents`, `yields.realized.yearCents`, `yields.realized.byAccount` e `account.totalYieldCents`; `% CDI` opcional e `POST /api/v1/accounts/:id/yield` com os 3 destinos (`keep_in_pocket`, `transfer`, `apply_reservation`) seguem funcionando sem regressão.
-- [ ] **UX/UI coerente em `/carteira` (`390×844` e `1920×1080`):**
+- [x] **Specs normativas atualizadas antes do código:** `PRD-002` (`BR-009`, `BR-013`), `PRD-003` (`REQ-006`, `REQ-007`, `REQ-015`), `CTR-001` (Seção 2.3) e `UX-002` (`UX-SCR-003`) atualizadas e validadas com `python3 scripts/validate-docs.py --strict-approved` + revisão `doc-guardian`.
+- [x] **Exclusão de `bills_pocket` das projeções no domínio e na API:** com uma `bills_pocket` ativa possuindo saldo alto e `100% CDI` configurado, `GET /api/v1/wallet` retorna `account.cdiProjection === null` para a `bills_pocket` e **não** inclui a `bills_pocket` em `yields.projected.nextMonthCents`, `yields.projected.next12MonthsCents`, `yields.projected.eligibleAccountsCount`, `yields.projected.eligibleBalanceCents` nem `yields.projected.byAccount`.
+- [x] **Preservação integral do realizado e do fluxo `CR-010`:** lançamentos `kind = 'yield'` na `bills_pocket` continuam compondo exatamente `yields.realized.monthCents`, `yields.realized.yearCents`, `yields.realized.byAccount` e `account.totalYieldCents`; `% CDI` opcional e `POST /api/v1/accounts/:id/yield` com os 3 destinos (`keep_in_pocket`, `transfer`, `apply_reservation`) seguem funcionando sem regressão.
+- [x] **UX/UI coerente em `/carteira` (`390×844` e `1920×1080`):**
   - No card `Rendimentos da carteira`, a linha da `bills_pocket` (quando houver rendimento realizado) exibe nome normalizado (`Caixinha de Contas` ou nome customizado), badge `% CDI` (se configurado), valor realizado à direita (`whitespace-nowrap`, `DS-TOK-006`) e subtítulo neutro **`Saldo volátil · sem projeção`** (ou `Ano: +R$ X · Saldo volátil` na aba `Mês` quando realizado no mês for `0` e no ano `> 0`), clicável para abrir ações da conta;
   - No card individual da `Caixinha de Contas`, `Projeção líquida (12m)` não é exibida, mantendo `Rendimento acumulado` quando `> 0`.
-- [ ] **Cobertura de testes de regressão:**
+- [x] **Cobertura de testes de regressão:**
   - Unitário (`tests/unit/domain/ledger.test.ts` e `tests/unit/domain/cdi.test.ts`) garantindo que `bills_pocket` entra no realizado e nunca infla projeções mensal/12m;
   - Integração Postgres (`tests/integration/cr016-wallet-yield-overview.test.ts` e `tests/integration/cr010-bills-pocket-yield-and-destination.test.ts`);
   - Componente (`tests/components/features/wallet-page.test.tsx` e `tests/components/features/bills-pocket-yield.test.tsx`);
   - E2E Playwright (`tests/e2e/cr016-wallet-yield-overview-and-projections.spec.ts` em `390×844` e `1920×1080`) com `axe-core` WCAG 2.1 AA sem violações.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes** (`typecheck/lint`, `unit/component`, `integration Postgres`, `build + E2E + axe-core`).
+- [x] **4 portões do CI (`GOV-CI-001`) verdes** (`typecheck/lint`, `unit/component`, `integration Postgres`, `build + E2E + axe-core`).
 
 ---
 
 ## 8. Verificação e Fechamento
 
-*(Preenchido após aprovação humana, execução da Onda 3 e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de fechamento:** `2026-12-30`
+- **Branch:** `feat/cr-019-exclude-bills-pocket-from-yield-projections`
+- **Parecer `AGT-GOV-001` (`doc-guardian`):** **Aprovado** (`python3 scripts/validate-docs.py --strict-approved` verde + grafo de impacto verificado para `PRD-002`, `PRD-003`, `CTR-001` e `UX-002`, sem contradições semânticas).
+- **Parecer `AGT-QA-001` (Auditoria Independente):** **Aprovado** (0 defeitos funcionais, contábeis, visuais ou WCAG 2.1 AA em `390×844` e `1920×1080`).
+- **Commits da entrega:**
+  1. `1f1b2b8` — `docs(cr-019): atualizar especificações normativas para excluir bills_pocket das projeções de rendimento` (`PRD-002`, `PRD-003`, `CTR-001`, `UX-002` + `CR-019`)
+  2. `38df9ca` — `feat(wallet): exclui bills_pocket das projeções de rendimento CDI no domínio e API (CR-019)` (`AGT-BE-001`)
+  3. `f23d286` — `feat(carteira): atualizar UI da Caixinha de Contas sem projeções de rendimento (CR-019)` (`AGT-FE-001`)
+  4. `2e190d5` — `test(e2e): atualizar testes de Carteira e Rendimentos para exclusão de bills_pocket das projeções (CR-019)` (`AGT-QA-001`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - **Documentação (`GOV-001`):** `python3 scripts/validate-docs.py --strict-approved` → **PASS** (29 documentos canônicos e 64 arquivos Markdown)
+  - **Portão 1 (Estático):** `npm run typecheck && npm run lint` → **PASS** (0 erros TS/ESLint)
+  - **Portão 2 (Unit & Component):** `npm run test:unit` (19 arquivos / 96 testes) e `npm run test:components` (25 arquivos / 149 testes, com `axe-core`) → **PASS**
+  - **Portão 3 (Integração Postgres 16):** `npm run test:integration` (14 arquivos / 62 testes em `postgres:16-alpine`) → **PASS**
+  - **Portão 4 (Build + E2E + axe-core):** `npm run build && npm run test:e2e` (`iphone-390` + `desktop-1920`) → **PASS** (177 passed, 1 skipped mobile-only, 0 failed, 0 violações WCAG 2.1 AA)
