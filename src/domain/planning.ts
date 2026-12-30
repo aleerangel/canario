@@ -383,6 +383,77 @@ export function calculateSavingsGoalProgress(params: {
   };
 }
 
+export interface ActiveSavingsGoalInput {
+  mode: BudgetMode;
+  targetValue: number;
+  targetAccountId: string | null;
+}
+
+export interface AggregatedSavingsGoalProgress {
+  targetCents: number;
+  achievedCents: number;
+  percentBps: number;
+}
+
+/**
+ * Consolida multiplas metas ativas de dinheiro guardado (BR-010) para o resumo mensal do Painel,
+ * respeitando targetAccountId e evitando dupla contagem de aportes quando ha meta global + especifica
+ * ou multiplas metas apontando para a mesma caixinha.
+ */
+export function aggregateSavingsGoalsProgress(params: {
+  goals: readonly ActiveSavingsGoalInput[];
+  expectedIncomeCents: number;
+  savingsTotalCents: number;
+  savingsByAccountId: ReadonlyMap<string, number>;
+}): AggregatedSavingsGoalProgress | undefined {
+  let totalTargetCents = 0;
+  let hasGlobalGoal = false;
+  const targetedAccountIds = new Set<string>();
+
+  for (const goal of params.goals) {
+    const resolvedTargetCents = calculateBudgetTargetCents({
+      mode: goal.mode,
+      targetValue: goal.targetValue,
+      expectedIncomeCents: params.expectedIncomeCents,
+    });
+
+    if (resolvedTargetCents <= 0) {
+      continue;
+    }
+
+    totalTargetCents += resolvedTargetCents;
+    if (goal.targetAccountId === null) {
+      hasGlobalGoal = true;
+    } else {
+      targetedAccountIds.add(goal.targetAccountId);
+    }
+  }
+
+  if (totalTargetCents <= 0) {
+    return undefined;
+  }
+
+  let achievedCents = 0;
+  if (hasGlobalGoal) {
+    achievedCents = Math.max(0, params.savingsTotalCents);
+  } else {
+    for (const accountId of targetedAccountIds) {
+      achievedCents += Math.max(0, params.savingsByAccountId.get(accountId) ?? 0);
+    }
+  }
+
+  const progress = calculateSavingsGoalProgress({
+    targetCents: totalTargetCents,
+    achievedCents,
+  });
+
+  return {
+    targetCents: progress.targetCents,
+    achievedCents: progress.achievedCents,
+    percentBps: progress.percentBps,
+  };
+}
+
 export interface ComputedAllocationItem {
   ruleId: string;
   label: string;

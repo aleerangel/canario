@@ -34,6 +34,7 @@ import {
   type PendingExpenseFlowItem,
   type PendingIncomeFlowItem,
 } from '../../../domain/liquidity';
+import { aggregateSavingsGoalsProgress, type BudgetMode } from '../../../domain/planning';
 import type { Database } from '../../db/client';
 
 interface PendingHorizonRow {
@@ -97,6 +98,17 @@ interface ActiveCardRow {
   visualTheme: string | null;
 }
 
+interface ActiveSavingsGoalRow {
+  mode: BudgetMode;
+  targetValue: number;
+  targetAccountId: string | null;
+}
+
+interface MonthSavingsContributionRow {
+  accountId: string;
+  netContributionCents: number;
+}
+
 interface DashboardCteQueryRow {
   operational_total_cents: number | string;
   pending_horizon: PendingHorizonRow[] | null;
@@ -105,6 +117,8 @@ interface DashboardCteQueryRow {
   paid_evolution: PaidEvolutionRow[] | null;
   month_pending_summary: MonthPendingSummaryRow | null;
   category_breakdown: CategoryBreakdownRow[] | null;
+  active_savings_goals: ActiveSavingsGoalRow[] | null;
+  month_savings_contributions: MonthSavingsContributionRow[] | null;
 }
 
 function extractRows<T>(result: unknown): T[] {
@@ -194,6 +208,7 @@ export async function getDashboardOverview(
 
   const scopeFilterSql =
     scope === 'all' ? sql`TRUE` : sql`t.scope = ${scope}::transaction_scope`;
+  const includeSavingsGoalsSql = scope === 'business' ? sql`FALSE` : sql`TRUE`;
 
   // Query consolidada somente-leitura com CTEs SQL sobre indices SARGable (DB-IDX-001, ARC-PERF-001).
   const rawResult = await db.execute(sql`
@@ -438,6 +453,36 @@ export async function getDashboardOverview(
       ) agg
       LEFT JOIN categories c ON c.id = agg.category_id AND c.user_id = ${userId}::uuid
       GROUP BY agg.bucket, agg.category_id, c.name, c.color_token
+    ),
+    active_savings_goals AS (
+      SELECT
+        b.mode::text AS mode,
+        b.target_value::bigint AS "targetValue",
+        b.target_account_id::text AS "targetAccountId"
+      FROM budgets b
+      WHERE ${includeSavingsGoalsSql}
+        AND b.user_id = ${userId}::uuid
+        AND b.active = TRUE
+        AND b.budget_kind = 'savings_goal'
+        AND b.scope IN ('all', 'personal')
+    ),
+    month_savings_contributions AS (
+      SELECT
+        t.account_id::text AS "accountId",
+        COALESCE(
+          SUM(CASE WHEN t.direction = 'in' THEN t.amount_cents ELSE -t.amount_cents END),
+          0
+        )::bigint AS "netContributionCents"
+      FROM transactions t
+      INNER JOIN accounts a ON a.id = t.account_id AND a.user_id = ${userId}::uuid
+      WHERE ${includeSavingsGoalsSql}
+        AND t.user_id = ${userId}::uuid
+        AND t.status = 'paid'
+        AND t.paid_date >= ${monthStartDate}::date
+        AND t.paid_date <= ${monthEndDate}::date
+        AND a.role IN ('goal_pocket', 'emergency_reserve')
+        AND t.kind NOT IN ('yield', 'balance_adjustment')
+      GROUP BY t.account_id
     )
     SELECT
       (SELECT total_cents FROM operational_balance) AS operational_total_cents,
@@ -446,7 +491,9 @@ export async function getDashboardOverview(
       COALESCE((SELECT json_agg(row_to_json(ac)) FROM active_cards ac), '[]'::json) AS active_cards,
       COALESCE((SELECT json_agg(row_to_json(pe)) FROM paid_evolution pe), '[]'::json) AS paid_evolution,
       (SELECT row_to_json(mps) FROM month_pending_summary mps) AS month_pending_summary,
-      COALESCE((SELECT json_agg(row_to_json(cb)) FROM category_breakdown cb), '[]'::json) AS category_breakdown
+      COALESCE((SELECT json_agg(row_to_json(cb)) FROM category_breakdown cb), '[]'::json) AS category_breakdown,
+      COALESCE((SELECT json_agg(row_to_json(asg)) FROM active_savings_goals asg), '[]'::json) AS active_savings_goals,
+      COALESCE((SELECT json_agg(row_to_json(msc)) FROM month_savings_contributions msc), '[]'::json) AS month_savings_contributions
   `);
 
   const row = extractRows<DashboardCteQueryRow>(rawResult)[0];
@@ -458,6 +505,8 @@ export async function getDashboardOverview(
   const paidEvolutionRows = row?.paid_evolution ?? [];
   const monthPendingSummary = row?.month_pending_summary ?? { incomeCents: 0, expenseCents: 0 };
   const categoryBreakdownRows = row?.category_breakdown ?? [];
+  const activeSavingsGoalRows = row?.active_savings_goals ?? [];
+  const monthSavingsContributionRows = row?.month_savings_contributions ?? [];
 
   // 1. Blocos globais (ignoram scope): todayPendingCard, freeToSpend, walletCards
   const todayPendingItems: TodayPendingItemDto[] = [];
@@ -735,6 +784,29 @@ export async function getDashboardOverview(
     monthOpenInvoicesExpenseCents;
   const plannedBalanceCents = plannedIncomeCents - plannedExpenseCents;
 
+  // 2.1. Progresso consolidado das Metas de Dinheiro Guardado ativas (BR-010, CR-020)
+  let savingsGoalProgress: DashboardResponseDto['monthlySummary']['savingsGoalProgress'];
+  if (scope !== 'business' && activeSavingsGoalRows.length > 0) {
+    const savingsByAccountId = new Map<string, number>();
+    let savingsTotalCents = 0;
+    for (const contribution of monthSavingsContributionRows) {
+      const net = Math.max(0, Number(contribution.netContributionCents));
+      savingsByAccountId.set(contribution.accountId, net);
+      savingsTotalCents += net;
+    }
+
+    savingsGoalProgress = aggregateSavingsGoalsProgress({
+      goals: activeSavingsGoalRows.map((goal) => ({
+        mode: goal.mode,
+        targetValue: Number(goal.targetValue),
+        targetAccountId: goal.targetAccountId,
+      })),
+      expectedIncomeCents: plannedIncomeCents,
+      savingsTotalCents,
+      savingsByAccountId,
+    });
+  }
+
   // 3. Categorias (Despesas e Entradas) filtradas por scope
   const expenseCategoryRows = categoryBreakdownRows.filter((item) => item.bucket === 'expense');
   const incomeCategoryRows = categoryBreakdownRows.filter((item) => item.bucket === 'income');
@@ -763,6 +835,7 @@ export async function getDashboardOverview(
         expenseCents: plannedExpenseCents,
         balanceCents: plannedBalanceCents,
       },
+      ...(savingsGoalProgress ? { savingsGoalProgress } : {}),
     },
     categoriesBreakdown: {
       expenses: buildCategoryBreakdownItems(expenseCategoryRows),
