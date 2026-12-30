@@ -1,7 +1,7 @@
 ---
 doc_id: CR-020
 title: Permitir criação de Meta de Dinheiro Guardado a partir do fluxo principal e estado vazio em /planejar
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -113,19 +113,33 @@ last_updated: 2026-12-30
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Criação a partir do estado vazio (`/planejar` → `Orçamentos`):** sem nenhum orçamento cadastrado, clicar em `Criar orçamento` (ou no botão `+ Orçamento` do topo) abre `BudgetSheet` exibindo o seletor `Teto de despesa | Meta de aporte`.
-- [ ] **Criação de `savings_goal` (fixo e `%`):** ao selecionar `Meta de aporte`, o formulário exibe `Caixinha alvo`, oculta `Categoria`, ajusta título/rótulo (`Nova meta de dinheiro guardado` / `Meta mensal`) e persiste via `POST /api/v1/budgets` com `budgetKind: 'savings_goal'` e `categoryId: null`.
-- [ ] **Renderização com 0 tetos e ≥ 1 meta (`DS-TOK-005`, `DS-COMP-005`):** após criar a primeira meta a partir do estado vazio, a aba exibe o card com a seção `Tetos de despesas` (mensagem vazia + botão `+ Teto`), divisor *hairline* (`CardDivider`) e seção `Metas de dinheiro guardado` com a meta criada e barra de progresso verde (`variant="goal"`, `semantic.positive`), sem truncamento monetário (`DS-TOK-006`).
-- [ ] **Edição preservada:** ao abrir uma meta ou teto existente para edição, o tipo não é alterado e salvar/excluir (*hold-to-delete*) continua funcionando sem regressão.
-- [ ] **Reflexo no `/painel` (`UX-SCR-001`):** havendo meta de dinheiro guardado ativa, `/painel` exibe a faixa `Meta de aporte` no rodapé do card *Resumo Mensal* (separada por divisor *hairline*, com barra `semantic.positive`), e a oculta automaticamente no escopo `Comercial` ou quando não houver meta ativa.
-- [ ] **Testes automatizados (componente, integração e E2E):**
+- [x] **Criação a partir do estado vazio (`/planejar` → `Orçamentos`):** sem nenhum orçamento cadastrado, clicar em `Criar orçamento` (ou no botão `+ Orçamento` do topo) abre `BudgetSheet` exibindo o seletor `Teto de despesa | Meta de aporte`.
+- [x] **Criação de `savings_goal` (fixo e `%`):** ao selecionar `Meta de aporte`, o formulário exibe `Caixinha alvo`, oculta `Categoria`, ajusta título/rótulo (`Nova meta de dinheiro guardado` / `Meta mensal`) e persiste via `POST /api/v1/budgets` com `budgetKind: 'savings_goal'` e `categoryId: null`.
+- [x] **Renderização com 0 tetos e ≥ 1 meta (`DS-TOK-005`, `DS-COMP-005`):** após criar a primeira meta a partir do estado vazio, a aba exibe o card com a seção `Tetos de despesas` (mensagem vazia + botão `+ Teto`), divisor *hairline* (`CardDivider`) e seção `Metas de dinheiro guardado` com a meta criada e barra de progresso verde (`variant="goal"`, `semantic.positive`), sem truncamento monetário (`DS-TOK-006`).
+- [x] **Edição preservada:** ao abrir uma meta ou teto existente para edição, o tipo não é alterado e salvar/excluir (*hold-to-delete*) continua funcionando sem regressão.
+- [x] **Reflexo no `/painel` (`UX-SCR-001`):** havendo meta de dinheiro guardado ativa, `/painel` exibe a faixa `Meta de aporte` no rodapé do card *Resumo Mensal* (separada por divisor *hairline*, com barra `semantic.positive`), e a oculta automaticamente no escopo `Comercial` ou quando não houver meta ativa.
+- [x] **Testes automatizados (componente, integração e E2E):**
   - Teste de componente em `tests/components/features/planning-page.test.tsx` cobrindo alternância de tipo no `BudgetSheet` e criação a partir do estado vazio;
   - Teste de integração Postgres em `tests/integration/mod006-dashboard.test.ts` validando `monthlySummary.savingsGoalProgress` com meta ativa e ocultação em `scope=business`;
   - Teste E2E em `tests/e2e/planning.spec.ts` criando uma **Meta de dinheiro guardado** a partir do estado vazio em `iphone-390` (`390×844`, alvos `≥ 44×44px`, sem overflow horizontal) e `desktop-1920` (`1920×1080`), validando `axe-core` WCAG 2.1 AA com 0 violações.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes:** `typecheck` + `lint`, unitários + componentes, integração Postgres e E2E Playwright (`390px` + Desktop) sem violações `axe-core`.
+- [x] **4 portões do CI (`GOV-CI-001`) verdes:** `typecheck` + `lint`, unitários + componentes, integração Postgres e E2E Playwright (`390px` + Desktop) sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Branch de entrega:** `fix/cr-020-planning-savings-goal-flow`
+- **Parecer `AGT-QA-001`:** **Aprovado** (0 defeitos)
+- **Commits auditados:**
+  - `162edf1` — `docs(cr): registrar CR-020 aprovado para criação de meta de aporte em /planejar`
+  - `244a6a5` (`AGT-BE-001`) — `feat(dashboard): conectar monthlySummary.savingsGoalProgress em MOD-006 (CR-020)`
+  - `0f47be4` (`AGT-FE-001`) — `feat(planning): permitir criação de meta de aporte no fluxo principal e estado vazio (CR-020)`
+  - `1135b7f` (`AGT-QA-001`) — `test(e2e): cobrir criação de meta de aporte a partir do estado vazio e reflexo no painel (CR-020)`
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved`: **Passou** (`29` documentos canônicos e `65` arquivos Markdown)
+  - `npm run typecheck` + `npm run lint`: **Passou** (0 erros/warnings)
+  - `npm run test:unit`: **Passou** (`19/19` arquivos, `97/97` testes)
+  - `npm run test:components`: **Passou** (`25/25` arquivos, `152/152` testes — incluindo `8/8` em `tests/components/features/planning-page.test.tsx`)
+  - `npm run test:integration` (PostgreSQL 16): **Passou** (`14/14` arquivos, `63/63` testes — incluindo `4/4` em `tests/integration/mod006-dashboard.test.ts`)
+  - `npm run build`: **Passou** (Worker + Client)
+  - `npm run test:e2e`: **Passou** (`179 passed`, `1 skipped`, `0 failed`; `tests/e2e/planning.spec.ts`: `14 passed` em `iphone-390` e `desktop-1920`, `axe-core` WCAG 2.1 AA com `0` violações críticas/sérias/moderadas)
