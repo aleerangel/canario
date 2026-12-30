@@ -571,6 +571,7 @@ test.describe('CR-015 — Listagem completa de reservas ativas na Caixinha de Co
       `CR-015 ReservationSheet despesa (${testInfo.project.name})`,
     );
 
+    await dialog.getByRole('radio', { name: 'Definir total' }).click();
     const expenseInput = dialog.getByLabel('Valor reservado para esta conta');
     await expenseInput.click();
     await expenseInput.fill('10000'); // R$ 100,00
@@ -621,6 +622,7 @@ test.describe('CR-015 — Listagem completa de reservas ativas na Caixinha de Co
     await expect(dialog.getByRole('heading', { name: 'Ajustar reserva' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Desreservar' })).toBeVisible();
 
+    await dialog.getByRole('radio', { name: 'Definir total' }).click();
     const invoiceInput = dialog.getByLabel('Valor reservado para esta fatura');
     await invoiceInput.click();
     await invoiceInput.fill('15000'); // R$ 150,00
