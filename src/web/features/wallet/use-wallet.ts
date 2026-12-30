@@ -34,10 +34,14 @@ export const WALLET_QUERY_KEYS = {
   categories: ['categories'] as const,
 };
 
-export function useWalletOverviewQuery(evolutionMonths: 6 | 12 = 6) {
+export function useWalletOverviewQuery(
+  evolutionMonths: 6 | 12 = 6,
+  options?: { enabled?: boolean },
+) {
   return useQuery<WalletOverviewResponse>({
     queryKey: WALLET_QUERY_KEYS.overview(evolutionMonths),
     queryFn: () => fetchWalletOverview(evolutionMonths),
+    enabled: options?.enabled ?? true,
   });
 }
 

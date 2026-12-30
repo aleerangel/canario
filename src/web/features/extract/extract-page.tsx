@@ -202,7 +202,11 @@ function getRowVisualState(
   };
 }
 
-export function ExtractPage() {
+export interface ExtractPageProps {
+  onNavigate?: (path: string) => void;
+}
+
+export function ExtractPage({ onNavigate }: ExtractPageProps = {}) {
   const { showToast } = useToast();
   const { isOnline } = useNetworkStatus();
   const meQuery = useMeQuery();
@@ -1162,6 +1166,7 @@ export function ExtractPage() {
         onOpenChange={setReserveSheetOpen}
         target={reserveTarget}
         billsPocket={billsPocket}
+        onNavigateToBillsPocket={onNavigate ? () => onNavigate('/carteira') : undefined}
       />
     </div>
   );
