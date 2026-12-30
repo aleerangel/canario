@@ -1,7 +1,7 @@
 ---
 doc_id: CR-021
 title: Ícone arredondado (squircle) para o PWA instalado no Linux/Desktop sem regressão em iOS e Android maskable
-status: approved
+status: verified
 normative: false
 owner_scope: change-management
 change_level: 1
@@ -102,17 +102,32 @@ Gerar `public/icons/icon-192.png` (`192×192`) e `public/icons/icon-512.png` (`5
 
 ## 5. Critérios Objetivos de Aceitação
 
-- [ ] **Ícones `purpose: "any"` arredondados (*squircle*) com transparência:** `public/icons/icon-192.png` (`192×192`) e `public/icons/icon-512.png` (`512×512`) são PNGs válidos `RGBA` (`color_type === 6`), com os 4 cantos extremos (`(0,0)`, `(w-1,0)`, `(0,h-1)`, `(w-1,h-1)`) 100% transparentes (`alpha === 0`) e o interior opaco, exibindo o contorno *squircle* com borda hairline sutil e a silhueta canônica do Canário (`DS-001` / `CR-002`).
-- [ ] **Favicon alinhado:** `public/favicon.svg` mantém a geometria canônica (`M 124 338 ...`) com recorte *squircle* sem fundo quadrado nos cantos, e `public/favicon.ico` (`16×16` + `32×32`) reflete o mesmo contorno.
-- [ ] **Zero regressão em iOS (`apple-touch-icon.png`):** `public/apple-touch-icon.png` permanece `180×180`, PNG `RGB` estritamente opaco (`color_type === 2`, sem chunk `tRNS`), *full-bleed* sem cantos arredondados pré-recortados.
-- [ ] **Zero regressão em Android (`icon-maskable-512.png`):** `public/icons/icon-maskable-512.png` permanece `512×512`, PNG `RGB` estritamente opaco (`color_type === 2`, sem chunk `tRNS`), *full-bleed* com a silhueta na *safe zone* de `80%`.
-- [ ] **Invalidação de cache do Service Worker:** `public/sw.js` incrementa `STATIC_CACHE` para `'canario-static-v2'` mantendo `icon: '/icons/icon-192.png'` em `showNotification`.
-- [ ] **Manifesto e HTML íntegros:** `public/manifest.webmanifest` mantém as 3 entradas (`192×192 any`, `512×512 any`, `512×512 maskable`) e `index.html` mantém as 3 tags `<link>` de ícone + `<link rel="manifest">`, todos servidos em `dist/client/` com HTTP `200` e `Content-Type` de imagem válido.
-- [ ] **Teste automatizado de regressão:** `tests/e2e/slice6-offline-wrapped-push.spec.ts` verifica programaticamente `color_type === 6` + transparência nos cantos para `/icons/icon-192.png` e `/icons/icon-512.png`, e `color_type === 2` + ausência de `tRNS` para `/apple-touch-icon.png` e `/icons/icon-maskable-512.png`.
-- [ ] **4 portões do CI (`GOV-CI-001`) verdes:** `validate-docs.py --strict-approved`, `typecheck`, `lint`, `test:unit`, `test:components`, `test:integration`, `build` e `test:e2e` passando sem violações `axe-core`.
+- [x] **Ícones `purpose: "any"` arredondados (*squircle*) com transparência:** `public/icons/icon-192.png` (`192×192`) e `public/icons/icon-512.png` (`512×512`) são PNGs válidos `RGBA` (`color_type === 6`), com os 4 cantos extremos (`(0,0)`, `(w-1,0)`, `(0,h-1)`, `(w-1,h-1)`) 100% transparentes (`alpha === 0`) e o interior opaco, exibindo o contorno *squircle* com borda hairline sutil e a silhueta canônica do Canário (`DS-001` / `CR-002`).
+- [x] **Favicon alinhado:** `public/favicon.svg` mantém a geometria canônica (`M 124 338 ...`) com recorte *squircle* sem fundo quadrado nos cantos, e `public/favicon.ico` (`16×16` + `32×32`) reflete o mesmo contorno.
+- [x] **Zero regressão em iOS (`apple-touch-icon.png`):** `public/apple-touch-icon.png` permanece `180×180`, PNG `RGB` estritamente opaco (`color_type === 2`, sem chunk `tRNS`), *full-bleed* sem cantos arredondados pré-recortados.
+- [x] **Zero regressão em Android (`icon-maskable-512.png`):** `public/icons/icon-maskable-512.png` permanece `512×512`, PNG `RGB` estritamente opaco (`color_type === 2`, sem chunk `tRNS`), *full-bleed* com a silhueta na *safe zone* de `80%`.
+- [x] **Invalidação de cache do Service Worker:** `public/sw.js` incrementa `STATIC_CACHE` para `'canario-static-v2'` mantendo `icon: '/icons/icon-192.png'` em `showNotification`.
+- [x] **Manifesto e HTML íntegros:** `public/manifest.webmanifest` mantém as 3 entradas (`192×192 any`, `512×512 any`, `512×512 maskable`) e `index.html` mantém as 3 tags `<link>` de ícone + `<link rel="manifest">`, todos servidos em `dist/client/` com HTTP `200` e `Content-Type` de imagem válido.
+- [x] **Teste automatizado de regressão:** `tests/e2e/slice6-offline-wrapped-push.spec.ts` verifica programaticamente `color_type === 6` + transparência nos cantos para `/icons/icon-192.png` e `/icons/icon-512.png`, e `color_type === 2` + ausência de `tRNS` para `/apple-touch-icon.png` e `/icons/icon-maskable-512.png`.
+- [x] **4 portões do CI (`GOV-CI-001`) verdes:** `validate-docs.py --strict-approved`, `typecheck`, `lint`, `test:unit`, `test:components`, `test:integration`, `build` e `test:e2e` passando sem violações `axe-core`.
 
 ---
 
 ## 6. Verificação e Fechamento
 
-*(Preenchido após execução e parecer do `AGT-QA-001` ao marcar `status: verified`.)*
+- **Data de verificação:** `2026-12-30`
+- **Branch de entrega:** `feat/cr-021-pwa-desktop-rounded-app-icon`
+- **Parecer Independente (`AGT-QA-001`):** **Aprovado** (0 defeitos críticos, 0 sérios, 0 menores).
+- **Commits auditados:**
+  - `bcc0c3a` — `docs(cr): registrar solicitação aprovada CR-021 para ícone squircle PWA desktop`
+  - `36e5dfd` — `feat(pwa): arredondar ícones any e favicons em squircle e invalidar cache do SW (CR-021)` (`AGT-FE-001`, estritamente `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/favicon.svg`, `public/favicon.ico`, `public/sw.js`; `public/apple-touch-icon.png` e `public/icons/icon-maskable-512.png` preservados intocados)
+  - `ec0d160` — `test(e2e): validar transparência RGBA squircle nos ícones any, opacidade RGB em iOS/maskable e cache v2 do SW (CR-021)` (`AGT-QA-001`, estritamente `tests/e2e/slice6-offline-wrapped-push.spec.ts`)
+- **Evidências dos 4 portões do CI (`GOV-CI-001`):**
+  - `python3 scripts/validate-docs.py --strict-approved`: **PASSOU** (29 documentos canônicos e 66 arquivos Markdown válidos)
+  - `npm run typecheck`: **PASSOU** (0 erros)
+  - `npm run lint`: **PASSOU** (0 erros / 0 warnings)
+  - `npm run test:unit`: **PASSOU** (19 arquivos, 97/97 testes)
+  - `npm run test:components`: **PASSOU** (25 arquivos, 152/152 testes)
+  - `npm run test:integration` (PostgreSQL 16 via Podman): **PASSOU** (14 arquivos, 63/63 testes)
+  - `npm run build`: **PASSOU** (`dist/canario` + `dist/client/` contendo todos os assets)
+  - `npm run test:e2e` (`iphone-390` + `desktop-1920` + `axe-core` WCAG 2.1 AA): **PASSOU** (179 passed, 1 skipped; 0 violações críticas/sérias)
