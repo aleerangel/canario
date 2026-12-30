@@ -177,4 +177,10 @@ Com os 4 portões verdes na `main`, [`.github/workflows/deploy.yml`](./.github/w
 
 ---
 
+## Licença
+
+Copyright © 2026 **Alexandre Rangel (`@aleerangel`)** — **Todos os direitos reservados** ([`LICENSE`](./LICENSE)). Este repositório é público exclusivamente para leitura e avaliação técnica como portfólio; cópia, modificação, redistribuição ou uso comercial não são permitidos sem autorização expressa.
+
+---
+
 <sub><strong>Manutenção deste README:</strong> este documento é mantido intencionalmente atemporal (sem contadores manuais nem duplicação do estado vivo de <a href="./docs/INDEX.md"><code>docs/INDEX.md</code></a>). Sua aderência ao produto real é verificada pelo papel <a href="./.agents/skills/doc-guardian/SKILL.md"><code>doc-guardian</code> (<code>AGT-GOV-001</code>)</a> sempre que houver evoluções de produto, UX ou arquitetura (CRs Nível 2 e 3).</sub>
